@@ -1,0 +1,142 @@
+"""Hub vs a REAL simulated device (real C++ core) served over real HTTP/WS. Run: python -m unittest discover -s hub/tests"""
+import copy, pathlib, socket, sys, threading, time, unittest
+from datetime import datetime, timedelta, timezone
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "hub"), str(ROOT / "firmware-v2" / "core" / "sim")]
+import httpx, uvicorn
+from fastapi.testclient import TestClient
+from device_sim import create_app as create_sim
+from app.main import create_app
+
+IST = timezone(timedelta(hours=5, minutes=30))
+START = int(datetime(2026, 12, 16, 13, 59, tzinfo=IST).timestamp())
+BASE = {"schema": 1, "rev": 1, "device": {"id": "tank1", "tz": "IST-5:30"},
+        "relays": [
+            {"name": "light", "kind": "light", "gpio": 26, "coil_active": "LOW", "contact": "NO", "default_state": "off",
+             "fail_safe": "off", "ceiling_s": 23400, "mode": "auto", "schedule": {"windows": [{"on": "14:00", "off": "20:00", "days": 127}]}},
+            {"name": "pump", "kind": "pump", "gpio": 27, "coil_active": "LOW", "contact": "NC", "default_state": "on",
+             "fail_safe": "on", "ceiling_s": None, "mode": "auto", "schedule": None}],
+        "sensors": [{"id": "water_temp", "kind": "ds18b20", "gpio": 23}]}
+def doc(**ceil):
+    d = copy.deepcopy(BASE); d["relays"][0].update(ceil); return d
+
+def free_port():
+    with socket.socket() as s: s.bind(("127.0.0.1", 0)); return s.getsockname()[1]
+
+class SimServer:
+    def __init__(self, port, app): self.port, self.app = port, app; self.url = f"http://127.0.0.1:{port}"; self.start()
+    def start(self):
+        self.srv = uvicorn.Server(uvicorn.Config(self.app, host="127.0.0.1", port=self.port, log_level="error"))
+        self.th = threading.Thread(target=self.srv.run, daemon=True); self.th.start()
+        while not self.srv.started: time.sleep(0.01)
+    def stop(self): self.srv.should_exit = True; self.th.join(5)
+
+def wait(fn, what, t=6.0):
+    end = time.time() + t
+    while time.time() < end:
+        v = fn()
+        if v: return v
+        time.sleep(0.03)
+    raise AssertionError("timeout waiting for " + what)
+
+class Hub(unittest.TestCase):
+    def setUp(self, advance=0):
+        self.sim = SimServer(free_port(), create_sim(token="tok", device_id="tank1", start_utc=START))
+        self.sh = {"Authorization": "Bearer tok"}
+        self.addCleanup(self.sim.stop)
+        if advance: self.simpost("/sim/advance", {"seconds": advance})
+        self.hub = TestClient(create_app(":memory:", backoff=(0.05, 0.1), offline_after_s=0.3)); self.hub.__enter__()
+        self.addCleanup(self.hub.__exit__, None, None, None)
+    def simpost(self, p, body): return httpx.post(self.sim.url + p, json=body, headers=self.sh)
+    def simget(self, p): return httpx.get(self.sim.url + p, headers=self.sh).json()
+    def add(self, id="tank1", token="tok"):
+        r = self.hub.post("/api/v1/tanks", json={"id": id, "name": "T", "address": self.sim.url, "token": token}); self.assertEqual(r.status_code, 201)
+    def status(self, id="tank1"): return self.hub.get(f"/api/v1/tanks/{id}").json()["status"]
+    def online(self): self.add(); wait(lambda: self.status() == "online", "online")
+    def put(self, d, id="tank1"): return self.hub.put(f"/api/v1/tanks/{id}/config", json={"doc": d, "note": "t"})
+    def cfg(self): return self.hub.get("/api/v1/tanks/tank1/config").json()
+
+    def test_online_and_events(self):
+        self.online()
+        s = self.hub.get("/api/v1/tanks/tank1/state").json()
+        self.assertEqual((s["status"], s["state"]["config"]["rev"]), ("online", 0))
+        types = lambda: [e["type"] for e in self.hub.get("/api/v1/tanks/tank1/events").json()["events"]]
+        self.assertIn("boot", types()); self.assertIn("device_online", types())
+
+    def test_history_backfill(self):
+        self.simpost("/sim/advance", {"seconds": 300}); self.online()
+        pts = wait(lambda: (lambda p: p if len(p) >= 4 else None)(self.hub.get("/api/v1/tanks/tank1/history").json()["samples"]), "backfill")
+        self.assertEqual(sorted(p["ts"] for p in pts), [p["ts"] for p in pts])
+        self.assertEqual(len({p["ts"] // 60 for p in pts}), len(pts))
+
+    def test_config_push_and_revs(self):
+        self.online()
+        r = self.put(doc()); self.assertEqual((r.status_code, r.json()["state"], r.json()["rev"]), (200, "applied", 1))
+        st = self.simget("/api/v1/state")["config"]; c = self.cfg()
+        self.assertEqual((st["rev"], c["intent"]["rev"], c["intent"]["hash"], c["drift"]), (1, 1, st["hash"], None))
+        r = self.put(doc(ceiling_s=3600)); self.assertEqual((r.json()["rev"], r.json()["state"]), (2, "applied"))
+        self.assertEqual(self.simget("/api/v1/state")["relays"]["light"]["ceiling_s"], 3600)
+        self.assertEqual([x["rev"] for x in self.hub.get("/api/v1/tanks/tank1/config/revs").json()["revs"]], [2, 1])
+
+    def test_config_rejected_keeps_last_good(self):
+        self.online(); self.put(doc())
+        bad = doc(); bad["relays"][1]["gpio"] = 26                              # schema-valid, device-semantic error
+        r = self.put(bad); self.assertEqual((r.status_code, r.json()["state"]), (422, "rejected"))
+        self.assertEqual(r.json()["errors"][0]["pointer"], "/relays/1/gpio")
+        c = self.cfg(); self.assertEqual(c["intent"]["rev"], 1)
+        self.assertEqual([(x["rev"], x["state"]) for x in self.hub.get("/api/v1/tanks/tank1/config/revs").json()["revs"]], [(2, "rejected"), (1, "applied")])
+        worse = doc(); worse["relays"][0]["gpio"] = 12                          # hub-side schema rejection: no rev burned
+        self.assertEqual(self.put(worse).status_code, 422); self.assertEqual(len(self.hub.get("/api/v1/tanks/tank1/config/revs").json()["revs"]), 2)
+
+    def test_drift_device_ahead_adopt(self):
+        self.online(); self.put(doc())
+        ahead = doc(ceiling_s=1800); ahead["rev"] = 5
+        self.assertEqual(httpx.put(self.sim.url + "/api/v1/config", json=ahead, headers=self.sh).status_code, 200)
+        c = wait(lambda: (lambda c: c if c["drift"] == "device_ahead" else None)(self.cfg()), "drift")
+        self.assertEqual((c["intent"]["rev"], self.simget("/api/v1/state")["config"]["rev"]), (1, 5))   # NOT overwritten
+        self.assertEqual(self.hub.post("/api/v1/tanks/tank1/config/adopt").status_code, 200)
+        c = self.cfg(); self.assertEqual((c["intent"]["rev"], c["drift"], c["intent"]["doc"]["relays"][0]["ceiling_s"]), (5, None, 1800))
+
+    def test_drift_device_ahead_overwrite(self):
+        self.online(); self.put(doc())
+        ahead = doc(ceiling_s=1800); ahead["rev"] = 9
+        httpx.put(self.sim.url + "/api/v1/config", json=ahead, headers=self.sh)
+        wait(lambda: self.cfg()["drift"] == "device_ahead", "drift")
+        r = self.hub.post("/api/v1/tanks/tank1/config/overwrite"); self.assertEqual((r.status_code, r.json()["rev"], r.json()["state"]), (200, 10, "applied"))
+        s = self.simget("/api/v1/state"); self.assertEqual((s["config"]["rev"], s["relays"]["light"]["ceiling_s"]), (10, 23400))
+        self.assertIsNone(self.cfg()["drift"])
+
+    def test_override_proxy_and_live_relay(self):
+        self.online(); self.put(doc()); self.simpost("/sim/advance", {"seconds": 5})
+        r = self.hub.post("/api/v1/tanks/tank1/relays/light/override", json={"state": "on", "ttl_s": 600, "id": "o1"}); self.assertEqual(r.status_code, 200)
+        wait(lambda: self.hub.get("/api/v1/tanks/tank1/state").json()["state"]["relays"].get("light", {}).get("reason") == "override", "relay frame")
+        self.assertEqual(self.hub.post("/api/v1/tanks/tank1/relays/nope/override", json={"state": "on", "ttl_s": 5}).status_code, 404)
+        self.assertEqual(self.hub.delete("/api/v1/tanks/tank1/relays/light/override").json(), {"cancelled": True})
+
+    def test_ws_events_and_samples_ingested(self):
+        self.online(); self.put(doc()); self.simpost("/sim/advance", {"seconds": 130})   # crosses 14:00
+        ev = lambda: [e for e in self.hub.get("/api/v1/tanks/tank1/events?limit=200").json()["events"] if e["type"] == "relay_changed"]
+        wait(lambda: any(e["data"]["on"] and e["data"]["relay"] == "light" for e in ev()), "relay_changed on")
+        seqs = [(e["boot_id"], e["seq"]) for e in self.hub.get("/api/v1/tanks/tank1/events?limit=200").json()["events"] if e["source"] == "device"]
+        self.assertEqual(len(seqs), len(set(seqs)))                                          # dedup by (boot_id, seq)
+        wait(lambda: self.hub.get("/api/v1/tanks/tank1/history").json()["samples"], "ws sample")
+
+    def test_identity_mismatch_never_pushes(self):
+        self.add(id="tank9"); wait(lambda: self.status("tank9") == "identity_mismatch", "mismatch")
+        d = doc(); d["device"]["id"] = "tank9"
+        r = self.put(d, id="tank9"); self.assertEqual((r.status_code, r.json()["state"]), (202, "pending"))
+        time.sleep(0.3); self.assertEqual(self.simget("/api/v1/state")["config"]["rev"], 0)
+
+    def test_auth_failed(self):
+        self.add(token="wrong"); wait(lambda: self.status() == "auth_failed", "auth_failed")
+
+    def test_reconnect_after_device_restart(self):
+        self.online(); self.put(doc())
+        self.sim.stop(); wait(lambda: self.status() in ("connecting", "offline"), "drop")
+        wait(lambda: self.status() == "offline", "offline after grace")
+        self.sim.start(); wait(lambda: self.status() == "online", "back online")
+        n = [e for e in self.hub.get("/api/v1/tanks/tank1/events").json()["events"] if e["type"] == "device_online"]; self.assertGreaterEqual(len(n), 2)
+        self.assertEqual(self.cfg()["intent"]["rev"], 1)
+
+if __name__ == "__main__":
+    unittest.main()

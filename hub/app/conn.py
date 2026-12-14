@@ -1,0 +1,135 @@
+"""One TankConnection per tank (06 §2-§4): handshake -> sync (reconcile config, backfill history, catch up events) -> WS stream."""
+import asyncio, json, random, time
+from datetime import datetime
+import httpx
+from websockets.asyncio.client import connect
+from websockets.exceptions import WebSocketException
+from .config import canonical_hash
+
+class Fault(Exception): pass          # identity_mismatch / auth_failed: retry with backoff, never push config
+
+def epoch(iso): return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
+
+class Conn:
+    def __init__(self, hub, tank):
+        self.hub, self.id, self.tank = hub, tank["id"], tank
+        self.client = httpx.AsyncClient(base_url=tank["address"] + "/api/v1", timeout=httpx.Timeout(5, connect=3))
+        self.lock = asyncio.Lock()                        # serialises config pushes / overrides / reconcile for this tank
+        self.state, self.drift, self.fault, self.streaming = None, None, None, False
+        self.last_seen, self.lost_at, self.task = None, time.time(), None
+
+    # -- status ---------------------------------------------------------------------------------------------------
+    def degraded(self):
+        s = self.state or {}
+        return (not s.get("time", {}).get("trusted", True) or (s.get("config", {}).get("rev", 0) > 0 and not s["config"].get("valid", True))
+                or any(r.get("latched") for r in s.get("relays", {}).values()))
+    @property
+    def status(self):
+        if self.fault: return self.fault
+        if self.streaming: return "degraded" if self.degraded() else "online"
+        return "offline" if time.time() - self.lost_at >= self.hub.offline_after_s else "connecting"
+    @property
+    def dev_rev(self): return (self.state or {}).get("config", {}).get("rev", 0)
+
+    # -- lifecycle ------------------------------------------------------------------------------------------------
+    def start(self): self.task = asyncio.create_task(self.run())
+    async def stop(self):
+        if self.task: self.task.cancel()
+        await asyncio.gather(*[t for t in [self.task] if t], return_exceptions=True)
+        await self.client.aclose()
+
+    async def run(self):
+        i = 0
+        while True:
+            try:
+                await self.session(); i = 0
+            except asyncio.CancelledError: raise
+            except Fault as f: self.fault = str(f)
+            except (httpx.HTTPError, OSError, WebSocketException, asyncio.TimeoutError, ValueError, KeyError): pass
+            if self.streaming: self.lost_at = time.time()
+            self.streaming = False
+            b = self.hub.backoff[min(i, len(self.hub.backoff) - 1)]; i += 1
+            await asyncio.sleep(b * random.uniform(0.8, 1.2))
+
+    def call(self, method, path, **kw):
+        return self.client.request(method, path, headers={"Authorization": f"Bearer {self.tank['token']}"}, **kw)
+
+    async def session(self):
+        info = (await self.client.get("/info")).json()
+        if info["id"] != self.id: raise Fault("identity_mismatch")
+        r = await self.call("GET", "/state")
+        if r.status_code == 401: raise Fault("auth_failed")
+        self.fault = None; self.state = r.json(); self.last_seen = time.time()
+        self.hub.store.add_event(self.id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "device_online", {"boot_id": self.state["boot_id"]}, "hub")
+        async with self.lock: await self.sync()
+        async with connect(self.tank["address"].replace("http", "ws", 1) + "/ws") as ws:
+            await ws.send(json.dumps({"op": "auth", "token": self.tank["token"]}))
+            self.streaming = True
+            while True:                                    # 45 s without any frame = dead (06 §2)
+                msg = json.loads(await asyncio.wait_for(ws.recv(), self.hub.dead_after_s))
+                self.last_seen = time.time(); await self.on_frame(msg)
+
+    # -- sync (06 §3) ---------------------------------------------------------------------------------------------
+    async def sync(self):
+        await self.reconcile()
+        last = self.hub.store.q("SELECT MAX(ts) m FROM samples WHERE tank_id=?", (self.id,))[0]["m"] or 0
+        for s in (await self.call("GET", "/history", params={"since": max(0, int(last) - 120)})).json().get("samples", []):
+            ts = epoch(s["t"])
+            if ts >= last - 120: self.hub.store.add_sample_if_minute_empty(self.id, ts, s["water_temp"], s["tds"], s["flags"])
+        known = self.hub.store.last_device_event(self.id) or {"boot_id": 0, "seq": 0}
+        ev = (await self.call("GET", "/events", params={"boot_id": known["boot_id"], "since_seq": known["seq"]})).json()
+        for e in ev["events"]: self.hub.store.add_event(self.id, ev["boot_id"], e["seq"], e["t"], e["type"], e["data"], "device")
+
+    # -- config reconcile (06 §6.2) --------------------------------------------------------------------------------
+    async def reconcile(self):
+        st, dev = self.hub.store, (self.state or {}).get("config", {})
+        intent = st.intent(self.id)
+        if intent is None:
+            if dev.get("rev", 0) > 0: await self.candidate()         # device has config we never saw: ask a human
+            return
+        if dev.get("hash") == intent["hash"]:
+            if intent["state"] != "applied": st.set_rev_state(self.id, intent["rev"], "applied")
+            self.drift = None
+        elif dev.get("rev", 0) > intent["rev"]: await self.candidate()                   # never overwrite silently
+        elif dev.get("rev", 0) == intent["rev"] and dev.get("hash"):                     # impossible unless tampering/bug
+            st.add_event(self.id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "config_hash_mismatch", {"rev": dev["rev"]}, "hub")
+            await self.push_new(intent["doc"], "hub", "hash mismatch repair")
+        else: await self.push(intent["rev"])
+
+    async def candidate(self):
+        r = (await self.call("GET", "/config")).json()
+        # ponytail: INSERT OR IGNORE: a hub rev with the same number but different content keeps its row; revs are max(hub, device)+1 so collisions need out-of-band edits
+        self.hub.store.add_rev(self.id, r["rev"], {k: v for k, v in r["config"].items() if k != "rev"}, r["hash"], "device", "device ahead", "candidate")
+        self.drift = "device_ahead"
+
+    async def push(self, rev):                       # caller holds self.lock; returns applied|pending|rejected
+        st, row = self.hub.store, self.hub.store.rev(self.id, rev)
+        try: r = await self.call("PUT", "/config", json={**row["doc"], "rev": rev})
+        except (httpx.HTTPError, OSError): return "pending"
+        if r.status_code == 200:
+            st.set_rev_state(self.id, rev, "applied"); self.drift = None
+            if self.state: self.state["config"] = {"rev": rev, "hash": row["hash"], "valid": True}
+            return "applied"
+        err = r.json().get("error", {})
+        if r.status_code == 422:
+            st.set_rev_state(self.id, rev, "rejected", err.get("details", {}).get("errors"))
+            st.set_intent(self.id, st.latest_rev_in_state(self.id, "applied")); return "rejected"
+        return "pending"                             # stale_rev etc.: next reconcile sorts it out
+
+    async def push_new(self, doc, author, note):     # new rev = max(hub, device) + 1
+        rev = max(self.hub.store.max_rev(self.id), self.dev_rev) + 1
+        self.hub.store.add_rev(self.id, rev, doc, canonical_hash(doc), author, note); self.hub.store.set_intent(self.id, rev)
+        return rev, await self.push(rev)
+
+    # -- ingest (06 §4) -------------------------------------------------------------------------------------------
+    async def on_frame(self, m):
+        t, d, st = m["type"], m.get("data", {}), self.hub.store
+        if t == "hello": self.state = d["state"]
+        elif t == "relay" and self.state: self.state.setdefault("relays", {})[d["name"]] = {k: v for k, v in d.items() if k != "name"}
+        elif t == "event": st.add_event(self.id, m["boot_id"], d["seq"], d["t"], d["type"], d["data"], "device")
+        elif t == "sample":
+            s = lambda k: d[k]["v"] if d[k]["valid"] else None
+            st.add_sample(self.id, epoch(m["ts"]), s("water_temp"), s("tds"), 0 if d["water_temp"]["valid"] else 3)
+        elif t == "config" and self.state:
+            self.state["config"] = {**self.state.get("config", {}), "rev": d["rev"], "hash": d["hash"]}
+            async with self.lock: await self.reconcile()

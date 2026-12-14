@@ -56,7 +56,7 @@ class SimDevice:
             self.ov, self.events, self.seq, self.history = {}, [], 0, []
             self.emit("boot", {"boot_count": self.boot_count, "fw": "3.0.0-sim"})
             if self.nvs: self.core.apply_config(to_tc(self.nvs["doc"]))
-            self.collect()
+            self.reeval()                                                  # device ticks right at boot, not 1 s later
 
     # -- helpers ------------------------------------------------------------------------------------------------
     def tz(self): return self.nvs["doc"]["device"]["tz"] if self.nvs else "UTC0"

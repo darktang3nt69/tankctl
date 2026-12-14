@@ -1,0 +1,69 @@
+import json, sqlite3, threading, time
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS tanks(id TEXT PRIMARY KEY, name TEXT, address TEXT, token TEXT, created REAL);
+CREATE TABLE IF NOT EXISTS config_revs(tank_id TEXT, rev INTEGER, doc TEXT, hash TEXT, author TEXT, note TEXT,
+  state TEXT, errors TEXT, created REAL, PRIMARY KEY(tank_id, rev));
+CREATE TABLE IF NOT EXISTS tank_intent(tank_id TEXT PRIMARY KEY, rev INTEGER);
+CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, tank_id TEXT, boot_id INTEGER, seq INTEGER, t TEXT,
+  type TEXT, data TEXT, source TEXT, UNIQUE(tank_id, boot_id, seq));
+CREATE TABLE IF NOT EXISTS samples(tank_id TEXT, ts INTEGER, water_temp REAL, tds REAL, flags INTEGER, PRIMARY KEY(tank_id, ts));
+"""
+
+class Store:
+    # ponytail: sync sqlite3 behind one lock, called from the event loop (statements are sub-ms); move to a writer queue if that stops being true.
+    def __init__(self, path):
+        self.db = sqlite3.connect(path, check_same_thread=False); self.db.row_factory = sqlite3.Row
+        self.lock = threading.RLock()
+        if path != ":memory:": self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.executescript(SCHEMA)
+
+    def q(self, sql, args=()):
+        with self.lock:
+            rows = self.db.execute(sql, args).fetchall(); self.db.commit(); return [dict(r) for r in rows]
+
+    # tanks
+    def add_tank(self, id, name, address, token): self.q("INSERT INTO tanks VALUES(?,?,?,?,?)", (id, name, address.rstrip("/"), token, time.time()))
+    def tanks(self): return self.q("SELECT * FROM tanks ORDER BY id")
+    def tank(self, id): return (self.q("SELECT * FROM tanks WHERE id=?", (id,)) or [None])[0]
+    def del_tank(self, id, purge=False):
+        self.q("DELETE FROM tanks WHERE id=?", (id,))
+        if purge:
+            for t in ("config_revs", "tank_intent", "events", "samples"): self.q(f"DELETE FROM {t} WHERE tank_id=?", (id,))
+
+    # config revisions (append-only history; intent points at one)
+    def max_rev(self, id): return self.q("SELECT COALESCE(MAX(rev),0) m FROM config_revs WHERE tank_id=?", (id,))[0]["m"]
+    def add_rev(self, id, rev, doc, hash, author, note="", state="pending"):
+        self.q("INSERT OR IGNORE INTO config_revs VALUES(?,?,?,?,?,?,?,NULL,?)", (id, rev, json.dumps(doc), hash, author, note, state, time.time()))
+    def rev(self, id, rev):
+        r = (self.q("SELECT * FROM config_revs WHERE tank_id=? AND rev=?", (id, rev)) or [None])[0]
+        if r: r["doc"] = json.loads(r["doc"]); r["errors"] = json.loads(r["errors"]) if r["errors"] else None
+        return r
+    def revs(self, id): return [{k: v for k, v in r.items() if k != "doc"} for r in self.q("SELECT * FROM config_revs WHERE tank_id=? ORDER BY rev DESC", (id,))]
+    def set_rev_state(self, id, rev, state, errors=None):
+        self.q("UPDATE config_revs SET state=?, errors=? WHERE tank_id=? AND rev=?", (state, json.dumps(errors) if errors else None, id, rev))
+    def latest_rev_in_state(self, id, state):
+        r = self.q("SELECT rev FROM config_revs WHERE tank_id=? AND state=? ORDER BY rev DESC LIMIT 1", (id, state)); return r[0]["rev"] if r else None
+    def intent(self, id):
+        r = self.q("SELECT rev FROM tank_intent WHERE tank_id=?", (id,)); return self.rev(id, r[0]["rev"]) if r else None
+    def set_intent(self, id, rev):
+        if rev is None: self.q("DELETE FROM tank_intent WHERE tank_id=?", (id,))
+        else: self.q("INSERT OR REPLACE INTO tank_intent VALUES(?,?)", (id, rev))
+
+    # events (device: unique on (boot_id, seq); hub: seq NULL)
+    def add_event(self, id, boot_id, seq, t, type, data, source):
+        self.q("INSERT OR IGNORE INTO events(tank_id,boot_id,seq,t,type,data,source) VALUES(?,?,?,?,?,?,?)", (id, boot_id, seq, t, type, json.dumps(data), source))
+    def last_device_event(self, id):
+        r = self.q("SELECT boot_id, seq FROM events WHERE tank_id=? AND source='device' ORDER BY id DESC LIMIT 1", (id,)); return r[0] if r else None
+    def events(self, id, limit=100, type=None):
+        rows = self.q("SELECT * FROM events WHERE tank_id=? AND (? IS NULL OR type=?) ORDER BY id DESC LIMIT ?", (id, type, type, limit))
+        for r in rows: r["data"] = json.loads(r["data"])
+        return rows
+
+    # samples (1 per ts; backfill never overwrites a minute already covered by live data)
+    def add_sample(self, id, ts, temp, tds, flags): self.q("INSERT OR IGNORE INTO samples VALUES(?,?,?,?,?)", (id, int(ts), temp, tds, flags))
+    def add_sample_if_minute_empty(self, id, ts, temp, tds, flags):
+        m = int(ts) // 60 * 60
+        if not self.q("SELECT 1 FROM samples WHERE tank_id=? AND ts>=? AND ts<?", (id, m, m + 60)): self.add_sample(id, ts, temp, tds, flags)
+    def samples(self, id, frm=0, to=2**62, limit=2000):
+        return self.q("SELECT ts, water_temp, tds, flags FROM samples WHERE tank_id=? AND ts BETWEEN ? AND ? ORDER BY ts LIMIT ?", (id, frm, to, limit))
