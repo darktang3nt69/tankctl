@@ -4,15 +4,14 @@ type: reference
 permalink: tankctl/firmware/device-firmware-guidelines
 tags:
 - firmware
-- arduino
 - esp32
 - mqtt
 ---
+
 ## ESP32 Firmware
-## Arduino & ESP32 Firmware
+
 ### Device Type
 - **ESP32** - the only supported platform
-- **ESP32** - Upgrade path with more memory/features
 
 ### MQTT Requirements
 Devices MUST:
