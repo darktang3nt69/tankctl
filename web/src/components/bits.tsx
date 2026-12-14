@@ -1,0 +1,47 @@
+/** Small shared pieces: readings, stat tiles, header controls, skeletons. */
+import { Droplets, Monitor, Moon, Sun, Thermometer } from 'lucide-react'
+import { useTheme } from 'next-themes'
+import type { ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import type { Sensor } from '@/lib/status'
+import { cn } from '@/lib/utils'
+
+export function Stat({ icon, label, value, unit, tone }: { icon: ReactNode; label: string; value: string; unit?: string; tone?: 'critical' }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+      <span className={cn('grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground', tone === 'critical' && 'bg-destructive/10 text-destructive')}>{icon}</span>
+      <div className="min-w-0">
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <p className="font-mono text-2xl font-semibold tabular-nums">{value}{unit && <span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span>}</p>
+      </div>
+    </div>
+  )
+}
+
+const num = (s?: Sensor) => (s?.valid && s.value != null ? s.value.toFixed(1) : '—')
+export const readings = (sensors?: Record<string, Sensor>) => [
+  { key: 'temp', label: 'Water temperature', short: 'Temperature', value: num(sensors?.water_temp), unit: '°C', Icon: Thermometer },
+  { key: 'tds', label: 'TDS', short: 'TDS', value: num(sensors?.tds), unit: 'ppm', Icon: Droplets },
+]
+
+export function LiveDot({ live }: { live: boolean }) {
+  return (
+    <span role="status" className={cn('flex items-center gap-2 text-sm', live ? 'text-muted-foreground' : 'text-warning')}>
+      <span className={cn('size-2 rounded-full', live ? 'bg-primary motion-safe:animate-pulse' : 'bg-warning')} aria-hidden />
+      {live ? 'Live' : 'Reconnecting…'}
+    </span>
+  )
+}
+
+export function ThemeToggle() {
+  const { theme = 'system', setTheme } = useTheme()
+  const next = theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system'
+  const Icon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor
+  return <Button variant="ghost" size="icon" onClick={() => setTheme(next)} aria-label={`Theme: ${theme}. Switch to ${next}`}><Icon className="size-5" aria-hidden /></Button>
+}
+
+export const Loading = () => (
+  <div aria-busy="true" aria-label="Loading" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {[0, 1, 2].map((i) => <div key={i} className="h-40 animate-pulse rounded-xl bg-muted" />)}
+  </div>
+)

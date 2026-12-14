@@ -1,14 +1,18 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Fish, LogOut } from 'lucide-react'
 import { ThemeProvider } from 'next-themes'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import { LiveDot, ThemeToggle } from '@/components/bits'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { api } from '@/lib/api'
 import { LiveProvider, useLiveStatus } from '@/lib/live-provider'
 import { makeQueryClient } from '@/lib/query'
-import { Dashboard, Login, Tank } from './routes'
+import { Dashboard } from './routes/Dashboard'
+import { Login } from './routes/Login'
+import { Tank } from './routes/Tank'
 import './index.css'
 
 const qc = makeQueryClient()
@@ -18,20 +22,28 @@ function Shell() {
   const client = useQueryClient()
   const out = useMutation({ mutationFn: api.logout, onSuccess: () => client.resetQueries() })
   return (
-    <div className="mx-auto max-w-5xl p-4">
-      <header className="mb-6 flex items-center justify-between gap-3">
-        <Link to="/" className="font-semibold">TankCtl</Link>
-        <div className="flex items-center gap-3">
-          {!live && <span role="status" className="text-sm text-amber-600">live updates paused</span>}
-          <Button variant="ghost" size="sm" onClick={() => out.mutate()}>Sign out</Button>
+    <>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:px-4 focus:py-2">Skip to content</a>
+      <header className="sticky top-0 z-20 border-b bg-background">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
+          <Link to="/" className="flex min-h-11 items-center gap-2 font-mono text-lg font-semibold">
+            <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Fish className="size-5" aria-hidden /></span>TankCtl
+          </Link>
+          <div className="flex items-center gap-2">
+            <LiveDot live={live} />
+            <ThemeToggle />
+            <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => out.mutate()}><LogOut className="size-5" aria-hidden /></Button>
+          </div>
         </div>
       </header>
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/tanks/:id" element={<Tank />} />
-        <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back</Link></p>} />
-      </Routes>
-    </div>
+      <main id="main" className="mx-auto max-w-6xl px-4 py-6">
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/tanks/:id" element={<Tank />} />
+          <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />
+        </Routes>
+      </main>
+    </>
   )
 }
 
@@ -44,7 +56,7 @@ function App() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
       <QueryClientProvider client={qc}>
         <BrowserRouter><App /></BrowserRouter>
         <Toaster position="top-center" />

@@ -1,0 +1,131 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle, ChevronLeft, History, Info, SlidersHorizontal, XOctagon } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
+import { Loading, readings, Stat } from '@/components/bits'
+import { RelayCard, type RelayPlan } from '@/components/RelayCard'
+import { StatusBadge } from '@/components/StatusBadge'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { api } from '@/lib/api'
+import type { Tanks } from '@/lib/live'
+import { useTanks } from '@/lib/live-provider'
+import { describeEvent } from '@/lib/present'
+import { tankNow } from '@/lib/schedule'
+import { connectivity } from '@/lib/status'
+import { cn } from '@/lib/utils'
+
+const TONE = { normal: { Icon: Info, cls: 'text-muted-foreground' }, warning: { Icon: AlertTriangle, cls: 'text-warning' }, critical: { Icon: XOctagon, cls: 'text-destructive' } }
+
+function Activity({ id }: { id: string }) {
+  const events = useQuery({ queryKey: ['events', id], queryFn: () => api.events(id) })
+  return (
+    <section aria-labelledby="activity">
+      <h2 id="activity" className="mb-3 flex items-center gap-2 text-lg font-semibold"><History className="size-5 text-muted-foreground" aria-hidden />Activity</h2>
+      {events.data?.events.length ? (
+        <ol className="divide-y rounded-xl bg-card ring-1 ring-foreground/10">
+          {events.data.events.map((e) => {
+            const d = describeEvent(e), { Icon, cls } = TONE[d.tone]
+            return (
+              <li key={e.id} className="flex items-start gap-3 px-4 py-3">
+                <Icon className={cn('mt-0.5 size-4 shrink-0', cls)} aria-hidden />
+                <div className="min-w-0 flex-1"><p className="text-sm font-medium">{d.title}</p>{d.detail && <p className="text-sm text-muted-foreground">{d.detail}</p>}</div>
+                <time className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground" dateTime={e.t}>{new Date(e.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+              </li>
+            )
+          })}
+        </ol>
+      ) : <p className="text-sm text-muted-foreground">{events.isPending ? 'Loading…' : 'Nothing has happened yet.'}</p>}
+    </section>
+  )
+}
+
+export function Tank() {
+  const { id = '' } = useParams()
+  const qc = useQueryClient()
+  const tanks = useTanks()
+  const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
+  const [confirming, setConfirming] = useState(false)
+  const t = tanks.data?.[id]
+  const fail = (e: Error) => toast.error(e.message)
+
+  const setPending = (relay: string, on: boolean) =>
+    qc.setQueryData<Tanks>(['tanks'], (old) => old?.[id] && { ...old, [id]: { ...old[id], pending: { ...old[id].pending, [relay]: on } } })
+  const command = useMutation({
+    mutationFn: ({ run }: { relay: string; run: () => Promise<unknown> }) => run(),
+    onMutate: ({ relay }) => setPending(relay, true),                  // "pending", never an optimistic relay state (principle 9)
+    onSettled: (_d, _e, { relay }) => { setPending(relay, false); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
+    onError: fail,
+  })
+  const resolve = useMutation({
+    mutationFn: (how: 'adopt' | 'overwrite') => api[how](id),
+    onSuccess: () => { setConfirming(false); void qc.invalidateQueries({ queryKey: ['config', id] }); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
+    onError: fail,
+  })
+
+  if (tanks.isPending) return <Loading />
+  if (!t) return <p>Unknown tank. <Link className="underline" to="/">Back to overview</Link></p>
+  const c = connectivity(t, Date.now() / 1000)
+  const usable = t.status === 'online' || t.status === 'degraded'
+  const plan = (relay: string): RelayPlan => {
+    const r = config.data?.intent?.doc.relays.find((x) => x.name === relay)
+    return { windows: r?.schedule?.windows ?? null, defaultState: r?.default_state ?? 'off' }
+  }
+  const now = () => (t.state?.time.trusted ? tankNow(t.state.time.local, Date.now()) : null)
+  const relays = Object.entries(t.state?.relays ?? {})
+  const note = [c.detail ?? c.reasons.join(' · '), c.stale && 'readings may be out of date'].filter(Boolean).join(' · ')
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <Link to="/" className="flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" aria-hidden />All tanks</Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-mono text-2xl font-semibold">{t.name}</h1>
+          <StatusBadge conn={c} />
+          {t.config && <span className={cn('rounded-full px-2.5 py-1 text-sm', t.config.phase === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground')}>Settings rev {t.config.rev} {t.config.phase}</span>}
+        </div>
+        {note && <p className="text-sm text-muted-foreground first-letter:uppercase">{note}</p>}
+      </div>
+
+      {t.alerts?.map((a) => (
+        <div key={`${a.rule.id}/${a.subject}`} role="alert" className="flex gap-3 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{a.message}</div>
+      ))}
+      {t.drift === 'device_ahead' && (
+        <div role="alert" className="flex flex-col gap-3 rounded-xl bg-warning/15 p-4 text-sm">
+          <p className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />The device has newer settings (revision {config.data?.device_rev}) than the hub. Nothing is overwritten until you choose.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" disabled={resolve.isPending} onClick={() => resolve.mutate('adopt')}>Keep device settings</Button>
+            <Button variant="destructive" disabled={resolve.isPending} onClick={() => setConfirming(true)}>Overwrite with hub settings</Button>
+          </div>
+        </div>
+      )}
+
+      <div className={cn('grid gap-3 sm:grid-cols-2', c.stale && 'opacity-60')}>
+        {readings(t.state?.sensors).map((r) => <Stat key={r.key} icon={<r.Icon className="size-5" aria-hidden />} label={r.label} value={r.value} unit={r.unit} />)}
+      </div>
+
+      <section aria-labelledby="controls">
+        <h2 id="controls" className="mb-3 flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
+        {relays.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No settings on this device yet, so there is nothing to control.</p> : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {relays.map(([name, relay]) => (
+              <RelayCard key={name} name={name} relay={relay} plan={plan(name)} now={now} disabled={!usable} busy={!!t.pending?.[name]}
+                onOverride={(state, ttl) => command.mutate({ relay: name, run: () => api.override(id, name, state, ttl) })}
+                onCancel={() => command.mutate({ relay: name, run: () => api.cancel(id, name) })}
+                onRearm={() => command.mutate({ relay: name, run: () => api.rearm(id, name) })} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <Activity id={id} />
+
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Overwrite device settings?</DialogTitle><DialogDescription>Changes made directly on the device will be replaced with the hub version.</DialogDescription></DialogHeader>
+          <Button size="lg" variant="destructive" disabled={resolve.isPending} onClick={() => resolve.mutate('overwrite')}>Yes, overwrite</Button>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

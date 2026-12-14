@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { AlertTriangle, Timer } from 'lucide-react'
+import { RELAY_ICON } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { expiryText, PRESETS, ttlFor, type PresetKey } from '@/lib/override'
+import { nextChangeText, reasonText, relayKind } from '@/lib/present'
 import type { Window } from '@/lib/schedule'
 import type { Relay } from '@/lib/status'
+import { cn } from '@/lib/utils'
 
 export type RelayPlan = { windows: Window[] | null; defaultState: 'on' | 'off' }
 type Props = {
@@ -14,64 +16,76 @@ type Props = {
   disabled: boolean; busy: boolean
   onOverride: (state: 'on' | 'off', ttlSec: number) => void; onCancel: () => void; onRearm: () => void
 }
-const REASON: Record<string, string> = { cutoff_latched: 'cut off', config_invalid: 'config invalid', manual_hold: 'manual hold', fail_safe: 'fail-safe' }
 const hours = (s: number) => (s >= 3600 ? `${Math.round((s / 3600) * 10) / 10} h` : `${Math.round(s / 60)} min`)
 
 export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, onCancel, onRearm }: Props) {
   const [dialog, setDialog] = useState<'override' | 'rearm' | null>(null)
   const [preset, setPreset] = useState<PresetKey>('1h')
+  const title = name.replaceAll('_', ' ')
   const target = relay.on ? 'off' : 'on', verb = `Turn ${target}`
-  const t = dialog === 'override' ? now() : null
-  const ttl = t ? ttlFor(preset, plan.windows, t.sod, t.dow) : ttlFor(preset, null, 0, 0)
+  const clock = now()
+  const ttl = clock ? ttlFor(preset, plan.windows, clock.sod, clock.dow) : ttlFor(preset, null, 0, 0)
   const label = PRESETS.find((p) => p.key === preset)!.label
+  const next = !relay.override && !relay.latched && relay.mode !== 'manual' && clock ? nextChangeText(plan.windows, clock.sod, clock.dow) : null
+  const Icon = RELAY_ICON[relayKind(name)]
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-base capitalize">{name}</h3>
-          <Badge variant={relay.on ? 'default' : 'outline'}>{relay.on ? 'ON' : 'OFF'}</Badge>
+    <Card className={cn('py-0 transition-colors duration-200', relay.latched ? 'ring-destructive' : relay.on && 'ring-primary/60')}>
+      <CardContent className="flex h-full flex-col gap-4 p-4">
+        <div className="flex items-start gap-3">
+          <span className={cn('grid size-11 shrink-0 place-items-center rounded-lg transition-colors duration-200', relay.on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
+            <Icon className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-semibold capitalize">{title}</h3>
+            <p className="text-sm text-muted-foreground">{reasonText(relay.reason)}</p>
+          </div>
+          <span className={cn('font-mono text-2xl font-semibold', relay.on ? 'text-primary' : 'text-muted-foreground')}>{relay.on ? 'On' : 'Off'}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <Badge variant="secondary">{REASON[relay.reason] ?? relay.reason}</Badge>
-          {relay.ceiling_s != null && <span>max on-time {hours(relay.ceiling_s)}</span>}
-          {relay.override && <span>override {relay.override.state.toUpperCase()} for {hours(relay.override.ttl_s)}</span>}
-          {busy && <span aria-live="polite">sending…</span>}
+
+        <div className="flex min-h-5 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          {next && <span>{next}</span>}
+          {relay.override && <span className="flex items-center gap-1 text-foreground"><Timer className="size-4" aria-hidden />Override {relay.override.state} for {hours(relay.override.ttl_s)}</span>}
+          {relay.ceiling_s != null && <span>Safety limit {hours(relay.ceiling_s)}</span>}
+          {busy && <span aria-live="polite">Sending…</span>}
         </div>
+
         {relay.latched && (
-          <div role="alert" className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-sm text-destructive">
-            <AlertTriangle className="size-4 shrink-0" /> Cut off: maximum on-time reached. Check the equipment before re-arming.
+          <div role="alert" className="flex gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> Cut off: maximum on-time reached. Check the equipment before re-arming.
           </div>
         )}
-        <div className="flex flex-wrap gap-2">
+
+        <div className="mt-auto flex flex-wrap gap-2">
           {relay.latched ? (
-            <Button variant="destructive" size="lg" disabled={disabled || busy} onClick={() => setDialog('rearm')}>Re-arm</Button>
+            <Button variant="destructive" size="lg" className="flex-1" disabled={disabled || busy} onClick={() => setDialog('rearm')}>Re-arm</Button>
           ) : (
-            <Button size="lg" variant="outline" disabled={disabled || busy} onClick={() => setDialog('override')}>{verb}</Button>
+            <Button size="lg" className="flex-1" variant={relay.on ? 'outline' : 'default'} disabled={disabled || busy} onClick={() => setDialog('override')}>{verb}</Button>
           )}
-          {relay.override && <Button size="lg" variant="ghost" disabled={disabled || busy} onClick={onCancel}>Cancel override</Button>}
+          {relay.override && <Button size="lg" variant="secondary" disabled={disabled || busy} onClick={onCancel}>Cancel override</Button>}
         </div>
       </CardContent>
 
       <Dialog open={dialog === 'override'} onOpenChange={(o) => !o && setDialog(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{verb} {name}</DialogTitle>
-            <DialogDescription>A temporary override. The device enforces the time limit itself.</DialogDescription>
+            <DialogTitle>{verb} {title}</DialogTitle>
+            <DialogDescription>For a limited time. The device enforces the limit itself, even if this page is closed.</DialogDescription>
           </DialogHeader>
-          <fieldset className="flex flex-col gap-1">
+          <fieldset className="grid grid-cols-3 gap-2">
             <legend className="sr-only">How long</legend>
             {PRESETS.map((p) => (
-              <label key={p.key} className="flex min-h-11 cursor-pointer items-center gap-2">
-                <input type="radio" name={`ttl-${name}`} checked={preset === p.key} onChange={() => setPreset(p.key)} />
+              <label key={p.key} className={cn('flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-3 text-center text-sm font-medium transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
+                preset === p.key ? 'border-primary bg-primary/10' : 'hover:bg-muted', p.key === 'edge' && 'col-span-3')}>
+                <input type="radio" className="sr-only" name={`ttl-${name}`} checked={preset === p.key} onChange={() => setPreset(p.key)} />
                 {p.label}
               </label>
             ))}
           </fieldset>
-          <p className="text-sm text-muted-foreground">
-            {t ? expiryText(plan.windows, plan.defaultState, t.sod, t.dow, ttl) : 'Device time is untrusted: cannot preview what happens afterwards.'}
+          <p className="rounded-lg bg-muted p-3 text-sm first-letter:uppercase">
+            {clock ? expiryText(plan.windows, plan.defaultState, clock.sod, clock.dow, ttl) : 'The device clock is not trusted, so what happens afterwards cannot be predicted.'}
           </p>
           <DialogFooter>
-            <Button onClick={() => { onOverride(target, ttl); setDialog(null) }}>{verb} {preset === 'edge' ? 'until next change' : `for ${label}`}</Button>
+            <Button size="lg" onClick={() => { onOverride(target, ttl); setDialog(null) }}>{verb} {preset === 'edge' ? 'until next change' : `for ${label}`}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -79,11 +93,11 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
       <Dialog open={dialog === 'rearm'} onOpenChange={(o) => !o && setDialog(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Re-arm {name}?</DialogTitle>
+            <DialogTitle>Re-arm {title}?</DialogTitle>
             <DialogDescription>The safety cutoff stopped this relay. Re-arming lets it switch on again.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="destructive" onClick={() => { onRearm(); setDialog(null) }}>Yes, re-arm {name}</Button>
+            <Button size="lg" variant="destructive" onClick={() => { onRearm(); setDialog(null) }}>Yes, re-arm {name}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

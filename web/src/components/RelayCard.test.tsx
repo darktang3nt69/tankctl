@@ -14,8 +14,9 @@ describe('RelayCard', () => {
   it('shows state and reason with words, not colour alone', () => {
     render(<RelayCard {...props()} />)
     expect(screen.getByText('light')).toBeInTheDocument()
-    expect(screen.getByText('OFF')).toBeInTheDocument()
-    expect(screen.getByText('schedule')).toBeInTheDocument()
+    expect(screen.getByText('Off')).toBeInTheDocument()
+    expect(screen.getByText('Following schedule')).toBeInTheDocument()
+    expect(screen.getByText('Next: on at 14:00')).toBeInTheDocument()
   })
 
   it('override dialog says what happens at expiry and sends the command', () => {
