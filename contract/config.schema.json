@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tankctl.local/contract/config.schema.json",
+  "title": "TankCtl device config (schema 1)",
+  "description": "Structural contract. Cross-field rules (duplicate gpio, window on==off, sensor/relay pin clashes, tz parse, rev ordering) are semantic and live in the device core + hub; see fixtures/expected.json 'semantic' entries.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "rev", "device", "relays", "sensors"],
+  "properties": {
+    "schema": { "const": 1 },
+    "rev": { "type": "integer", "minimum": 1 },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "tz"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$" },
+        "tz": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "metrics_open": { "type": "boolean" }
+      }
+    },
+    "relays": {
+      "type": "array", "minItems": 1, "maxItems": 8,
+      "items": { "$ref": "#/$defs/relay" }
+    },
+    "sensors": {
+      "type": "array", "maxItems": 4,
+      "items": { "$ref": "#/$defs/sensor" }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "temp_valid_min_c": { "type": "number", "minimum": -5, "maximum": 20 },
+        "temp_valid_max_c": { "type": "number", "minimum": 25, "maximum": 60 }
+      }
+    },
+    "ack": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "heater_backstop": { "type": "boolean" },
+        "generic_unbounded": { "type": "boolean" }
+      }
+    }
+  },
+  "$defs": {
+    "onoff": { "enum": ["on", "off"] },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["on", "off", "days"],
+      "properties": {
+        "on":  { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+        "off": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+        "days": { "type": "integer", "minimum": 1, "maximum": 127, "description": "bit0=Mon .. bit6=Sun; day the window STARTS" }
+      }
+    },
+    "relay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "gpio", "coil_active", "contact", "default_state", "fail_safe", "ceiling_s", "mode", "schedule"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$" },
+        "kind": { "enum": ["light", "pump", "co2", "heater", "generic"] },
+        "gpio": { "enum": [13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33], "description": "Allowed output pins; excludes strapping (0,2,5,12,15), flash (6-11), input-only (34-39)" },
+        "coil_active": { "enum": ["LOW", "HIGH"] },
+        "contact": { "enum": ["NO", "NC"] },
+        "default_state": { "$ref": "#/$defs/onoff" },
+        "fail_safe": { "$ref": "#/$defs/onoff" },
+        "ceiling_s": { "type": ["integer", "null"], "minimum": 60, "maximum": 86400 },
+        "min_on_s": { "type": "integer", "minimum": 0, "maximum": 3600 },
+        "min_off_s": { "type": "integer", "minimum": 0, "maximum": 3600 },
+        "mode": { "enum": ["auto", "manual"] },
+        "manual_state": { "enum": ["on", "off", null] },
+        "schedule": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["windows"],
+              "properties": { "windows": { "type": "array", "minItems": 1, "maxItems": 4, "items": { "$ref": "#/$defs/window" } } }
+            }
+          ]
+        },
+        "control": { "type": "null", "description": "Reserved (thermostat). Must be null in schema 1." }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "light" } },  "required": ["kind"] }, "then": { "properties": { "ceiling_s": { "type": "integer", "maximum": 57600 } } } },
+        { "if": { "properties": { "kind": { "const": "co2" } },    "required": ["kind"] }, "then": { "properties": { "ceiling_s": { "type": "integer", "maximum": 43200 } } } },
+        { "if": { "properties": { "kind": { "const": "heater" } }, "required": ["kind"] }, "then": { "properties": { "ceiling_s": { "type": "integer", "maximum": 21600 } } } },
+        { "if": { "properties": { "mode": { "const": "manual" } }, "required": ["mode"] }, "then": { "required": ["manual_state"], "properties": { "manual_state": { "enum": ["on", "off"] } } } }
+      ]
+    },
+    "sensor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "gpio"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$" },
+        "kind": { "enum": ["ds18b20", "tds_adc"] },
+        "gpio": { "type": "integer", "minimum": 0, "maximum": 39 },
+        "offset_c": { "type": "number", "minimum": -5, "maximum": 5 },
+        "k": { "type": "number", "minimum": 0.1, "maximum": 2.0 },
+        "temp_from": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$" }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "ds18b20" } }, "required": ["kind"] },
+          "then": { "properties": { "gpio": { "const": 23 } }, "not": { "anyOf": [ { "required": ["k"] }, { "required": ["temp_from"] } ] } } },
+        { "if": { "properties": { "kind": { "const": "tds_adc" } }, "required": ["kind"] },
+          "then": { "properties": { "gpio": { "enum": [32, 33, 34, 35, 36, 39] } }, "not": { "required": ["offset_c"] } } }
+      ]
+    }
+  }
+}

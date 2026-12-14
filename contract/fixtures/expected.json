@@ -1,0 +1,47 @@
+{
+  "config.valid.minimal.json": {
+    "schema": true
+  },
+  "config.valid.full.json": {
+    "schema": true
+  },
+  "config.edge.overnight.json": {
+    "schema": true
+  },
+  "config.invalid.unsafe_pin.json": {
+    "schema": false
+  },
+  "config.invalid.ceiling_null_light.json": {
+    "schema": false
+  },
+  "config.invalid.ceiling_over_hard.json": {
+    "schema": false
+  },
+  "config.invalid.manual_no_state.json": {
+    "schema": false
+  },
+  "config.invalid.bad_time.json": {
+    "schema": false
+  },
+  "config.invalid.missing_fail_safe.json": {
+    "schema": false
+  },
+  "config.invalid.extra_field.json": {
+    "schema": false
+  },
+  "config.invalid.bad_name.json": {
+    "schema": false
+  },
+  "config.semantic.dup_gpio.json": {
+    "schema": true,
+    "semantic": false
+  },
+  "config.semantic.window_equal.json": {
+    "schema": true,
+    "semantic": false
+  },
+  "config.semantic.sensor_relay_pin_clash.json": {
+    "schema": true,
+    "semantic": false
+  }
+}

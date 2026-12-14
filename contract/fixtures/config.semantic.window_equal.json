@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "rev": 1,
+  "device": {
+    "id": "tank1",
+    "tz": "IST-5:30"
+  },
+  "relays": [
+    {
+      "name": "light",
+      "kind": "light",
+      "gpio": 26,
+      "coil_active": "LOW",
+      "contact": "NO",
+      "default_state": "off",
+      "fail_safe": "off",
+      "ceiling_s": 23400,
+      "mode": "auto",
+      "schedule": {
+        "windows": [
+          {
+            "on": "10:00",
+            "off": "10:00",
+            "days": 127
+          }
+        ]
+      }
+    }
+  ],
+  "sensors": []
+}
