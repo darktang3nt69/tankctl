@@ -10,8 +10,15 @@ node load.mjs <device-ip> 72                                         # writes sp
 ```
 Smoke first: `node load.mjs <ip> 0.05` (3 min).
 
+## Build without PlatformIO (arduino-cli)
+Compiles clean on esp32 core 3.3.12 (937 KB, 71 % flash, 14 % RAM; WS support present). Copy `src/main.cpp` to `spike/spike.ino`, then:
+```powershell
+arduino-cli compile -b esp32:esp32:esp32 --build-property "build.extra_flags=-DWIFI_SSID=\`"$env:TANKCTL_WIFI_SSID\`" -DWIFI_PASSWORD=\`"$env:TANKCTL_WIFI_PASSWORD\`"" --upload -p COMx .
+```
+The PlatformIO pin (core 2.0.17) is untested; core 3.x is what was verified.
+
 ## Notes
-- Not built yet in this repo (no PlatformIO on the authoring machine). If the first build fails with `httpd_ws_*` undefined / no `is_websocket` field, WS support is not compiled into the pinned Arduino core: that **is** the spike result: switch to the fallback in 01 §9 (ESPAsyncWebServer behind the same interface, or outbound WS).
+- If the first build fails with `httpd_ws_*` undefined / no `is_websocket` field, WS support is not compiled into the pinned Arduino core: that **is** the spike result: switch to the fallback in 01 §9 (ESPAsyncWebServer behind the same interface, or outbound WS).
 - GPIO 26 toggles each tick: put a logic analyser on it for ground-truth jitter.
 - `/state` fields: heap floor, largest block (fragmentation), jitter histogram, `reset_reason` (4 = WDT panic, 1 = power-on).
 - Extra manual tests: unplug AP for 60 s and restore (reconnect), `kill -9` the load script mid-run (half-open sockets must be purged by `lru_purge_enable`).
