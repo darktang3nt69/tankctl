@@ -7,4 +7,11 @@ foreach ($t in Get-ChildItem test/test_*.cpp) {
   if ($LASTEXITCODE) { $fail = 1; continue }
   & $exe; if ($LASTEXITCODE) { $fail = 1 }
 }
+
+# Python wrapper tests against the shared library (needs: pip install ziglang)
+$lib = "build/tankctl_core." + $(if ($IsWindows) { 'dll' } elseif ($IsMacOS) { 'dylib' } else { 'so' })
+python -m ziglang c++ -std=c++17 -Wall -Wextra -Werror -shared -Iinclude (Get-ChildItem src/*.cpp).FullName -o $lib
+if ($LASTEXITCODE) { exit 1 }
+python -m unittest discover -s test -p 'test_*.py'
+if ($LASTEXITCODE) { $fail = 1 }
 exit $fail
