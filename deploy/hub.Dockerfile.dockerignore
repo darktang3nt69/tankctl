@@ -1,0 +1,8 @@
+**
+!hub/requirements.txt
+!hub/app/**
+!contract/**
+!web/**
+web/node_modules
+web/dist
+**/__pycache__

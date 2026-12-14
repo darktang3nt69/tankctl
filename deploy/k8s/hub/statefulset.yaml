@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: tankctl-hub }
+spec:
+  serviceName: tankctl-hub
+  replicas: 1                      # MUST stay 1: SQLite single writer and one WebSocket per tank
+  selector: { matchLabels: { app: tankctl-hub } }
+  template:
+    metadata: { labels: { app: tankctl-hub } }
+    spec:
+      enableServiceLinks: false    # a service named tankctl-hub would inject TANKCTL_HUB_* variables
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: hub
+          image: tankctl-hub
+          ports: [ { name: http, containerPort: 8080 } ]
+          env:
+            - { name: TZ, value: Asia/Kolkata }
+            - { name: TANKCTL_SECURE_COOKIE, value: "1" }          # served over HTTPS by the gateway
+            - name: TANKCTL_ADMIN_PASSWORD                         # only used to create the admin on first start
+              valueFrom: { secretKeyRef: { name: tankctl-hub, key: admin_password, optional: true } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }          # no CPU limit: it would throttle the event loop
+          startupProbe: { httpGet: { path: /healthz, port: http }, failureThreshold: 30, periodSeconds: 2 }
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 20, failureThreshold: 3 }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn
+        resources: { requests: { storage: 2Gi } }
+# ponytail: no NetworkPolicy and no device-facing LoadBalancer yet; add both with enrollment/OTA, when devices start calling the hub

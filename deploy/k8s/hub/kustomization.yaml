@@ -1,0 +1,12 @@
+# v2 hub (docs/architecture-v2/11-kubernetes.md). The namespace already exists (the soak test made it).
+# The admin password is not in git. Create it once, before the first apply:
+#   kubectl -n tankctl create secret generic tankctl-hub --from-literal=admin_password=<your password>
+# Then: kubectl apply -k deploy/k8s/hub
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tankctl
+resources: [statefulset.yaml, service.yaml, httproute.yaml]
+images:
+  - name: tankctl-hub
+    newName: ghcr.io/darktang3nt69/tankctl-hub
+    newTag: 0.1.0
