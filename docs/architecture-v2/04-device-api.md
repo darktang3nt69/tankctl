@@ -265,7 +265,7 @@ Auth: bearer token by default; `metrics_open` config flag allows unauthenticated
 
 | Item | Limit |
 |------|-------|
-| HTTP sockets | 6 open, 4 backlog |
+| Sockets (HTTP + WS combined) | 7 open (lwIP 10 − 3 internal), 4 backlog. **Spike S1 finding:** 3 WS + 6 concurrent keep-alive HTTP clients thrashed (LRU purge evicted WS sockets, 217 reconnects/3 min). Fixed by `Connection: close` on all REST responses; budget is WS ≤ 4 persistent + ≥ 3 short-lived HTTP slots |
 | WS clients | 4 |
 | Request body | 6 KB (`PUT /config`), 512 B elsewhere, 2 KB for `/wifi` |
 | Config writes | 12 / hour |

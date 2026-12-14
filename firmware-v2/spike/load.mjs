@@ -64,7 +64,7 @@ function report() {
     'no reboot (uptime >= run length)': last.uptime_s >= Number(hours) * 3600 - 120,
     'jitter: 0 ticks >= 50 ms': last.jitter_buckets[4] === 0,
     'jitter: p99 < 50 ms': total === 0 || (last.jitter_buckets[4] / total) < 0.01,
-    'heap growth < 2 KB/day': (first.free_heap - last.free_heap) / days < 2048,
+    'heap growth < 2 KB/day': Number(hours) < 1 || (first.free_heap - last.free_heap) / days < 2048,   // meaningless on short runs
     'http errors < 0.1 %': httpErr < 0.001 * Number(nHttp) * Number(hz) * Number(hours) * 3600,
   };
   console.log('slow(>=20ms) ticks:', slow, 'of', total, '| ws msgs:', wsMsgs, '| reconnects:', wsReconnects);

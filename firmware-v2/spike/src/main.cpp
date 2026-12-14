@@ -63,12 +63,14 @@ static esp_err_t state_get(httpd_req_t* r) {
     (unsigned long)bucket[0], (unsigned long)bucket[1], (unsigned long)bucket[2],
     (unsigned long)bucket[3], (unsigned long)bucket[4], (int)esp_reset_reason());
   httpd_resp_set_type(r, "application/json");
+  httpd_resp_set_hdr(r, "Connection", "close");   // short-lived: keep socket slots for WS
   return httpd_resp_send(r, b, HTTPD_RESP_USE_STRLEN);
 }
 
 // 500 fake samples, chunked: models hub backfill (/history) with minimal heap.
 static esp_err_t history_get(httpd_req_t* r) {
   httpd_resp_set_type(r, "application/json");
+  httpd_resp_set_hdr(r, "Connection", "close");
   httpd_resp_send_chunk(r, "{\"samples\":[", HTTPD_RESP_USE_STRLEN);
   char b[64];
   for (int i = 0; i < 500; i++) {
@@ -121,7 +123,7 @@ void setup() {
   Serial.printf("up: http://%s/state\n", WiFi.localIP().toString().c_str());
 
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
-  c.max_open_sockets = 6;           // 04 §14 budget
+  c.max_open_sockets = 7;           // lwIP default 10 sockets - 3 used by httpd internally
   c.backlog_conn = 4;
   c.lru_purge_enable = true;
   c.stack_size = 6144;
