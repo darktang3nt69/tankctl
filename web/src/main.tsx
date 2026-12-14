@@ -12,6 +12,7 @@ import { LiveProvider, useLiveStatus } from '@/lib/live-provider'
 import { makeQueryClient } from '@/lib/query'
 import { Dashboard } from './routes/Dashboard'
 import { Login } from './routes/Login'
+import { Schedule } from './routes/Schedule'
 import { Tank } from './routes/Tank'
 import './index.css'
 
@@ -40,6 +41,7 @@ function Shell() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/tanks/:id" element={<Tank />} />
+          <Route path="/tanks/:id/schedule" element={<Schedule />} />
           <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />
         </Routes>
       </main>

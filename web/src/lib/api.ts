@@ -1,9 +1,9 @@
 import type { DeviceState, Relay, TankView } from './status'
-import type { Window } from './schedule'
+import type { ConfigDoc } from './edit'
 
 export class ApiError extends Error {
-  status: number; code: string
-  constructor(status: number, code: string, message: string) { super(message); this.status = status; this.code = code }
+  status: number; code: string; errors?: ConfigError[]
+  constructor(status: number, code: string, message: string, errors?: ConfigError[]) { super(message); this.status = status; this.code = code; this.errors = errors }
 }
 let csrf = ''
 
@@ -14,11 +14,11 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new ApiError(r.status, j.error?.code ?? 'error', j.error?.message ?? `HTTP ${r.status}`)
+  if (!r.ok) throw new ApiError(r.status, j.error?.code ?? 'error', j.error?.message ?? (j.state === 'rejected' ? 'The device rejected these settings' : `HTTP ${r.status}`), j.error?.details?.errors ?? j.errors)
   return j as T
 }
 
-export type ConfigDoc = { relays: { name: string; default_state: 'on' | 'off'; schedule: { windows: Window[] } | null }[] }
+export type ConfigError = { pointer?: string; code?: string; message?: string }
 export type Config = { intent: { rev: number; doc: ConfigDoc } | null; device_rev: number; drift: string | null }
 export type ActiveAlert = { rule_id: number; rule: string; severity: string; tank_id: string; subject: string; detail: string; state: string }
 export type EventRow = { id: number; t: string; type: string; data: Record<string, unknown>; source: string }
@@ -31,6 +31,7 @@ export const api = {
   addTank: (b: { id: string; name: string; address: string; token: string }) => call<TankView>('POST', '/tanks', b),
   state: (id: string) => call<TankView & { state: DeviceState | null }>('GET', `/tanks/${id}/state`),
   config: (id: string) => call<Config>('GET', `/tanks/${id}/config`),
+  saveConfig: (id: string, doc: ConfigDoc) => call<{ rev: number; state: 'applied' | 'pending' }>('PUT', `/tanks/${id}/config`, { doc }),
   adopt: (id: string) => call('POST', `/tanks/${id}/config/adopt`),
   overwrite: (id: string) => call('POST', `/tanks/${id}/config/overwrite`),
   events: (id: string) => call<{ events: EventRow[] }>('GET', `/tanks/${id}/events?limit=30`),

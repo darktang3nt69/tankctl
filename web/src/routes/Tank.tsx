@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ChevronLeft, History, Info, SlidersHorizontal, XOctagon } from 'lucide-react'
+import { AlertTriangle, CalendarClock, ChevronLeft, History, Info, SlidersHorizontal, XOctagon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -105,7 +105,10 @@ export function Tank() {
       </div>
 
       <section aria-labelledby="controls">
-        <h2 id="controls" className="mb-3 flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 id="controls" className="flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
+          {config.data?.intent && <Button asChild variant="outline"><Link to={`/tanks/${id}/schedule`}><CalendarClock aria-hidden />Edit schedule</Link></Button>}
+        </div>
         {relays.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No settings on this device yet, so there is nothing to control.</p> : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {relays.map(([name, relay]) => (
