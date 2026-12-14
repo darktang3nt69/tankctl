@@ -10,6 +10,7 @@ spec:
     spec:
       enableServiceLinks: false    # a service named tankctl-hub would inject TANKCTL_HUB_* variables
       automountServiceAccountToken: false
+      imagePullSecrets: [ { name: ghcr-pull } ]   # the image is private
       terminationGracePeriodSeconds: 30
       securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
       containers:
