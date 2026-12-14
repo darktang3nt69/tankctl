@@ -130,7 +130,7 @@ CI step "contract-check": regenerate, `git diff --exit-code`; run every fixture 
 | Kind | Max `ceiling_s` | `ceiling_s` null allowed | Recommended `fail_safe` | Recommended contact |
 |------|-----------------|--------------------------|-------------------------|---------------------|
 | light | 57600 (16 h) | no | off | NO |
-| co2 | 43200 (12 h) | no | off | NO |
+| co2 | 28800 (8 h) | no | off | NO |
 | heater | 21600 (6 h) | no | off | NO |
 | pump | none | yes | on | NC |
 | generic | 86400 (24 h) | yes with `ack.generic_unbounded` | off | NO |

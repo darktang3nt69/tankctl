@@ -17,6 +17,9 @@
   "config.invalid.ceiling_over_hard.json": {
     "schema": false
   },
+  "config.invalid.ceiling_co2_over_hard.json": {
+    "schema": false
+  },
   "config.invalid.manual_no_state.json": {
     "schema": false
   },

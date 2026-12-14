@@ -2,7 +2,7 @@
 #include <cstdint>
 namespace tankctl {
 enum class Kind : uint8_t { Light, Pump, Co2, Heater, Generic };
-// Compiled hard limit per kind (03 §8): light 16h, co2 12h, heater 6h, generic 24h, pump none (0).
+// Compiled hard limit per kind (03 §8): light 16h, co2 8h, heater 6h, generic 24h, pump none (0).
 uint32_t hard_limit_s(Kind k);
 // min(config, hard limit). cfg_ceiling_s 0 = null. Result 0 = unbounded (pump only).
 uint32_t effective_ceiling_s(Kind k, uint32_t cfg_ceiling_s);

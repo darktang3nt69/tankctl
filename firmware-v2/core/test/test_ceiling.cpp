@@ -8,7 +8,8 @@ int main() {
   CHECK(effective_ceiling_s(Kind::Light, 0) == 57600);
   CHECK(effective_ceiling_s(Kind::Light, 90000) == 57600);
   CHECK(effective_ceiling_s(Kind::Light, 3600) == 3600);
-  CHECK(effective_ceiling_s(Kind::Co2, 0) == 43200);
+  CHECK(effective_ceiling_s(Kind::Co2, 0) == 28800);
+  CHECK(effective_ceiling_s(Kind::Co2, 43200) == 28800);
   CHECK(effective_ceiling_s(Kind::Heater, 30000) == 21600);
   CHECK(effective_ceiling_s(Kind::Generic, 0) == 86400);
   CHECK(effective_ceiling_s(Kind::Pump, 0) == 0);

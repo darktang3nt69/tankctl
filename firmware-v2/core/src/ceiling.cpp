@@ -3,7 +3,7 @@ namespace tankctl {
 uint32_t hard_limit_s(Kind k) {
   switch (k) {
     case Kind::Light:   return 16 * 3600;
-    case Kind::Co2:     return 12 * 3600;
+    case Kind::Co2:     return 8 * 3600;
     case Kind::Heater:  return 6 * 3600;
     case Kind::Generic: return 24 * 3600;
     case Kind::Pump:    return 0;

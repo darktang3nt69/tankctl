@@ -88,7 +88,7 @@
       },
       "allOf": [
         { "if": { "properties": { "kind": { "const": "light" } },  "required": ["kind"] }, "then": { "properties": { "ceiling_s": { "type": "integer", "maximum": 57600 } } } },
-        { "if": { "properties": { "kind": { "const": "co2" } },    "required": ["kind"] }, "then": { "properties": { "ceiling_s": { "type": "integer", "maximum": 43200 } } } },
+        { "if": { "properties": { "kind": { "const": "co2" } },    "required": ["kind"] }, "then": { "properties": { "ceiling_s": { "type": "integer", "maximum": 28800 } } } },
         { "if": { "properties": { "kind": { "const": "heater" } }, "required": ["kind"] }, "then": { "properties": { "ceiling_s": { "type": "integer", "maximum": 21600 } } } },
         { "if": { "properties": { "mode": { "const": "manual" } }, "required": ["mode"] }, "then": { "required": ["manual_state"], "properties": { "manual_state": { "enum": ["on", "off"] } } } }
       ]
