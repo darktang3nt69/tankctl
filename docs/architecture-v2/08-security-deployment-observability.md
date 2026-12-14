@@ -33,7 +33,7 @@ No secrets in git, in firmware source, in served JS, in logs, or in `/state`. v1
 
 ## 3. Deployment
 
-### 3.1 Compose (single host)
+### 3.1 Compose (single host) — for Kubernetes see [11](11-kubernetes.md)
 
 ```yaml
 services:

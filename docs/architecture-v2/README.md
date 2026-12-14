@@ -24,6 +24,7 @@ Each ESP32 tank controller is **autonomous and self-describing**: it owns its sc
 | 08 | [08-security-deployment-observability.md](08-security-deployment-observability.md) | Threat model, secrets, network, deployment, backup, upgrades, logging/metrics |
 | 09 | [09-testing-and-verification.md](09-testing-and-verification.md) | Test pyramid, native core tests, simulator, contract tests, HIL, soak/load/chaos, acceptance criteria |
 | 10 | [10-migration-and-roadmap.md](10-migration-and-roadmap.md) | v1→v2 mapping, parity matrix, data migration, phases/estimates, risks, open questions |
+| 11 | [11-kubernetes.md](11-kubernetes.md) | k8s manifests, single-replica constraint, device reachability, ingress/WS, NetworkPolicy, backup, tunnel topologies |
 
 ## Decision log (summary)
 
@@ -53,6 +54,7 @@ Full rationale lives in the section noted. IDs are stable; reference them in cod
 | D20 | Optional MQTT/Home Assistant bridge in hub, off the control path | 06 |
 | D21 | Hub is the only thing browsers talk to normally; device connection budget stays at ≤4 clients | 03, 04 |
 | D22 | v1 stays running during migration; cut over tank by tank | 10 |
+| D23 | Deploy target is Kubernetes: hub as 1-replica StatefulSet on block PVC; static device addresses (no mDNS in pods); LB for device-facing enroll/OTA | 11 |
 
 ## Glossary
 
