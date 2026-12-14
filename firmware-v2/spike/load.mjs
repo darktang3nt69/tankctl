@@ -49,8 +49,10 @@ const tick = setInterval(async () => {
   try {
     const s = await (await fetch(`${base}/state`, { signal: AbortSignal.timeout(3000) })).json();
     first ??= s; last = s;
-    appendFileSync('spike.csv', [new Date().toISOString(), s.uptime_s, s.free_heap, s.min_free_heap, s.largest_block,
-      s.ws_clients, s.jitter_max_us, ...s.jitter_buckets, s.reset_reason, httpErr, wsReconnects].join(',') + '\n');
+    const row = [new Date().toISOString(), s.uptime_s, s.free_heap, s.min_free_heap, s.largest_block,
+      s.ws_clients, s.jitter_max_us, ...s.jitter_buckets, s.reset_reason, httpErr, wsReconnects].join(',');
+    appendFileSync('spike.csv', row + '\n');
+    console.log('CSV,' + row);                       // visible via `kubectl logs` too
   } catch { httpErr++; }
   if (Date.now() >= end) { clearInterval(tick); report(); }
 }, 60e3);
