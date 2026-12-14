@@ -1,0 +1,40 @@
+export type Override = { state: 'on' | 'off'; ttl_s: number; id?: string | null; remaining_s?: number }
+export type Relay = { on: boolean; reason: string; latched: boolean; mode?: string; ceiling_s?: number | null; override?: Override | null }
+export type Sensor = { value: number | null; valid: boolean; unit?: string }
+export type DeviceState = {
+  time: { trusted: boolean; local?: string; tz?: string }
+  config: { rev: number; valid: boolean; hash?: string | null }
+  relays: Record<string, Relay>
+  sensors?: Record<string, Sensor>
+  net?: { rssi?: number }
+  boot_id?: number; uptime_s?: number; fw?: string
+}
+export type AlertItem = { rule: { id: number; name: string; severity: string }; subject: string; message: string }
+export type TankView = {
+  id: string; name: string; status: string; last_seen: number | null; drift: string | null
+  state?: DeviceState | null
+  pending?: Record<string, boolean>                                     // relay name -> command in flight (no optimistic relay state, principle 9)
+  config?: { phase: 'pending' | 'applied' | 'rejected'; rev: number; errors?: { pointer: string; code: string }[] }
+  alerts?: AlertItem[]
+}
+
+export type Tone = 'ok' | 'warn' | 'muted' | 'pending' | 'bad'
+export type Conn = { label: string; tone: Tone; reasons: string[]; detail?: string; stale: boolean }
+
+const ago = (s: number) => (s < 60 ? `${Math.max(0, Math.round(s))} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`)
+
+/** Fixed status vocabulary (07 §1.3 #1): Online / Degraded / Offline / Pending, plus explicit faults. */
+export function connectivity(t: TankView, nowSec: number): Conn {
+  const age = t.last_seen == null ? Infinity : nowSec - t.last_seen
+  if (t.status === 'auth_failed') return { label: 'Auth failed', tone: 'bad', reasons: [], stale: false }
+  if (t.status === 'identity_mismatch') return { label: 'Wrong device', tone: 'bad', reasons: [], stale: false }
+  if (t.status === 'offline') return { label: 'Offline', tone: 'muted', reasons: [], detail: t.last_seen == null ? 'never seen' : `last seen ${ago(age)}`, stale: true }
+  if (t.status === 'connecting') return { label: 'Pending', tone: 'pending', reasons: [], stale: false }
+  const s = t.state, reasons: string[] = []
+  if (s && !s.time.trusted) reasons.push('time untrusted')
+  if (s && s.config.rev > 0 && !s.config.valid) reasons.push('config invalid')
+  for (const [name, r] of Object.entries(s?.relays ?? {})) if (r.latched) reasons.push(`${name} latched`)
+  if (t.drift) reasons.push('config drift')
+  const degraded = t.status === 'degraded' || reasons.length > 0
+  return { label: degraded ? 'Degraded' : 'Online', tone: degraded ? 'warn' : 'ok', reasons, stale: age > 60 }
+}

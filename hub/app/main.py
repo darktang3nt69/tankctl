@@ -1,9 +1,9 @@
-import asyncio, contextlib, logging, time
+import asyncio, contextlib, logging, pathlib, time
 from urllib.parse import urlparse
 from collections import deque
 from fastapi import WebSocket, WebSocketDisconnect
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from .store import Store
 from .conn import Conn
 from .alerts.engine import Engine
@@ -15,7 +15,7 @@ from .config import canonical_hash, schema_errors
 
 def err(status, code, msg, **details): return JSONResponse({"error": {"code": code, "message": msg, "details": details}}, status_code=status)
 
-def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_after_s=30.0, dead_after_s=45.0, tick_s=15.0, notify_retry=(1, 2, 4), admin_password=None, secure_cookie=False, session_ttl_s=7 * 86400):
+def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_after_s=30.0, dead_after_s=45.0, tick_s=15.0, notify_retry=(1, 2, 4), admin_password=None, secure_cookie=False, session_ttl_s=7 * 86400, static_dir=None):
     """Auth is enforced when an admin password is given or users already exist; otherwise the API is OPEN (logged loudly)."""
     hub = type("Hub", (), dict(store=Store(db_path), backoff=backoff, offline_after_s=offline_after_s, dead_after_s=dead_after_s, conns={}, tasks=set(), bus=Bus()))()
     if admin_password and hub.store.user_pw("admin") is None: hub.store.set_user("admin", hash_pw(admin_password))
@@ -148,7 +148,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         hub.store.add_tank(b["id"], b.get("name", b["id"]), b["address"], b["token"])
         hub.conns[b["id"]] = c = Conn(hub, hub.store.tank(b["id"])); c.start(); return view(c)
     @app.get(B + "/tanks")
-    def tanks(): return {"tanks": [view(c) for c in hub.conns.values()]}
+    def tanks(): return {"tanks": [{**view(c), "state": c.state} for c in hub.conns.values()]}
     @app.get(B + "/tanks/{id}")
     def tank(id: str): return view(conn_or_404(id))
     @app.delete(B + "/tanks/{id}")
@@ -264,4 +264,12 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
 
     @app.get("/healthz")
     def healthz(): return {"ok": True, "tanks": len(hub.conns)}
+    if static_dir and (root := pathlib.Path(static_dir).resolve()).is_dir():          # 07 §1.6, registered last so /api and /ws win
+        @app.get("/{path:path}")
+        def spa(path: str):
+            if path == "api" or path.startswith("api/"): return err(404, "not_found", "no such endpoint")
+            f = (root / path).resolve()
+            if not (f.is_file() and f.is_relative_to(root)): f = root / "index.html"
+            hashed = f.parent.name == "assets"
+            return FileResponse(f, headers={"Cache-Control": "public, max-age=31536000, immutable" if hashed else "no-cache"})
     return app
