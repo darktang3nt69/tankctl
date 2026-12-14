@@ -1,4 +1,7 @@
-import asyncio, contextlib, time
+import asyncio, contextlib, logging, time
+from urllib.parse import urlparse
+from collections import deque
+from fastapi import WebSocket, WebSocketDisconnect
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from .store import Store
@@ -6,13 +9,19 @@ from .conn import Conn
 from .alerts.engine import Engine
 from .alerts.rules import TYPES, DEFAULT_PARAMS
 from .notify import Notifier
+from .bus import Bus
+from .auth import sha, hash_pw, check_pw, new_token
 from .config import canonical_hash, schema_errors
 
 def err(status, code, msg, **details): return JSONResponse({"error": {"code": code, "message": msg, "details": details}}, status_code=status)
 
-def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_after_s=30.0, dead_after_s=45.0, tick_s=15.0, notify_retry=(1, 2, 4)):
-    """No human auth yet (06 §10 sessions/CSRF): put it behind the LAN/ingress until that lands."""
-    hub = type("Hub", (), dict(store=Store(db_path), backoff=backoff, offline_after_s=offline_after_s, dead_after_s=dead_after_s, conns={}, tasks=set()))()
+def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_after_s=30.0, dead_after_s=45.0, tick_s=15.0, notify_retry=(1, 2, 4), admin_password=None, secure_cookie=False, session_ttl_s=7 * 86400):
+    """Auth is enforced when an admin password is given or users already exist; otherwise the API is OPEN (logged loudly)."""
+    hub = type("Hub", (), dict(store=Store(db_path), backoff=backoff, offline_after_s=offline_after_s, dead_after_s=dead_after_s, conns={}, tasks=set(), bus=Bus()))()
+    if admin_password and hub.store.user_pw("admin") is None: hub.store.set_user("admin", hash_pw(admin_password))
+    auth_on = hub.store.has_users()
+    if not auth_on: logging.getLogger("hub").warning("AUTH DISABLED: no users; set HUB_ADMIN_PASSWORD")
+    attempts = {}
     hub.engine, hub.notifier = Engine(hub.store), Notifier(hub.store, retry=notify_retry)
     if not hub.store.rules():                                   # v1-parity defaults (06 §7.1)
         for name, type_, sev in (("Tank offline", "device_offline", "critical"), ("Connection fault", "connection_fault", "critical"),
@@ -22,7 +31,12 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             hub.store.add_rule(name, type_, None, {}, sev)
 
     def evaluate(c):
-        for n in hub.engine.evaluate(c.id, {"status": c.status, "state": c.state}, time.time()):
+        if c.pub_status != c.status:
+            c.pub_status = c.status; hub.bus.publish(c.id, "tank_status", {"status": c.status})
+        notices = hub.engine.evaluate(c.id, {"status": c.status, "state": c.state}, time.time())
+        for n in hub.engine.ui: hub.bus.publish(n["tank_id"], "alert_firing" if n["kind"] == "firing" else "alert_resolved", {k: n[k] for k in ("rule", "subject", "message")})
+        hub.engine.ui.clear()
+        for n in notices:
             t = asyncio.create_task(hub.notifier.dispatch(n)); hub.tasks.add(t); t.add_done_callback(hub.tasks.discard)
     hub.evaluate = evaluate
 
@@ -41,6 +55,82 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
 
     app = FastAPI(lifespan=lifespan); app.state.hub = hub
     B = "/api/v1"
+    SAFE = ("GET", "HEAD", "OPTIONS")
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        p = request.url.path
+        if not auth_on or not p.startswith(B) or p == B + "/auth/login": return await call_next(request)
+        a = request.headers.get("authorization", "")
+        if a.startswith("Bearer hub_"):
+            if hub.store.token_ok(sha(a[7:])): request.state.user, request.state.csrf, request.state.sid = "token", None, None; return await call_next(request)
+            return err(401, "unauthorized", "bad token")
+        sid = sha(request.cookies.get("tc_session", "")); s = hub.store.session(sid)
+        if not s: return err(401, "unauthorized", "login required")
+        if request.method not in SAFE and request.headers.get("x-tankctl-csrf") != s["csrf"]: return err(403, "csrf", "missing or wrong X-TankCtl-CSRF")
+        request.state.user, request.state.csrf, request.state.sid = s["user"], s["csrf"], sid
+        return await call_next(request)
+
+    # -- auth -----------------------------------------------------------------------------------------------------
+    @app.post(B + "/auth/login")
+    async def login(request: Request):
+        b, ip, now = await request.json(), request.client.host if request.client else "?", time.time()
+        q = attempts.setdefault(ip, deque())
+        while q and now - q[0] > 60: q.popleft()
+        if len(q) >= 5: return err(429, "rate_limited", "too many login attempts; wait a minute")
+        q.append(now)
+        stored = hub.store.user_pw(b.get("name", ""))
+        if not stored or not check_pw(b.get("password", ""), stored): return err(401, "bad_credentials", "wrong name or password")
+        tok, csrf = new_token(), new_token()
+        hub.store.add_session(sha(tok), b["name"], csrf, now + session_ttl_s)
+        r = JSONResponse({"user": b["name"], "csrf": csrf})
+        r.set_cookie("tc_session", tok, httponly=True, samesite="lax", secure=secure_cookie, max_age=session_ttl_s); return r
+    @app.post(B + "/auth/logout")
+    def logout(request: Request):
+        if request.state.sid: hub.store.del_session(request.state.sid)
+        r = JSONResponse({"ok": True}); r.delete_cookie("tc_session"); return r
+    @app.get(B + "/auth/me")
+    def me(request: Request): return {"user": request.state.user, "csrf": request.state.csrf} if auth_on else {"user": None, "csrf": None}
+    @app.post(B + "/auth/password")
+    async def password(request: Request):
+        b, u = await request.json(), request.state.user
+        if not check_pw(b.get("old", ""), hub.store.user_pw(u) or ""): return err(401, "bad_credentials", "wrong current password")
+        if len(b.get("new", "")) < 8: return err(422, "validation_failed", "new password must be at least 8 characters")
+        hub.store.set_user(u, hash_pw(b["new"])); hub.store.del_user_sessions(u); return {"ok": True}
+    @app.post(B + "/auth/tokens", status_code=201)
+    async def make_token(request: Request):
+        name = (await request.json())["name"]; tok = new_token("hub_"); hub.store.add_token(name, sha(tok)); return {"name": name, "token": tok}   # shown once
+    @app.get(B + "/auth/tokens")
+    def list_tokens(): return {"tokens": hub.store.tokens()}
+    @app.delete(B + "/auth/tokens/{name}")
+    def del_token(name: str): hub.store.del_token(name); return {"deleted": name}
+
+    # -- browser WS (06 §10) --------------------------------------------------------------------------------------
+    @app.websocket("/ws")
+    async def ws(sock: WebSocket):
+        await sock.accept()
+        origin = sock.headers.get("origin")
+        if origin and urlparse(origin).netloc != sock.headers.get("host"): await sock.close(4403); return
+        if auth_on and not hub.store.session(sha(sock.cookies.get("tc_session", ""))): await sock.close(4401); return
+        c = hub.bus.add()
+        try:
+            await sock.send_json({"v": 1, "type": "hello", "data": {"tanks": [view(x) for x in hub.conns.values()]}})
+            recv = asyncio.create_task(sock.receive_json())
+            while not c.dead:
+                waiter = asyncio.create_task(c.ev.wait())
+                done, _ = await asyncio.wait({recv, waiter}, return_when=asyncio.FIRST_COMPLETED)
+                if recv in done:
+                    m = recv.result(); recv = asyncio.create_task(sock.receive_json())
+                    if m.get("op") == "ping": c.q.append({"v": 1, "type": "pong"}); c.ev.set()
+                    elif m.get("op") == "sub": c.tanks = set(m.get("tanks") or []) or None
+                if waiter in done:
+                    c.ev.clear()
+                    while c.q: await sock.send_json(c.q.popleft())
+                else: waiter.cancel()
+        except WebSocketDisconnect: pass
+        finally:
+            hub.bus.remove(c)
+            if recv: recv.cancel()
 
     def conn_or_404(id):
         c = hub.conns.get(id)

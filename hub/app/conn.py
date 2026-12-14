@@ -16,7 +16,7 @@ class Conn:
         self.client = httpx.AsyncClient(base_url=tank["address"] + "/api/v1", timeout=httpx.Timeout(5, connect=3))
         self.lock = asyncio.Lock()                        # serialises config pushes / overrides / reconcile for this tank
         self.state, self.drift, self.fault, self.streaming = None, None, None, False
-        self.last_seen, self.lost_at, self.task = None, time.time(), None
+        self.last_seen, self.lost_at, self.task, self.pub_status = None, time.time(), None, None
 
     # -- status ---------------------------------------------------------------------------------------------------
     def degraded(self):
@@ -108,23 +108,26 @@ class Conn:
         try: r = await self.call("PUT", "/config", json={**row["doc"], "rev": rev})
         except (httpx.HTTPError, OSError): return "pending"
         if r.status_code == 200:
-            st.set_rev_state(self.id, rev, "applied"); self.drift = None
+            st.set_rev_state(self.id, rev, "applied"); self.drift = None; self.hub.bus.publish(self.id, "config_applied", {"rev": rev, "hash": row["hash"]})
             if self.state: self.state["config"] = {"rev": rev, "hash": row["hash"], "valid": True}
             return "applied"
         err = r.json().get("error", {})
         if r.status_code == 422:
             st.set_rev_state(self.id, rev, "rejected", err.get("details", {}).get("errors"))
+            self.hub.bus.publish(self.id, "config_rejected", {"rev": rev, "errors": err.get("details", {}).get("errors")})
             st.set_intent(self.id, st.latest_rev_in_state(self.id, "applied")); return "rejected"
         return "pending"                             # stale_rev etc.: next reconcile sorts it out
 
     async def push_new(self, doc, author, note):     # new rev = max(hub, device) + 1
         rev = max(self.hub.store.max_rev(self.id), self.dev_rev) + 1
         self.hub.store.add_rev(self.id, rev, doc, canonical_hash(doc), author, note); self.hub.store.set_intent(self.id, rev)
+        self.hub.bus.publish(self.id, "config_pending", {"rev": rev})
         return rev, await self.push(rev)
 
     # -- ingest (06 §4) -------------------------------------------------------------------------------------------
     async def on_frame(self, m):
         t, d, st = m["type"], m.get("data", {}), self.hub.store
+        if t in ("relay", "sample", "event"): self.hub.bus.publish(self.id, t, d)
         if t == "hello": self.state = d["state"]
         elif t == "relay" and self.state: self.state.setdefault("relays", {})[d["name"]] = {k: v for k, v in d.items() if k != "name"}
         elif t == "event": st.add_event(self.id, m["boot_id"], d["seq"], d["t"], d["type"], d["data"], "device")

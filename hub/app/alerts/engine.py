@@ -5,7 +5,7 @@ from .rules import active, DEFAULT_PARAMS
 def iso(t): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 class Engine:
-    def __init__(self, store): self.st = store
+    def __init__(self, store): self.st, self.ui = store, []          # ui: firing/resolved notices for the browser, regardless of notify flags
 
     def evaluate(self, tank, snap, now):
         rules = [r for r in self.st.rules() if r["enabled"] and r["tank_id"] in (None, tank)]
@@ -32,7 +32,7 @@ class Engine:
         if row is None or row["state"] == "pending":
             since = row["since"] if row else now
             if now - since >= p.get("for_s", 0):
-                self.st.set_alert({**base, "state": "firing", "since": now, "last_notified": now, "acked": 0}); out.append(self._notice("firing", r, tank, sub, msg, now))
+                self.st.set_alert({**base, "state": "firing", "since": now, "last_notified": now, "acked": 0}); out.append(self._notice("firing", r, tank, sub, msg, now)); self.ui.append(out[-1])
                 self.st.add_event(tank, 0, None, iso(now), "alert_fired", {"rule": r["name"], "subject": sub, "message": msg}, "hub")
             elif row is None: self.st.set_alert({**base, "state": "pending", "since": now, "last_notified": None, "acked": 0})
             return
@@ -46,8 +46,8 @@ class Engine:
         fs = row["false_since"] if row["false_since"] is not None else now
         if now - fs < p.get("resolve_s", 30): self.st.set_alert({**row, "false_since": fs}); return
         self.st.del_alert(r["id"], tank, sub)
-        if p.get("notify_on_resolve"):
-            out.append(self._notice("resolved", r, tank, sub, f"resolved: {row['detail']}", now))
+        n = self._notice("resolved", r, tank, sub, f"resolved: {row['detail']}", now); self.ui.append(n)
+        if p.get("notify_on_resolve"): out.append(n)
         self.st.add_event(tank, 0, None, iso(now), "alert_resolved", {"rule": r["name"], "subject": sub}, "hub")
 
     def ack(self, rule_id, tank, subject=""): return self.st.ack_alert(rule_id, tank, subject)

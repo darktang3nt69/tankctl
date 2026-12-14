@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS alert_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, nam
 CREATE TABLE IF NOT EXISTS alert_state(rule_id INTEGER, tank_id TEXT, subject TEXT, state TEXT, since REAL, last_notified REAL, false_since REAL,
   acked INTEGER DEFAULT 0, detail TEXT, PRIMARY KEY(rule_id, tank_id, subject));
 CREATE TABLE IF NOT EXISTS notify_targets(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, kind TEXT, config TEXT, enabled INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY, pw TEXT);
+CREATE TABLE IF NOT EXISTS sessions(sid TEXT PRIMARY KEY, user TEXT, csrf TEXT, expires REAL);
+CREATE TABLE IF NOT EXISTS api_tokens(name TEXT PRIMARY KEY, sid TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS samples(tank_id TEXT, ts INTEGER, water_temp REAL, tds REAL, flags INTEGER, PRIMARY KEY(tank_id, ts));
 """
 
@@ -104,3 +107,17 @@ class Store:
     def targets(self): return [self._target(t) for t in self.q("SELECT * FROM notify_targets ORDER BY id")]
     def target(self, id): t = self.q("SELECT * FROM notify_targets WHERE id=?", (id,)); return self._target(t[0]) if t else None
     def del_target(self, id): self.q("DELETE FROM notify_targets WHERE id=?", (id,))
+
+    # users / sessions / api tokens (only hashes of secrets are stored)
+    def has_users(self): return bool(self.q("SELECT 1 FROM users LIMIT 1"))
+    def set_user(self, name, pw_hash): self.q("INSERT OR REPLACE INTO users VALUES(?,?)", (name, pw_hash))
+    def user_pw(self, name): r = self.q("SELECT pw FROM users WHERE name=?", (name,)); return r[0]["pw"] if r else None
+    def add_session(self, sid, user, csrf, expires): self.q("INSERT INTO sessions VALUES(?,?,?,?)", (sid, user, csrf, expires))
+    def session(self, sid):
+        r = self.q("SELECT * FROM sessions WHERE sid=? AND expires>?", (sid, time.time())); return r[0] if r else None
+    def del_session(self, sid): self.q("DELETE FROM sessions WHERE sid=?", (sid,))
+    def del_user_sessions(self, user): self.q("DELETE FROM sessions WHERE user=?", (user,))
+    def add_token(self, name, sid): self.q("INSERT OR REPLACE INTO api_tokens VALUES(?,?,?)", (name, sid, time.time()))
+    def token_ok(self, sid): return bool(self.q("SELECT 1 FROM api_tokens WHERE sid=?", (sid,)))
+    def tokens(self): return [r["name"] for r in self.q("SELECT name FROM api_tokens ORDER BY name")]
+    def del_token(self, name): self.q("DELETE FROM api_tokens WHERE name=?", (name,))
