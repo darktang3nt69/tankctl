@@ -1,5 +1,6 @@
 import type { DeviceState, Relay, TankView } from './status'
 import type { ConfigDoc } from './edit'
+import type { Sample } from './present'
 
 export class ApiError extends Error {
   status: number; code: string; errors?: ConfigError[]
@@ -34,6 +35,7 @@ export const api = {
   saveConfig: (id: string, doc: ConfigDoc) => call<{ rev: number; state: 'applied' | 'pending' }>('PUT', `/tanks/${id}/config`, { doc }),
   adopt: (id: string) => call('POST', `/tanks/${id}/config/adopt`),
   overwrite: (id: string) => call('POST', `/tanks/${id}/config/overwrite`),
+  history: (id: string, from: number) => call<{ samples: Sample[] }>('GET', `/tanks/${id}/history?frm=${from}&limit=5000`),
   events: (id: string) => call<{ events: EventRow[] }>('GET', `/tanks/${id}/events?limit=30`),
   alerts: () => call<{ active: ActiveAlert[] }>('GET', '/alerts/active'),
   override: (id: string, relay: string, state: 'on' | 'off', ttl_s: number) =>

@@ -3,7 +3,7 @@ import { AlertTriangle, CalendarClock, ChevronLeft, History, Info, SlidersHorizo
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Loading, readings, Stat } from '@/components/bits'
+import { Loading, readings, Stat, Trend } from '@/components/bits'
 import { RelayCard, type RelayPlan } from '@/components/RelayCard'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -11,11 +11,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { api } from '@/lib/api'
 import type { Tanks } from '@/lib/live'
 import { useTanks } from '@/lib/live-provider'
-import { describeEvent } from '@/lib/present'
+import { describeEvent, trend } from '@/lib/present'
 import { tankNow } from '@/lib/schedule'
 import { connectivity } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
+const label = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).replaceAll('_', ' ')
 const TONE = { normal: { Icon: Info, cls: 'text-muted-foreground' }, warning: { Icon: AlertTriangle, cls: 'text-warning' }, critical: { Icon: XOctagon, cls: 'text-destructive' } }
 
 function Activity({ id }: { id: string }) {
@@ -47,13 +48,15 @@ export function Tank() {
   const tanks = useTanks()
   const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
   const [confirming, setConfirming] = useState(false)
+  const history = useQuery({ queryKey: ['history', id], queryFn: () => api.history(id, Math.floor(Date.now() / 1000) - 86400), refetchInterval: 60_000 })
   const t = tanks.data?.[id]
   const fail = (e: Error) => toast.error(e.message)
 
   const setPending = (relay: string, on: boolean) =>
     qc.setQueryData<Tanks>(['tanks'], (old) => old?.[id] && { ...old, [id]: { ...old[id], pending: { ...old[id].pending, [relay]: on } } })
   const command = useMutation({
-    mutationFn: ({ run }: { relay: string; run: () => Promise<unknown> }) => run(),
+    mutationFn: ({ run }: { relay: string; done: string; run: () => Promise<unknown> }) => run(),
+    onSuccess: (_d, { done }) => toast.success(done),
     onMutate: ({ relay }) => setPending(relay, true),                  // "pending", never an optimistic relay state (principle 9)
     onSettled: (_d, _e, { relay }) => { setPending(relay, false); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
     onError: fail,
@@ -101,7 +104,11 @@ export function Tank() {
       )}
 
       <div className={cn('grid gap-3 sm:grid-cols-2', c.stale && 'opacity-60')}>
-        {readings(t.state?.sensors).map((r) => <Stat key={r.key} icon={<r.Icon className="size-5" aria-hidden />} label={r.label} value={r.value} unit={r.unit} />)}
+        {readings(t.state?.sensors).map((r) => (
+          <Stat key={r.key} icon={<r.Icon className="size-5" aria-hidden />} label={r.label} value={r.value} unit={r.unit}>
+            <Trend data={trend(history.data?.samples ?? [], r.key === 'temp' ? 'water_temp' : 'tds')} unit={r.unit} />
+          </Stat>
+        ))}
       </div>
 
       <section aria-labelledby="controls">
@@ -113,9 +120,9 @@ export function Tank() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {relays.map(([name, relay]) => (
               <RelayCard key={name} name={name} relay={relay} plan={plan(name)} now={now} disabled={!usable} busy={!!t.pending?.[name]}
-                onOverride={(state, ttl) => command.mutate({ relay: name, run: () => api.override(id, name, state, ttl) })}
-                onCancel={() => command.mutate({ relay: name, run: () => api.cancel(id, name) })}
-                onRearm={() => command.mutate({ relay: name, run: () => api.rearm(id, name) })} />
+                onOverride={(state, ttl) => command.mutate({ relay: name, done: `${label(name)} forced ${state}`, run: () => api.override(id, name, state, ttl) })}
+                onCancel={() => command.mutate({ relay: name, done: `${label(name)}: override cancelled`, run: () => api.cancel(id, name) })}
+                onRearm={() => command.mutate({ relay: name, done: `${label(name)} re-armed`, run: () => api.rearm(id, name) })} />
             ))}
           </div>
         )}

@@ -49,3 +49,11 @@ describe('RelayCard', () => {
     expect(screen.getByRole('button', { name: 'Turn on' })).toBeDisabled()
   })
 })
+
+describe('RelayCard override countdown', () => {
+  it('says how long is left', () => {
+    const until = Date.now() / 1000 + 59 * 60
+    render(<RelayCard {...props()} relay={{ ...off, on: true, reason: 'override', override: { state: 'on', ttl_s: 3600, until } }} />)
+    expect(screen.getByText('Forced on, 59 min left')).toBeInTheDocument()
+  })
+})

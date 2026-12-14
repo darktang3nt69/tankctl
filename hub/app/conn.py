@@ -6,6 +6,12 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 from .config import canonical_hash
 
+def stamp_override(relay, now):
+    """The device reports seconds remaining at send time; keep a deadline so it stays true when read later."""
+    o = relay.get("override")
+    if o and o.get("remaining_s") is not None: o["until"] = now + o["remaining_s"]
+    return relay
+
 class Fault(Exception): pass          # identity_mismatch / auth_failed: retry with backoff, never push config
 
 def epoch(iso): return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
@@ -127,6 +133,9 @@ class Conn:
     # -- ingest (06 §4) -------------------------------------------------------------------------------------------
     async def on_frame(self, m):
         t, d, st = m["type"], m.get("data", {}), self.hub.store
+        if t == "relay": stamp_override(d, time.time())
+        if t == "hello":
+            for r in d["state"].get("relays", {}).values(): stamp_override(r, time.time())
         if t in ("relay", "sample", "event"): self.hub.bus.publish(self.id, t, d)
         if t == "hello": self.state = d["state"]
         elif t == "relay" and self.state: self.state.setdefault("relays", {})[d["name"]] = {k: v for k, v in d.items() if k != "name"}

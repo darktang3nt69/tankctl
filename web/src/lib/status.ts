@@ -1,4 +1,4 @@
-export type Override = { state: 'on' | 'off'; ttl_s: number; id?: string | null; remaining_s?: number }
+export type Override = { state: 'on' | 'off'; ttl_s: number; id?: string | null; remaining_s?: number; until?: number }
 export type Relay = { on: boolean; reason: string; latched: boolean; mode?: string; ceiling_s?: number | null; override?: Override | null }
 export type Sensor = { value: number | null; valid: boolean; unit?: string }
 export type DeviceState = {

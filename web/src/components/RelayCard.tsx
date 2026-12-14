@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertTriangle, Timer } from 'lucide-react'
 import { RELAY_ICON } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { expiryText, PRESETS, ttlFor, type PresetKey } from '@/lib/override'
-import { nextChangeText, reasonText, relayKind } from '@/lib/present'
+import { leftText, nextChangeText, reasonText, relayKind } from '@/lib/present'
 import type { Window } from '@/lib/schedule'
 import type { Relay } from '@/lib/status'
 import { cn } from '@/lib/utils'
@@ -22,6 +22,13 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
   const [dialog, setDialog] = useState<'override' | 'rearm' | null>(null)
   const [preset, setPreset] = useState<PresetKey>('1h')
   const title = name.replaceAll('_', ' ')
+  const until = relay.override?.until
+  const [, tick] = useState(0)
+  useEffect(() => {                                                     // re-render while a countdown is showing
+    if (!until) return
+    const id = setInterval(() => tick((n) => n + 1), 15_000)
+    return () => clearInterval(id)
+  }, [until])
   const target = relay.on ? 'off' : 'on', verb = `Turn ${target}`
   const clock = now()
   const ttl = clock ? ttlFor(preset, plan.windows, clock.sod, clock.dow) : ttlFor(preset, null, 0, 0)
@@ -44,7 +51,7 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
 
         <div className="flex min-h-5 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           {next && <span>{next}</span>}
-          {relay.override && <span className="flex items-center gap-1 text-foreground"><Timer className="size-4" aria-hidden />Override {relay.override.state} for {hours(relay.override.ttl_s)}</span>}
+          {relay.override && <span className="flex items-center gap-1 text-foreground"><Timer className="size-4" aria-hidden />{until ? `Forced ${relay.override.state}, ${leftText(until - Date.now() / 1000)}` : `Override ${relay.override.state} for ${hours(relay.override.ttl_s)}`}</span>}
           {relay.ceiling_s != null && <span>Safety limit {hours(relay.ceiling_s)}</span>}
           {busy && <span aria-live="polite">Sending…</span>}
         </div>

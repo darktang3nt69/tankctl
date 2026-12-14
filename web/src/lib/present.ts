@@ -53,3 +53,20 @@ export function summarize(tanks: TankView[]) {
     relaysOn: reachable.reduce((n, t) => n + Object.values(t.state?.relays ?? {}).filter((r) => r.on).length, 0),
   }
 }
+
+export function leftText(sec: number): string {
+  if (sec < 60) return 'under a minute left'
+  const min = Math.ceil(sec / 60), h = Math.floor(min / 60), m = min % 60
+  return h ? `${h} h${m ? ` ${m} min` : ''} left` : `${m} min left`
+}
+
+export type Sample = { ts: number; water_temp: number | null; tds: number | null }
+/** Polyline points in a 100x24 box, plus the range; null when there is too little to draw. */
+export function trend(samples: Sample[], key: 'water_temp' | 'tds') {
+  const s = samples.flatMap((x) => (x[key] == null ? [] : [{ ts: x.ts, v: x[key] }]))
+  if (s.length < 2) return null
+  const low = Math.min(...s.map((p) => p.v)), high = Math.max(...s.map((p) => p.v))
+  const t0 = s[0].ts, span = s[s.length - 1].ts - t0 || 1, round = (n: number) => Math.round(n * 10) / 10
+  const points = s.map((p) => `${round(((p.ts - t0) / span) * 100)},${round(high === low ? 12 : 23 - ((p.v - low) / (high - low)) * 22)}`).join(' ')
+  return { points, low, high }
+}

@@ -1,5 +1,5 @@
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { RELAY_ICON } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -10,6 +10,7 @@ import type { Window } from '@/lib/schedule'
 import { cn } from '@/lib/utils'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const DAY_SETS = [['Every day', 127], ['Weekdays', 31], ['Weekends', 96]] as const
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_', ' ')
 
 function Week({ windows, name }: { windows: Window[]; name: string }) {
@@ -59,6 +60,11 @@ function RelayEditor({ relay, problems, onChange }: { relay: RelayDoc; problems:
               ))}
               <Button variant="ghost" size="icon" aria-label={`Remove ${name} window ${i + 1}`} onClick={() => setWindows(windows.filter((_, j) => j !== i))}><Trash2 className="size-5" aria-hidden /></Button>
             </div>
+            <div className="grid grid-cols-3 gap-1">
+              {DAY_SETS.map(([label, days]) => (
+                <Button key={label} variant={w.days === days ? 'secondary' : 'ghost'} size="lg" aria-pressed={w.days === days} aria-label={`${name} window ${i + 1}: ${label.toLowerCase()}`} onClick={() => setWindow(i, { days })}>{label}</Button>
+              ))}
+            </div>
             <div className="grid grid-cols-7 gap-1">
               {DAYS.map((d, dow) => {
                 const on = !!(w.days >> dow & 1)
@@ -105,7 +111,17 @@ export function ScheduleEditor({ doc, blocked, saving, onSave }: Props) {
   const stale = dirty && draft.base !== current
   const problems = shown.relays.map((r) => relayProblems(r, shown.ack?.generic_unbounded))
   const why = stale ? 'Settings changed elsewhere while you were editing. Discard to load them.' : blocked
-  // ponytail: leaving the page drops unsaved edits without asking; add a router blocker if that bites
+  useEffect(() => {
+    if (!dirty) return
+    const unload = (e: BeforeUnloadEvent) => e.preventDefault()
+    const click = (e: MouseEvent) => {
+      if ((e.target as Element).closest('a[href]') && !confirm('Leave without saving your schedule changes?')) { e.preventDefault(); e.stopPropagation() }
+    }
+    addEventListener('beforeunload', unload)
+    document.addEventListener('click', click, true)
+    return () => { removeEventListener('beforeunload', unload); document.removeEventListener('click', click, true) }
+  }, [dirty])
+  // ponytail: the browser Back button is not caught; that needs react-router's data router and useBlocker
   return (
     <div className="flex flex-col gap-4">
       <div className="grid items-start gap-4 lg:grid-cols-2">

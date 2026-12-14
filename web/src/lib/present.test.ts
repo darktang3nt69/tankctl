@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeEvent, nextChangeText, reasonText, relayKind, summarize } from './present'
+import { describeEvent, leftText, nextChangeText, reasonText, relayKind, summarize, trend } from './present'
 
 const light = [{ on: '14:00', off: '20:00', days: 127 }]
 
@@ -42,4 +42,15 @@ describe('summarize', () => {
     const t = (status: string, alerts: number, ons: boolean[]) => ({ id: status, name: status, status, last_seen: 0, drift: null, alerts: Array(alerts).fill({}), state: { time: { trusted: true }, config: { rev: 1, valid: true }, relays: Object.fromEntries(ons.map((on, i) => [`r${i}`, { on, reason: 'schedule', latched: false }])) } })
     expect(summarize([t('online', 0, [true, false]), t('offline', 2, [true])])).toEqual({ total: 2, online: 1, alerts: 2, relaysOn: 1 })
   })
+})
+
+describe('leftText', () => {
+  it.each([[30, 'under a minute left'], [59 * 60, '59 min left'], [3600, '1 h left'], [3 * 3600 + 59 * 60, '3 h 59 min left']])('%i s -> %s', (s, t) => expect(leftText(s)).toBe(t))
+})
+
+describe('trend (points for a 100x24 sparkline)', () => {
+  const s = (ts: number, v: number | null) => ({ ts, water_temp: v, tds: null })
+  it('scales to the box and reports the range', () => expect(trend([s(0, 24), s(50, null), s(100, 26)], 'water_temp')).toEqual({ points: '0,23 100,1', low: 24, high: 26 }))
+  it('a flat line sits in the middle', () => expect(trend([s(0, 25), s(10, 25)], 'water_temp')?.points).toBe('0,12 100,12'))
+  it('needs two readings', () => expect(trend([s(0, 25)], 'water_temp')).toBeNull())
 })
