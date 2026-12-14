@@ -15,7 +15,7 @@ from .config import canonical_hash, schema_errors
 
 def err(status, code, msg, **details): return JSONResponse({"error": {"code": code, "message": msg, "details": details}}, status_code=status)
 
-def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_after_s=30.0, dead_after_s=45.0, tick_s=15.0, notify_retry=(1, 2, 4), admin_password=None, secure_cookie=False, session_ttl_s=7 * 86400, static_dir=None):
+def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_after_s=30.0, dead_after_s=45.0, tick_s=15.0, notify_retry=(1, 2, 4), admin_password=None, secure_cookie=False, session_ttl_s=7 * 86400, static_dir=None, backup_dir=None):
     """Auth is enforced when an admin password is given or users already exist; otherwise the API is OPEN (logged loudly)."""
     hub = type("Hub", (), dict(store=Store(db_path), backoff=backoff, offline_after_s=offline_after_s, dead_after_s=dead_after_s, conns={}, tasks=set(), bus=Bus()))()
     if admin_password and hub.store.user_pw("admin") is None: hub.store.set_user("admin", hash_pw(admin_password))
@@ -40,14 +40,21 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             t = asyncio.create_task(hub.notifier.dispatch(n)); hub.tasks.add(t); t.add_done_callback(hub.tasks.discard)
     hub.evaluate = evaluate
 
+    def daily_backup():                                        # 06 §11; Longhorn's job copies the whole volume off-node
+        if not backup_dir: return
+        try: hub.store.backup(backup_dir, time.strftime("%Y%m%d"))
+        except Exception: logging.getLogger("hub").exception("backup failed")
+
     async def tick():                                           # time-based transitions (for_s, offline), 06 §7.2
         while True:
             await asyncio.sleep(tick_s)
+            daily_backup()
             for c in list(hub.conns.values()): evaluate(c)
 
     @contextlib.asynccontextmanager
     async def lifespan(app):
         for t in hub.store.tanks(): hub.conns[t["id"]] = c = Conn(hub, t); c.start()
+        daily_backup()
         ticker = asyncio.create_task(tick())
         yield
         ticker.cancel()

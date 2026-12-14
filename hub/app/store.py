@@ -1,3 +1,4 @@
+import pathlib
 import json, sqlite3, threading, time
 
 SCHEMA = """
@@ -29,6 +30,20 @@ class Store:
     def q(self, sql, args=()):
         with self.lock:
             rows = self.db.execute(sql, args).fetchall(); self.db.commit(); return [dict(r) for r in rows]
+
+    def backup(self, dir, day, keep=14):
+        """Online copy to dir/hub-<day>.db, once per day; prunes to the newest `keep`. Returns the path, or None if already done."""
+        dir = pathlib.Path(dir); dir.mkdir(parents=True, exist_ok=True)
+        out = dir / f"hub-{day}.db"
+        if out.exists(): return None
+        tmp = dir / "hub.db.partial"; tmp.unlink(missing_ok=True)   # a crash mid-copy must not look like a finished backup
+        dst = sqlite3.connect(tmp)
+        try:
+            with self.lock: self.db.backup(dst)
+        finally: dst.close()
+        tmp.replace(out)
+        for old in sorted(dir.glob("hub-*.db"))[:-keep]: old.unlink()
+        return out
 
     # tanks
     def add_tank(self, id, name, address, token): self.q("INSERT INTO tanks VALUES(?,?,?,?,?)", (id, name, address.rstrip("/"), token, time.time()))

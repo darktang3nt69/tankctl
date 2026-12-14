@@ -9,7 +9,7 @@ def app_from_env(env):
     db, password = str(data / "hub.db"), env.get("TANKCTL_ADMIN_PASSWORD") or None
     if not password and not Store(db).has_users():      # create_app would serve an open API: never do that from a deployment
         sys.exit("Set TANKCTL_ADMIN_PASSWORD for the first start.")
-    return create_app(db, admin_password=password, secure_cookie=env.get("TANKCTL_SECURE_COOKIE") == "1", static_dir=env.get("TANKCTL_STATIC_DIR"))
+    return create_app(db, admin_password=password, secure_cookie=env.get("TANKCTL_SECURE_COOKIE") == "1", static_dir=env.get("TANKCTL_STATIC_DIR"), backup_dir=data / "backups")
 
 if __name__ == "__main__":
     uvicorn.run(app_from_env(os.environ), host="0.0.0.0", port=int(os.environ.get("TANKCTL_PORT", "8080")))
