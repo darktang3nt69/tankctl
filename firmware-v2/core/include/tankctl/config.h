@@ -1,0 +1,15 @@
+#pragma once
+#include "tankctl/ceiling.h"
+#include "tankctl/schedule.h"
+namespace tankctl {
+enum class SensorKind : uint8_t { Ds18b20, TdsAdc };
+struct RelaySpec { char name[17]; Kind kind; uint8_t gpio; uint32_t ceiling_s /*0 = null*/; bool has_schedule; Schedule sched; };
+struct SensorSpec { char id[17]; SensorKind kind; uint8_t gpio; char temp_from[17] /*"" = none*/; };
+struct Config { uint8_t n_relays, n_sensors; RelaySpec relays[8]; SensorSpec sensors[4]; bool ack_generic_unbounded; };
+
+// Cross-field rules JSON Schema cannot express (contract/fixtures *.semantic.*, 03 §10). Structural rules live in the schema.
+enum class Err : uint8_t { DupRelayName, DupGpio, WindowEqual, CeilingRequired, CeilingExceedsHard, DupSensorId, TempFromMissing };
+struct CfgErr { Err code; int8_t relay, sensor, window; };   // index of the offending (later) item; -1 = n/a
+// Writes up to `max` errors, returns how many were written.
+int validate(const Config& c, CfgErr* out, int max);
+}
