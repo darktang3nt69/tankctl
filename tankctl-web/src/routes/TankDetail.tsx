@@ -248,7 +248,7 @@ export function TankDetail() {
         <Tabs tabs={TABS} activeId={activeTab} onChange={handleTabChange} />
         <div className="mt-4">
           {activeTab === 'light' && <LightTab key={deviceId} deviceId={deviceId} lightSchedule={device.light_schedule} />}
-          {activeTab === 'relays' && <RelaysTab key={deviceId} deviceId={deviceId} boardType={device.board_type} />}
+          {activeTab === 'relays' && <RelaysTab key={deviceId} deviceId={deviceId} />}
           {activeTab === 'water' && <WaterTab key={deviceId} deviceId={deviceId} />}
           {activeTab === 'commands' && <CommandsTab key={deviceId} deviceId={deviceId} />}
         </div>

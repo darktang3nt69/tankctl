@@ -15,7 +15,9 @@ Found by reading the code on 2026-12-14. **Nothing here was reproduced at runtim
 
 5. **`time_unknown` flaps to `online`.** `DeviceService.check_device_health` marks any `status != "online"` device with a fresh `last_seen` as online and emits `device_online` (and an FCM "back online" alert, rate-limited). Next heartbeat sets `time_unknown` again. Needs `check_device_health` to preserve `time_unknown` (treat it as "present").
 
-## Medium
+16. **Frontend calls API pieces the tracked backend does not have.** `tankctl-web` uses `GET /relay-presets` and a `relay_type` field on relay create, but neither exists in tracked `src/` (only stale `__pycache__` for a `relay_presets` module is present locally). Register Tank relay rows and preset GPIO hints will fail or be ignored against a backend built from this repo. Commit the backend half or drop the UI usage.
+
+
 
 6. **`delete_device` leaves orphans**: relay config rows (ORM has no FK), water schedules, push tokens, warning acks, and the device's Mosquitto `passwd`/ACL entry (so a re-registered same-name device appends a second ACL stanza and the old password hash is replaced but ACL grows). Telemetry and commands are deleted.
 7. **Validation errors surface as HTTP 500.** `CommandService` raises `ValueError` (bad relay/value); `commands.py` catches `Exception` → `raise_500`. Clients can't distinguish bad input from a server fault. Map `ValueError` → 400/404.
@@ -49,7 +51,6 @@ Found by reading the code on 2026-12-14. **Nothing here was reproduced at runtim
 | `CLAUDE.md` | Says `tankctl-web` does not exist — it does now (PR #16). Mentions duplicate migration numbers already resolved and 013 rename; only 5 migrations remain |
 | `docs/LWT_IMPLEMENTATION.md` | Describes feature not in code |
 | `docs/backend/guides/*COMPLETE*.md` | Point-in-time status reports |
-| `firmware/README.md` | Arduino UNO R4 only; ESP32 docs are in `firmware/esp32/` |
 | `firmware/esp32/MQTT_PROTOCOL_v2.0.md` | Accurate for the device side; backend doesn't produce its `config` shape |
 
 ## Suggested next steps (not done)

@@ -15,7 +15,6 @@ export interface Device {
   uptime_ms: number | null
   rssi: number | null
   wifi_status: string | null
-  board_type: 'esp32' | 'arduino_uno_r4'
   temp_threshold_low: number | null
   temp_threshold_high: number | null
 }
@@ -94,7 +93,7 @@ export interface RelayConfigWrite {
 
 export interface RelayPresets {
   presets: Record<RelayType, RelayPreset>
-  safe_pins: Record<'esp32' | 'arduino_uno_r4', number[]>
+  safe_pins: { esp32: number[] }
 }
 
 export interface DeviceRelayConfig {

@@ -21,7 +21,7 @@ Snapshot: 2026-12-14, branch `main` @ `0d03c8d`. Tests were **not executed** whi
 
 ## One-paragraph summary
 
-TankCtl is a self-hosted controller for aquarium/water-tank hardware. ESP32 (or Arduino UNO R4 WiFi) devices drive relays (light, pump, heater, ...) and read sensors (DS18B20 temperature, TDS). They talk **only** to a Mosquitto broker. A FastAPI backend keeps a per-device **shadow** (`desired` vs `reported`), sends versioned idempotent commands to close the gap, stores telemetry in TimescaleDB, fires push alerts via FCM, and streams live events to a React dashboard over WebSocket. The newest work makes the relays **fail-safe**: the device enforces its own schedule, a hard on-time ceiling and a safe state when it can't trust its clock, so the network/backend is never needed to do the safe thing.
+TankCtl is a self-hosted controller for aquarium/water-tank hardware. ESP32 devices drive relays (light, pump, heater, ...) and read sensors (DS18B20 temperature, TDS). They talk **only** to a Mosquitto broker. A FastAPI backend keeps a per-device **shadow** (`desired` vs `reported`), sends versioned idempotent commands to close the gap, stores telemetry in TimescaleDB, fires push alerts via FCM, and streams live events to a React dashboard over WebSocket. The newest work makes the relays **fail-safe**: the device enforces its own schedule, a hard on-time ceiling and a safe state when it can't trust its clock, so the network/backend is never needed to do the safe thing.
 
 ## Other docs in `docs/` (pre-existing, not part of this KB)
 

@@ -248,7 +248,7 @@ function RelayForm({
   )
 }
 
-export function RelaysTab({ deviceId, boardType }: { deviceId: string; boardType: 'esp32' | 'arduino_uno_r4' }) {
+export function RelaysTab({ deviceId }: { deviceId: string }) {
   const { data: relayConfig, isLoading } = useRelays(deviceId)
   const { data: shadow } = useShadow(deviceId)
   const { data: relayPresets } = useRelayPresets()
@@ -355,7 +355,7 @@ export function RelaysTab({ deviceId, boardType }: { deviceId: string; boardType
               initial={EMPTY_FORM}
               lockName={false}
               existingRelays={relays}
-              safePins={relayPresets?.safe_pins[boardType] ?? []}
+              safePins={relayPresets?.safe_pins.esp32 ?? []}
               presets={relayPresets?.presets ?? null}
               submitting={createRelay.isPending}
               onCancel={() => setAddOpen(false)}
@@ -417,7 +417,7 @@ export function RelaysTab({ deviceId, boardType }: { deviceId: string; boardType
                     initial={{ ...relay, relay_name: name }}
                     lockName
                     existingRelays={relays}
-                    safePins={relayPresets?.safe_pins[boardType] ?? []}
+                    safePins={relayPresets?.safe_pins.esp32 ?? []}
                     presets={relayPresets?.presets ?? null}
                     submitting={updateRelay.isPending}
                     onCancel={() => setEditingName(null)}

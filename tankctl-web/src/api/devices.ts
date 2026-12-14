@@ -27,7 +27,7 @@ export function useDeviceDetail(deviceId: string) {
 export function useRegisterDevice() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: { device_id: string; board_type?: 'esp32' | 'arduino_uno_r4' }) =>
+    mutationFn: (body: { device_id: string }) =>
       api.post<{ device_id: string; device_secret: string; mqtt_password: string; status: string }>(
         '/devices',
         body,

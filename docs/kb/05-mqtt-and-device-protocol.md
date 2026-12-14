@@ -71,10 +71,6 @@ ESP32 firmware talks to the backend over plain HTTP using `REGISTRATION_SERVER/P
 - `GET /devices/{id}/schedule` — `syncScheduleFromAPI()` at boot (after NTP) to fetch the light schedule and cache to NVS. This is how Layer 2 of the fail-safe stack gets its schedule.
 So the API must be reachable from the device's network, unauthenticated.
 
-## Legacy Arduino UNO R4 firmware
-
-Single `light` relay on D4, DS18B20 on D6, TDS on A0, EEPROM config, local fallback scheduler, no multi-relay or fail-safe layers. Same topics and `set_light`/versioning. Treat as a different target; do not assume feature parity.
-
 ## Glossary
 
 | Term | Meaning |

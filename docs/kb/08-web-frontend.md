@@ -37,7 +37,7 @@ Tank detail tabs (`features/tank-detail/`): **Light** (schedule, on/off now), **
 
 ## Notable features
 
-- **Register Tank modal** (`RegisterTankModal`, `lib/firmwareTemplate.ts`): after `POST /devices`, fetches the bundled firmware (`public/firmware/tankctl_esp32.ino` or Arduino variant — **copies** of `firmware/`, must be refreshed by hand) and string-replaces `WIFI_SSID`, `WIFI_PASSWORD`, `DEFAULT_TANK_ID`, MQTT password, producing a downloadable ready-to-flash `.ino`. Credentials never leave the browser except the MQTT password already returned by the API.
+- **Register Tank modal** (`RegisterTankModal`, `lib/firmwareTemplate.ts`): after `POST /devices`, fetches the bundled firmware (`public/firmware/tankctl_esp32.ino` — **copies** of `firmware/`, must be refreshed by hand) and string-replaces `WIFI_SSID`, `WIFI_PASSWORD`, `DEFAULT_TANK_ID`, MQTT password, producing a downloadable ready-to-flash `.ino`. Credentials never leave the browser except the MQTT password already returned by the API.
 - Per-tank icon, name, location (device metadata).
 - Preferences: timezone & accent colour in `localStorage` (`tankctl:timezone`, `tankctl:accent-color`).
 - Event labels: `lib/eventLabels.ts` maps backend event names to human text.
