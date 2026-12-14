@@ -1,5 +1,5 @@
 /** Small shared pieces: readings, stat tiles, header controls, skeletons. */
-import { Droplets, Monitor, Moon, Sun, Thermometer } from 'lucide-react'
+import { Droplets, Moon, Sun, Thermometer } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
@@ -34,10 +34,10 @@ export function LiveDot({ live }: { live: boolean }) {
 }
 
 export function ThemeToggle() {
-  const { theme = 'system', setTheme } = useTheme()
-  const next = theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system'
-  const Icon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor
-  return <Button variant="ghost" size="icon" onClick={() => setTheme(next)} aria-label={`Theme: ${theme}. Switch to ${next}`}><Icon className="size-5" aria-hidden /></Button>
+  const { resolvedTheme, setTheme } = useTheme()
+  const next = resolvedTheme === 'light' ? 'dark' : 'light'
+  const Icon = next === 'dark' ? Sun : Moon                            // icon shows the current theme, label says what a click does
+  return <Button variant="ghost" size="icon" onClick={() => setTheme(next)} aria-label={`Switch to ${next} theme`}><Icon className="size-5" aria-hidden /></Button>
 }
 
 export const Loading = () => (
