@@ -8,11 +8,10 @@ tags:
 - esp32
 - mqtt
 ---
-
+## ESP32 Firmware
 ## Arduino & ESP32 Firmware
-
-### Device Types
-- **Arduino UNO R4 WiFi** - Original platform
+### Device Type
+- **ESP32** - the only supported platform
 - **ESP32** - Upgrade path with more memory/features
 
 ### MQTT Requirements

@@ -8,18 +8,6 @@ permalink: tankctl/firmware/esp32/readme
 
 Optimized firmware for **ESP32 WROOM 32D** microcontroller.
 
-## Key Improvements Over Arduino UNO R4
-
-| Aspect | UNO R4 | ESP32 WROOM 32D |
-|--------|--------|-----------------|
-| **WiFi** | WiFiS3 module | Built-in 802.11 b/g/n |
-| **RAM** | 32 KB | 520 KB |
-| **Flash** | 256 KB | 4 MB |
-| **CPU** | 48 MHz | 240 MHz (dual-core capable) |
-| **WiFi Speed** | Slower, less stable | Much faster, more reliable |
-| **Storage** | Limited EEPROM | NVS (up to 16 MB) |
-| **Power** | Lower power draw | Moderate (3.3V) |
-
 ## Hardware Pinout (ESP32 WROOM 32D)
 
 ```
@@ -126,7 +114,7 @@ Edit these values in `tankctl_esp32.ino`:
 
 ## Features
 
-✅ **Reliable WiFi** - Better range and stability than UNO R4
+✅ **Reliable WiFi** - Built-in 802.11 b/g/n, no external WiFi module
 ✅ **Dual-core capable** - Can run background tasks on second core
 ✅ **NVS Storage** - Persistent configuration storage (up to 16MB)
 ✅ **Deep Sleep** - Reduce power consumption (optional)
