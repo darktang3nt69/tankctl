@@ -62,6 +62,7 @@ class Conn:
         self.fault = None; self.state = r.json(); self.last_seen = time.time()
         self.hub.store.add_event(self.id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "device_online", {"boot_id": self.state["boot_id"]}, "hub")
         async with self.lock: await self.sync()
+        self.hub.evaluate(self)
         async with connect(self.tank["address"].replace("http", "ws", 1) + "/ws") as ws:
             await ws.send(json.dumps({"op": "auth", "token": self.tank["token"]}))
             self.streaming = True
@@ -130,6 +131,10 @@ class Conn:
         elif t == "sample":
             s = lambda k: d[k]["v"] if d[k]["valid"] else None
             st.add_sample(self.id, epoch(m["ts"]), s("water_temp"), s("tds"), 0 if d["water_temp"]["valid"] else 3)
+            if self.state:
+                for k in ("water_temp", "tds"): self.state.setdefault("sensors", {}).setdefault(k, {}).update(value=d[k]["v"], valid=d[k]["valid"])
+                if "rssi" in d: self.state.setdefault("net", {})["rssi"] = d["rssi"]
         elif t == "config" and self.state:
             self.state["config"] = {**self.state.get("config", {}), "rev": d["rev"], "hash": d["hash"]}
             async with self.lock: await self.reconcile()
+        self.hub.evaluate(self)

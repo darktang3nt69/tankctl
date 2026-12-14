@@ -7,6 +7,11 @@ CREATE TABLE IF NOT EXISTS config_revs(tank_id TEXT, rev INTEGER, doc TEXT, hash
 CREATE TABLE IF NOT EXISTS tank_intent(tank_id TEXT PRIMARY KEY, rev INTEGER);
 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, tank_id TEXT, boot_id INTEGER, seq INTEGER, t TEXT,
   type TEXT, data TEXT, source TEXT, UNIQUE(tank_id, boot_id, seq));
+CREATE TABLE IF NOT EXISTS alert_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, type TEXT, tank_id TEXT, params TEXT, severity TEXT,
+  cooldown_s INTEGER, enabled INTEGER DEFAULT 1, notify_targets TEXT);
+CREATE TABLE IF NOT EXISTS alert_state(rule_id INTEGER, tank_id TEXT, subject TEXT, state TEXT, since REAL, last_notified REAL, false_since REAL,
+  acked INTEGER DEFAULT 0, detail TEXT, PRIMARY KEY(rule_id, tank_id, subject));
+CREATE TABLE IF NOT EXISTS notify_targets(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, kind TEXT, config TEXT, enabled INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS samples(tank_id TEXT, ts INTEGER, water_temp REAL, tds REAL, flags INTEGER, PRIMARY KEY(tank_id, ts));
 """
 
@@ -67,3 +72,35 @@ class Store:
         if not self.q("SELECT 1 FROM samples WHERE tank_id=? AND ts>=? AND ts<?", (id, m, m + 60)): self.add_sample(id, ts, temp, tds, flags)
     def samples(self, id, frm=0, to=2**62, limit=2000):
         return self.q("SELECT ts, water_temp, tds, flags FROM samples WHERE tank_id=? AND ts BETWEEN ? AND ? ORDER BY ts LIMIT ?", (id, frm, to, limit))
+
+    # alert rules / state / notify targets
+    def _rule(self, r): r["params"] = json.loads(r["params"]); r["notify_targets"] = json.loads(r["notify_targets"]) if r["notify_targets"] else None; r["enabled"] = bool(r["enabled"]); return r
+    def add_rule(self, name, type, tank_id, params, severity="warning", cooldown_s=600, notify_targets=None):
+        with self.lock:
+            cur = self.db.execute("INSERT INTO alert_rules(name,type,tank_id,params,severity,cooldown_s,notify_targets) VALUES(?,?,?,?,?,?,?)",
+                                  (name, type, tank_id, json.dumps(params), severity, cooldown_s, json.dumps(notify_targets) if notify_targets is not None else None))
+            self.db.commit(); return cur.lastrowid
+    def rules(self): return [self._rule(r) for r in self.q("SELECT * FROM alert_rules ORDER BY id")]
+    def rule_by_id(self, id): r = self.q("SELECT * FROM alert_rules WHERE id=?", (id,)); return self._rule(r[0]) if r else None
+    def update_rule(self, id, **kw):
+        for k, v in kw.items():
+            if k in ("params", "notify_targets"): v = json.dumps(v) if v is not None else None
+            if k == "enabled": v = int(v)
+            self.q(f"UPDATE alert_rules SET {k}=? WHERE id=?", (v, id))
+    def del_rule(self, id): self.q("DELETE FROM alert_rules WHERE id=?", (id,)); self.q("DELETE FROM alert_state WHERE rule_id=?", (id,))
+    def alert_rows(self, rule_id, tank_id): return self.q("SELECT * FROM alert_state WHERE rule_id=? AND tank_id=?", (rule_id, tank_id))
+    def set_alert(self, r):
+        self.q("INSERT OR REPLACE INTO alert_state VALUES(?,?,?,?,?,?,?,?,?)", (r["rule_id"], r["tank_id"], r["subject"], r["state"], r["since"], r["last_notified"], r["false_since"], r["acked"], r["detail"]))
+    def del_alert(self, rule_id, tank_id, subject): self.q("DELETE FROM alert_state WHERE rule_id=? AND tank_id=? AND subject=?", (rule_id, tank_id, subject))
+    def ack_alert(self, rule_id, tank_id, subject):
+        with self.lock:
+            n = self.db.execute("UPDATE alert_state SET acked=1 WHERE rule_id=? AND tank_id=? AND subject=? AND state='firing'", (rule_id, tank_id, subject)).rowcount; self.db.commit(); return n > 0
+    def active_alerts(self):
+        return self.q("SELECT s.*, r.name rule, r.type, r.severity FROM alert_state s JOIN alert_rules r ON r.id=s.rule_id WHERE s.state IN ('firing','pending') ORDER BY s.since")
+    def _target(self, t): t["config"] = json.loads(t["config"]); t["enabled"] = bool(t["enabled"]); return t
+    def add_target(self, name, kind, config):
+        with self.lock:
+            cur = self.db.execute("INSERT INTO notify_targets(name,kind,config) VALUES(?,?,?)", (name, kind, json.dumps(config))); self.db.commit(); return cur.lastrowid
+    def targets(self): return [self._target(t) for t in self.q("SELECT * FROM notify_targets ORDER BY id")]
+    def target(self, id): t = self.q("SELECT * FROM notify_targets WHERE id=?", (id,)); return self._target(t[0]) if t else None
+    def del_target(self, id): self.q("DELETE FROM notify_targets WHERE id=?", (id,))
