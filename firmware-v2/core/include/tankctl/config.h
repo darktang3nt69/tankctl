@@ -3,7 +3,8 @@
 #include "tankctl/schedule.h"
 namespace tankctl {
 enum class SensorKind : uint8_t { Ds18b20, TdsAdc };
-struct RelaySpec { char name[17]; Kind kind; uint8_t gpio; uint32_t ceiling_s /*0 = null*/; bool has_schedule; Schedule sched; };
+struct RelaySpec { char name[17]; Kind kind; uint8_t gpio; uint32_t ceiling_s /*0 = null*/; bool has_schedule; Schedule sched;
+                  bool default_on = false, fail_safe_on = false, manual = false, manual_on = false; };
 struct SensorSpec { char id[17]; SensorKind kind; uint8_t gpio; char temp_from[17] /*"" = none*/; };
 struct Config { uint8_t n_relays, n_sensors; RelaySpec relays[8]; SensorSpec sensors[4]; bool ack_generic_unbounded; };
 
