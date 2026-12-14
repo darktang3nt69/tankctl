@@ -201,6 +201,8 @@ spec: { volumeSnapshotClassName: <class>, source: { persistentVolumeClaimName: d
 
 ## 6. Where can the cluster live?
 
+**Decided: on-prem, nodes routed to the IoT VLAN.** No tunnel needed; ignore the cloud rows. Only requirement: node IPs/pod egress can reach tanks on `80/tcp`, and tanks can reach the LB IP on `8080/tcp` (verify per §8 item 5). MetalLB (L2 mode) on the same L2 as the IoT VLAN is the simplest LB.
+
 | Topology | Works? | Notes |
 |----------|--------|-------|
 | On-prem/home cluster, same routed network as IoT VLAN | ✅ | Default design |
