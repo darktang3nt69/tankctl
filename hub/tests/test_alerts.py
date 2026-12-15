@@ -109,6 +109,15 @@ class Notify(unittest.TestCase):
         self.assertEqual(r["headers"]["x-tankctl-signature"], hmac.new(b"s3", r["body"], hashlib.sha256).hexdigest())
         self.assertEqual(json.loads(r["body"]), {"tank_id": "tank1", "rule": "device_offline", "severity": "critical", "state": "firing", "message": "tank is offline", "ts": 1000})
 
+    def test_discord_embed(self):
+        t = {"id": 3, "name": "d", "kind": "discord", "config": {"url": self.srv.url + "/api/webhooks/1/abc"}}
+        self.run_(self.n.send(t, notice())); r = self.app.got[0]
+        self.assertEqual(r["path"], "/api/webhooks/1/abc")
+        e = json.loads(r["body"])["embeds"][0]
+        self.assertEqual((e["title"], e["description"], e["color"]), ("Tank One: device_offline", "tank is offline", 0xE74C3C))
+        self.run_(self.n.send(t, notice("resolved", "warning", "back")))
+        self.assertEqual(json.loads(self.app.got[1]["body"])["embeds"][0]["color"], 0x2ECC71)     # resolved is green whatever the severity
+
     def test_retries_then_succeeds(self):
         self.app.got.clear(); app = capture_app([500, 503, 200]); srv = SimServer(free_port(), app); self.addCleanup(srv.stop)
         t = {"id": 1, "name": "n", "kind": "ntfy", "config": {"server": srv.url, "topic": "x"}}
@@ -150,6 +159,11 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.hub.post("/api/v1/alerts/rules", json={"name": "x", "type": "nope", "params": {}}).status_code, 422)
         r = self.hub.post("/api/v1/alerts/rules", json={"name": "tds", "type": "tds_range", "params": {"max": 500}, "severity": "info"}); self.assertEqual(r.status_code, 201)
         self.assertEqual(self.hub.delete(f"/api/v1/alerts/rules/{r.json()['id']}").status_code, 200)
+
+    def test_discord_target_needs_a_real_webhook_address(self):
+        for bad in ("http://discord.com/api/webhooks/1/a", "https://example.com/api/webhooks/1/a", "https://discord.com/api/webhooks/x/a", ""):
+            r = self.hub.post("/api/v1/notify/targets", json={"name": "d", "kind": "discord", "config": {"url": bad}}); self.assertEqual(r.status_code, 422, bad)
+        r = self.hub.post("/api/v1/notify/targets", json={"name": "d", "kind": "discord", "config": {"url": "https://discord.com/api/webhooks/123/abc-DEF_9"}}); self.assertEqual(r.status_code, 201)
 
     def test_target_test_endpoint(self):
         tid = self.hub.get("/api/v1/notify/targets").json()["targets"][0]["id"]

@@ -1,4 +1,4 @@
-import asyncio, contextlib, logging, pathlib, time
+import asyncio, contextlib, logging, pathlib, re, time
 from urllib.parse import urlparse
 from collections import deque
 from fastapi import WebSocket, WebSocketDisconnect
@@ -14,6 +14,8 @@ from .auth import sha, hash_pw, check_pw, new_token
 from .config import canonical_hash, schema_errors
 
 def err(status, code, msg, **details): return JSONResponse({"error": {"code": code, "message": msg, "details": details}}, status_code=status)
+
+DISCORD_URL = re.compile(r"https://(?:discord|discordapp)\.com/api/webhooks/\d+/[\w-]+")
 
 def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_after_s=30.0, dead_after_s=45.0, tick_s=15.0, notify_retry=(1, 2, 4), admin_password=None, secure_cookie=False, session_ttl_s=7 * 86400, static_dir=None, backup_dir=None):
     """Auth is enforced when an admin password is given or users already exist; otherwise the API is OPEN (logged loudly)."""
@@ -257,7 +259,8 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.post(B + "/notify/targets", status_code=201)
     async def add_target(request: Request):
         b = await request.json()
-        if b.get("kind") not in ("ntfy", "webhook"): return err(422, "validation_failed", "kind must be ntfy or webhook")
+        if b.get("kind") not in ("ntfy", "webhook", "discord"): return err(422, "validation_failed", "kind must be ntfy, discord or webhook")
+        if b["kind"] == "discord" and not DISCORD_URL.match(str((b.get("config") or {}).get("url", ""))): return err(422, "validation_failed", "config.url must be a Discord webhook address")
         return {"id": hub.store.add_target(b.get("name", b["kind"]), b["kind"], b["config"])}
     @app.delete(B + "/notify/targets/{tid}")
     def del_target(tid: int): hub.store.del_target(tid); return {"deleted": tid}

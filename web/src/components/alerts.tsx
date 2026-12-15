@@ -31,7 +31,7 @@ export function TempLimits({ params, onSave }: { params: Params; onSave: (p: Par
 // anyone who knows a public ntfy topic can read it, so the default is random
 const randomTopic = () => 'tankctl-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('')
 
-export type NewTarget = { kind: 'ntfy'; name: string; config: { topic: string; server?: string } }
+export type NewTarget = { kind: 'ntfy'; name: string; config: { topic: string; server?: string } } | { kind: 'discord'; name: string; config: { url: string } }
 
 export function AddPhone({ busy, onAdd }: { busy: boolean; onAdd: (t: NewTarget) => void }) {
   const [topic, setTopic] = useState(randomTopic)
@@ -54,6 +54,29 @@ export function AddPhone({ busy, onAdd }: { busy: boolean; onAdd: (t: NewTarget)
         <Input id="ntfy-server" className="h-11" placeholder="https://ntfy.sh" value={server} onChange={(e) => setServer(e.target.value)} />
       </div>
       <Button type="submit" size="lg" disabled={!ok || busy}>Add phone</Button>
+    </form>
+  )
+}
+
+const DISCORD = /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/
+
+export function AddDiscord({ busy, onAdd }: { busy: boolean; onAdd: (t: NewTarget) => void }) {
+  const [url, setUrl] = useState('')
+  const ok = DISCORD.test(url.trim())
+  const submit = (e: FormEvent) => { e.preventDefault(); if (ok) onAdd({ kind: 'discord', name: 'Discord', config: { url: url.trim() } }) }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <ol className="list-decimal pl-5 text-sm text-muted-foreground">
+        <li>In Discord, open the channel settings, then Integrations, then Webhooks, and make a new webhook.</li>
+        <li>Copy its URL and paste it below. Treat it like a password: anyone with it can post in your channel.</li>
+        <li>Add it here, then send a test.</li>
+      </ol>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="discord-url">Discord webhook URL</Label>
+        <Input id="discord-url" type="password" autoComplete="off" className="h-11 font-mono" placeholder="https://discord.com/api/webhooks/..." value={url} onChange={(e) => setUrl(e.target.value)} />
+        {url !== '' && !ok && <p role="alert" className="text-sm text-destructive">That does not look like a Discord webhook address.</p>}
+      </div>
+      <Button type="submit" size="lg" disabled={!ok || busy}>Add Discord</Button>
     </form>
   )
 }

@@ -23,7 +23,7 @@ export type ConfigError = { pointer?: string; code?: string; message?: string }
 export type Config = { intent: { rev: number; doc: ConfigDoc } | null; device_rev: number; drift: string | null }
 export type ActiveAlert = { rule_id: number; rule: string; severity: string; tank_id: string; subject: string; detail: string; state: string; acked: number }
 export type Rule = { id: number; name: string; type: string; severity: string; enabled: boolean; params: { min_c?: number | null; max_c?: number | null } }
-export type Target = { id: number; name: string; kind: string; config: { topic?: string; url?: string } }
+export type Target = { id: number; name: string; kind: string; config: { topic?: string } }   // webhook URLs stay out of the UI on purpose
 export type EventRow = { id: number; t: string; type: string; data: Record<string, unknown>; source: string }
 
 export const api = {

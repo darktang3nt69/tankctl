@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { AddPhone, TempLimits } from './alerts'
+import { AddDiscord, AddPhone, TempLimits } from './alerts'
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
@@ -41,5 +41,20 @@ describe('AddPhone', () => {
     render(<AddPhone busy={false} onAdd={vi.fn()} />)
     type('ntfy topic', 'my tank!')
     expect(screen.getByRole('button', { name: 'Add phone' })).toBeDisabled()
+  })
+})
+
+describe('AddDiscord', () => {
+  const url = 'https://discord.com/api/webhooks/123456/abc-DEF_9'
+  it('submits a Discord webhook address', () => {
+    const onAdd = vi.fn(); render(<AddDiscord busy={false} onAdd={onAdd} />)
+    type('Discord webhook URL', url)
+    fireEvent.click(screen.getByRole('button', { name: 'Add Discord' }))
+    expect(onAdd).toHaveBeenCalledWith({ kind: 'discord', name: 'Discord', config: { url } })
+  })
+  it.each(['', 'https://example.com/api/webhooks/1/a', 'http://discord.com/api/webhooks/1/a', 'my channel'])('refuses %j', (bad) => {
+    render(<AddDiscord busy={false} onAdd={vi.fn()} />)
+    type('Discord webhook URL', bad)
+    expect(screen.getByRole('button', { name: 'Add Discord' })).toBeDisabled()
   })
 })

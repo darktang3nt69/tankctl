@@ -3,7 +3,7 @@ import { AlertTriangle, BellRing, CheckCircle2, Send, Smartphone, Trash2 } from 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { AddPhone, TempLimits } from '@/components/alerts'
+import { AddDiscord, AddPhone, TempLimits } from '@/components/alerts'
 import { Loading } from '@/components/bits'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -21,7 +21,7 @@ export function Alerts() {
   const fail = (e: Error) => toast.error(e.message)
   const ack = useMutation({ mutationFn: api.ack, onSuccess: () => toast.success('Acknowledged'), onSettled: refresh('alerts'), onError: fail })
   const patch = useMutation({ mutationFn: ({ id, body }: { id: number; body: Record<string, unknown> }) => api.patchRule(id, body), onSuccess: () => toast.success('Saved'), onSettled: refresh('rules'), onError: fail })
-  const add = useMutation({ mutationFn: api.addTarget, onSuccess: () => toast.success('Phone added. Send a test to check it.'), onSettled: refresh('targets'), onError: fail })
+  const add = useMutation({ mutationFn: api.addTarget, onSuccess: () => toast.success('Added. Send a test to check it.'), onSettled: refresh('targets'), onError: fail })
   const test = useMutation({ mutationFn: api.testTarget, onSuccess: (r) => (r.delivered ? toast.success('Test sent. Check your phone.') : toast.error('The test could not be delivered.')), onError: fail })
   const remove = useMutation({ mutationFn: api.delTarget, onSuccess: () => setRemoving(null), onSettled: refresh('targets'), onError: fail })
 
@@ -56,16 +56,18 @@ export function Alerts() {
               <ul className="flex flex-col divide-y">
                 {targets.data!.targets.map((t) => (
                   <li key={t.id} className="flex items-center gap-2 py-2">
-                    <div className="min-w-0 flex-1"><p className="text-sm font-medium">{t.name}</p><p className="truncate font-mono text-xs text-muted-foreground">{t.config.topic ?? t.config.url}</p></div>
+                    <div className="min-w-0 flex-1"><p className="text-sm font-medium">{t.name}</p><p className="truncate font-mono text-xs text-muted-foreground">{t.kind === 'discord' ? 'Discord channel' : (t.config.topic ?? 'Webhook')}</p></div>
                     <Button variant="outline" disabled={test.isPending} onClick={() => test.mutate(t.id)}><Send aria-hidden />Test</Button>
                     <Button variant="ghost" size="icon" aria-label={`Remove ${t.name}`} onClick={() => setRemoving(t)}><Trash2 className="size-5" aria-hidden /></Button>
                   </li>
                 ))}
               </ul>
             )}
-            {targets.data!.targets.length === 0 ? <AddPhone busy={add.isPending} onAdd={(t) => add.mutate(t)} /> : (
-              <details><summary className="flex min-h-11 items-center text-sm text-muted-foreground">Add another phone</summary><AddPhone busy={add.isPending} onAdd={(t) => add.mutate(t)} /></details>
-            )}
+            {([['Add a phone (ntfy)', <AddPhone key="p" busy={add.isPending} onAdd={(t) => add.mutate(t)} />], ['Add Discord', <AddDiscord key="d" busy={add.isPending} onAdd={(t) => add.mutate(t)} />]] as const).map(([label, form], i) => (
+              <details key={label} open={targets.data!.targets.length === 0 && i === 0}>
+                <summary className="flex min-h-11 items-center text-sm font-medium">{label}</summary>{form}
+              </details>
+            ))}
           </CardContent>
         </Card>
       </section>

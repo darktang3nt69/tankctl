@@ -1,9 +1,10 @@
-"""ntfy + webhook delivery (06 §7.3): retries, HMAC signature, per-target rate limit. Target config is stored in plaintext (ponytail: Fernet-encrypt with a secret env key)."""
+"""ntfy + Discord + webhook delivery (06 §7.3): retries, HMAC signature, per-target rate limit. Target config is stored in plaintext (ponytail: Fernet-encrypt with a secret env key)."""
 import asyncio, hashlib, hmac, json, time
 import httpx
 from .alerts.engine import iso
 
 PRIO = {"critical": "5", "warning": "4", "info": "3"}
+COLOR = {"critical": 0xE74C3C, "warning": 0xF1C40F, "info": 0x3498DB}     # Discord embed colours
 TAG = {"critical": "rotating_light", "warning": "warning", "info": "information_source"}
 
 class Notifier:
@@ -43,6 +44,10 @@ class Notifier:
                  "Priority": PRIO.get(r["severity"], "3"), "Tags": "white_check_mark" if kind == "resolved" else TAG.get(r["severity"], "warning")}
             if c.get("token"): h["Authorization"] = f"Bearer {c['token']}"
             return f"{c.get('server', 'https://ntfy.sh').rstrip('/')}/{c['topic']}", h, n["message"].encode()
+        if t["kind"] == "discord":
+            embed = {"title": f"{n['tank_name']}: {r['name']}"[:256], "description": n["message"][:2000],
+                     "color": 0x2ECC71 if kind == "resolved" else COLOR.get(r["severity"], 0x3498DB), "timestamp": iso(n["ts"])}
+            return c["url"], {"Content-Type": "application/json"}, json.dumps({"username": "TankCtl", "embeds": [embed]}).encode()
         body = json.dumps({"tank_id": n["tank_id"], "rule": r["name"], "severity": r["severity"], "state": kind, "message": n["message"], "ts": n["ts"]}).encode()
         h = {"Content-Type": "application/json"}
         if c.get("secret"): h["X-TankCtl-Signature"] = hmac.new(c["secret"].encode(), body, hashlib.sha256).hexdigest()
