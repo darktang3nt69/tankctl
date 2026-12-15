@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { RangePicker, SeriesChart } from '@/components/history'
 import { Loading } from '@/components/bits'
 import { api } from '@/lib/api'
@@ -8,8 +7,9 @@ import { RANGES, chartModel, type RangeId } from '@/lib/chart'
 
 export function History() {
   const { id = '' } = useParams()
-  const [range, setRange] = useState<RangeId>('24h')
-  const r = RANGES.find((x) => x.id === range)!
+  const [params, setParams] = useSearchParams()
+  const r = RANGES.find((x) => x.id === params.get('range')) ?? RANGES[0], range = r.id
+  const setRange = (id: RangeId) => setParams({ range: id }, { replace: true })
   const tank = useQuery({ queryKey: ['tank', id], queryFn: () => api.state(id) })
   const q = useQuery({ queryKey: ['history', id, range], queryFn: () => api.history(id, Math.floor(Date.now() / 1000) - r.secs, r.step), refetchInterval: 60_000 })
   if (q.isPending) return <Loading />

@@ -17,7 +17,7 @@ export function TempLimits({ params, onSave }: { params: Params; onSave: (p: Par
         {([['min', 'Alert below (°C)', min], ['max', 'Alert above (°C)', max]] as const).map(([k, label, v]) => (
           <label key={k} className="flex flex-col gap-1 text-sm text-muted-foreground">
             {label}
-            <Input type="number" inputMode="decimal" step="0.5" className="h-11 w-32 font-mono text-foreground" value={v} onChange={(e) => setDraft({ min, max, [k]: e.target.value })} />
+            <Input name={`${k}-c`} type="number" inputMode="decimal" step="0.5" autoComplete="off" className="h-11 w-32 font-mono text-foreground" value={v} onChange={(e) => setDraft({ min, max, [k]: e.target.value })} />
           </label>
         ))}
         <Button type="submit" size="lg" disabled={!draft || bad}>Save limits</Button>
@@ -47,11 +47,11 @@ export function AddPhone({ busy, onAdd }: { busy: boolean; onAdd: (t: NewTarget)
       </ol>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="ntfy-topic">ntfy topic</Label>
-        <Input id="ntfy-topic" className="h-11 font-mono" value={topic} onChange={(e) => setTopic(e.target.value)} />
+        <Input id="ntfy-topic" name="ntfy-topic" autoComplete="off" spellCheck={false} className="h-11 font-mono" value={topic} onChange={(e) => setTopic(e.target.value)} />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="ntfy-server">Own ntfy server (leave empty for ntfy.sh)</Label>
-        <Input id="ntfy-server" className="h-11" placeholder="https://ntfy.sh" value={server} onChange={(e) => setServer(e.target.value)} />
+        <Input id="ntfy-server" name="ntfy-server" type="url" inputMode="url" autoComplete="off" spellCheck={false} className="h-11" placeholder="https://ntfy.sh…" value={server} onChange={(e) => setServer(e.target.value)} />
       </div>
       <Button type="submit" size="lg" disabled={!ok || busy}>Add phone</Button>
     </form>
@@ -73,7 +73,7 @@ export function AddDiscord({ busy, onAdd }: { busy: boolean; onAdd: (t: NewTarge
       </ol>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="discord-url">Discord webhook URL</Label>
-        <Input id="discord-url" type="password" autoComplete="off" className="h-11 font-mono" placeholder="https://discord.com/api/webhooks/..." value={url} onChange={(e) => setUrl(e.target.value)} />
+        <Input id="discord-url" name="discord-url" type="password" autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" className="h-11 font-mono" placeholder="https://discord.com/api/webhooks/…" value={url} onChange={(e) => setUrl(e.target.value)} />
         {url !== '' && !ok && <p role="alert" className="text-sm text-destructive">That does not look like a Discord webhook address.</p>}
       </div>
       <Button type="submit" size="lg" disabled={!ok || busy}>Add Discord</Button>

@@ -52,6 +52,11 @@
 @layer base {
   * { border-color: var(--border); }
   body { margin: 0; min-height: 100dvh; background: var(--background); color: var(--foreground); font-family: var(--font-sans); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }                       /* native scrollbars and time pickers follow the theme */
+  a, button, input, summary, label { touch-action: manipulation; }
+  h1, h2, h3 { text-wrap: balance; }
+  [role="dialog"] { overscroll-behavior: contain; }
   button:not(:disabled), summary, label[for], [role="button"] { cursor: pointer; }
 }
 
