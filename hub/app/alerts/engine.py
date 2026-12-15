@@ -13,6 +13,9 @@ class Engine:
         rules = [r for r in self.st.rules() if r["enabled"] and r["tank_id"] in (None, tank)]
         own = {r["type"] for r in rules if r["tank_id"] == tank}
         out = []
+        live = {r["id"] for r in rules if not (r["tank_id"] is None and r["type"] in own)}
+        for a in self.st.active_alerts():                                     # a rule that was disabled, re-scoped, deleted or overridden can no longer clear its own alert
+            if a["tank_id"] == tank and a["rule_id"] not in live: self.st.del_alert(a["rule_id"], tank, a["subject"])
         for r in rules:
             if r["tank_id"] is None and r["type"] in own: continue            # per-tank rule overrides the global one of the same type
             p = {**DEFAULT_PARAMS[r["type"]], "resolve_s": 30, **r["params"]}
@@ -54,7 +57,7 @@ class Engine:
         if now - fs < p.get("resolve_s", 30): self.st.set_alert({**row, "false_since": fs}); return
         self.st.del_alert(r["id"], tank, sub)
         n = self._notice("resolved", r, tank, sub, f"resolved: {row['detail']}", now); self.ui.append(n)
-        if p.get("notify_on_resolve") and not self._held(r): out.append(n)
+        if p.get("notify_on_resolve") and row["last_notified"] is not None: out.append(n)       # good news is not held, but only if the problem was ever announced
         self.st.add_event(tank, 0, None, iso(now), "alert_resolved", {"rule": r["name"], "subject": sub}, "hub")
 
     def ack(self, rule_id, tank, subject=""): return self.st.ack_alert(rule_id, tank, subject)

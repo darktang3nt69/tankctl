@@ -1,4 +1,4 @@
-import asyncio, contextlib, logging, os, pathlib, re, shutil, tempfile, time
+import asyncio, contextlib, logging, os, pathlib, re, shutil, sqlite3, tempfile, time
 from urllib.parse import urlparse
 from collections import deque
 from fastapi import WebSocket, WebSocketDisconnect
@@ -56,10 +56,13 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     hub.daily = daily
 
     async def tick():                                           # time-based transitions (for_s, offline), 06 §7.2
+        day = time.strftime("%Y%m%d")
         while True:
             await asyncio.sleep(tick_s)
-            daily()
-            for c in list(hub.conns.values()): evaluate(c)
+            try:
+                if day != (day := time.strftime("%Y%m%d")): daily()
+                for c in list(hub.conns.values()): evaluate(c)
+            except Exception: logging.getLogger("hub").exception("tick failed")       # one bad rule or tank must not stop offline detection for all
 
     @contextlib.asynccontextmanager
     async def lifespan(app):
@@ -96,9 +99,8 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         q = attempts.setdefault(ip, deque())
         while q and now - q[0] > 60: q.popleft()
         if len(q) >= 5: return err(429, "rate_limited", "too many login attempts; wait a minute")
-        q.append(now)
         stored = hub.store.user_pw(b.get("name", ""))
-        if not stored or not check_pw(b.get("password", ""), stored): return err(401, "bad_credentials", "wrong name or password")
+        if not stored or not check_pw(b.get("password", ""), stored): q.append(now); return err(401, "bad_credentials", "wrong name or password")
         tok, csrf = new_token(), new_token()
         hub.store.add_session(sha(tok), b["name"], csrf, now + session_ttl_s)
         r = JSONResponse({"user": b["name"], "csrf": csrf})
@@ -161,6 +163,10 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         c = hub.conns.get(id)
         if not c: raise KeyError(id)
         return c
+    @app.exception_handler(AttributeError)
+    @app.exception_handler(TypeError)
+    @app.exception_handler(OverflowError)
+    async def _bad_shape(_, e): logging.getLogger("hub").warning("bad request body: %r", e); return err(422, "validation_failed", "the request body has the wrong shape")
     @app.exception_handler(KeyError)
     async def _nf(_, e): return err(404, "unknown_tank", f"no tank {e.args[0]}")
 
@@ -248,7 +254,8 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         if not patch or "type" in b:
             if b.get("type") not in TYPES: return None, err(422, "validation_failed", f"type must be one of {list(TYPES)}")
         if "severity" in b and b["severity"] not in ("info", "warning", "critical"): return None, err(422, "validation_failed", "bad severity")
-        if "params" in b and not isinstance(b["params"], dict): return None, err(422, "validation_failed", "params must be an object")
+        if "params" in b and not (isinstance(b["params"], dict) and all(isinstance(v, bool) if k == "notify_on_resolve" else isinstance(v, (int, float)) and not isinstance(v, bool) for k, v in b["params"].items())):
+            return None, err(422, "validation_failed", "params must be an object of numbers")
         return b, None
     @app.get(B + "/alerts/rules")
     def rules(): return {"rules": hub.store.rules()}
@@ -316,24 +323,35 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.get(B + "/backups")
     def list_backups(): return {"backups": [{"name": f.name, "at": f.stat().st_mtime, "bytes": f.stat().st_size} for f in backup_files()]}
 
+    restoring = asyncio.Lock()                                      # two restores at once would orphan tank connections
     async def do_restore(src):
-        try: hub.store.check(src)
-        except ValueError as e: return err(422, "invalid_backup", str(e))
-        if backup_dir:                                              # keep what is there now, so a wrong restore can be undone from the list
-            hub.store.snapshot(backup_dir / time.strftime("before-restore-%Y%m%d-%H%M%S.db"))
-            for old in sorted(backup_dir.glob("before-restore-*.db"))[:-3]: old.unlink()
-        for c in list(hub.conns.values()): await c.stop()
-        hub.conns.clear()
-        try: hub.store.restore(src)
-        finally:
-            for t in hub.store.tanks(): hub.conns[t["id"]] = c = Conn(hub, t); c.start()
+        async with restoring:
+            try: hub.store.check(src)
+            except ValueError as e: return err(422, "invalid_backup", str(e))
+            if backup_dir:                                          # keep what is there now, so a wrong restore can be undone from the list
+                hub.store.snapshot(backup_dir / time.strftime("before-restore-%Y%m%d-%H%M%S.db"))
+            old = list(hub.conns.values()); hub.conns.clear()
+            for c in old: await c.stop()
+            try: hub.store.restore(src)
+            except sqlite3.Error as e: return err(422, "invalid_backup", "This backup could not be restored; nothing was changed.")
+            finally:
+                for t in hub.store.tanks(): hub.conns[t["id"]] = c = Conn(hub, t); c.start()
+            if backup_dir:                                          # prune only after success, and never the file just used
+                for f in sorted(backup_dir.glob("before-restore-*.db"))[:-3]:
+                    if f != src: f.unlink(missing_ok=True)
         return {"restored": True, "tanks": len(hub.conns)}
     @app.post(B + "/restore")
     async def restore_upload(request: Request):
-        body = await request.body()
-        if len(body) > 256 * 2**20: return err(413, "too_large", "That file is too big to be a TankCtl backup.")
+        cap = 256 * 2**20
+        if int(request.headers.get("content-length") or 0) > cap: return err(413, "too_large", "That file is too big to be a TankCtl backup.")
         with tempfile.TemporaryDirectory() as d:
-            f = pathlib.Path(d) / "upload.db"; f.write_bytes(body); return await do_restore(f)
+            f, n = pathlib.Path(d) / "upload.db", 0
+            with f.open("wb") as out:
+                async for chunk in request.stream():                # to disk as it arrives, so a huge upload cannot fill memory
+                    n += len(chunk)
+                    if n > cap: return err(413, "too_large", "That file is too big to be a TankCtl backup.")
+                    out.write(chunk)
+            return await do_restore(f)
     @app.post(B + "/backups/{name}/restore")
     async def restore_named(name: str):
         f = next((f for f in backup_files() if f.name == name), None)

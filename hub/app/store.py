@@ -50,6 +50,7 @@ class Store:
                 if src.execute("PRAGMA integrity_check").fetchone()[0] != "ok": raise ValueError("The file is damaged.")
                 if not self.REQUIRED <= {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}: raise ValueError("This is not a TankCtl backup.")
                 if not src.execute("SELECT 1 FROM users LIMIT 1").fetchone(): raise ValueError("This backup has no user, so nobody could sign in.")
+                if src.execute("PRAGMA page_size").fetchone()[0] != self.db.execute("PRAGMA page_size").fetchone()[0]: raise ValueError("This backup was made with different database settings and cannot be restored here.")
             finally: src.close()
         except sqlite3.DatabaseError as e: raise ValueError("This is not a TankCtl backup.") from e
 
@@ -58,7 +59,10 @@ class Store:
         self.check(path)
         src = sqlite3.connect(f"file:{pathlib.Path(path).as_posix()}?mode=ro", uri=True)
         try:
-            with self.lock: src.backup(self.db); self.db.executescript(SCHEMA)       # one transaction in the backup call; SCHEMA adds tables an older backup lacks
+            with self.lock:
+                toks = self.db.execute("SELECT * FROM api_tokens").fetchall()                # access tokens belong to this hub: a restore must not revive revoked ones
+                src.backup(self.db); self.db.executescript(SCHEMA)                           # one transaction in the backup call; SCHEMA adds tables an older backup lacks
+                self.db.execute("DELETE FROM api_tokens"); self.db.executemany("INSERT INTO api_tokens VALUES(?,?,?)", [tuple(t) for t in toks]); self.db.commit()
         finally: src.close()
 
     def backup(self, dir, day, keep=14):
