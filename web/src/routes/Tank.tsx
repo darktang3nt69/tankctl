@@ -3,7 +3,9 @@ import { AlertTriangle, CalendarClock, History as HistoryIcon, Info, LineChart, 
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Loading, readings, Stat, Trend } from '@/components/bits'
+import { Loading, readings, Trend } from '@/components/bits'
+import { TempBand } from '@/components/TempBand'
+import { tempLimits } from '@/lib/band'
 import { RelayCard, type RelayPlan } from '@/components/RelayCard'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -46,6 +48,7 @@ export function Tank() {
   const { id = '' } = useParams()
   const qc = useQueryClient()
   const tanks = useTanks()
+  const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
   const [confirming, setConfirming] = useState(false)
   const history = useQuery({ queryKey: ['history', id], queryFn: () => api.history(id, Math.floor(Date.now() / 1000) - 86400), refetchInterval: 60_000 })
@@ -82,7 +85,7 @@ export function Tank() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-mono text-2xl font-semibold">{t.name}</h1>
+          <h1 className="text-2xl font-semibold">{t.name}</h1>
           <StatusBadge conn={c} />
           {t.config && <span className={cn('rounded-full px-2.5 py-1 text-sm', t.config.phase === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground')}>Settings rev {t.config.rev} {t.config.phase}</span>}
         </div>
@@ -96,19 +99,24 @@ export function Tank() {
         <div role="alert" className="flex flex-col gap-3 rounded-xl bg-warning/15 p-4 text-sm">
           <p className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />The device has newer settings (revision {config.data?.device_rev}) than the hub. Nothing is overwritten until you choose.</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={resolve.isPending} onClick={() => resolve.mutate('adopt')}>Keep device settings</Button>
-            <Button variant="destructive" disabled={resolve.isPending} onClick={() => setConfirming(true)}>Overwrite with hub settings</Button>
+            <Button variant="outline" disabled={resolve.isPending} onClick={() => resolve.mutate('adopt')}>Keep the device's settings</Button>
+            <Button variant="destructive" disabled={resolve.isPending} onClick={() => setConfirming(true)}>Use the hub's settings</Button>
           </div>
         </div>
       )}
 
-      <div className={cn('grid gap-3 sm:grid-cols-2', c.stale && 'opacity-60')}>
-        {readings(t.state?.sensors).map((r) => (
-          <Stat key={r.key} icon={<r.Icon className="size-5" aria-hidden />} label={r.label} value={r.value} unit={r.unit}>
-            <Trend data={trend(history.data?.samples ?? [], r.key === 'temp' ? 'water_temp' : 'tds')} unit={r.unit} />
-          </Stat>
-        ))}
-      </div>
+      <section aria-label="Readings" className={cn('grid gap-6 border-b pb-6 sm:grid-cols-[3fr_2fr]', c.stale && 'opacity-60')}>
+        <div className="flex flex-col gap-2">
+          <h2 className="text-sm text-muted-foreground">Water temperature</h2>
+          <TempBand value={t.state?.sensors?.water_temp?.valid ? (t.state.sensors.water_temp.value ?? null) : null} limits={tempLimits(rules.data?.rules ?? [], id)} />
+          <Trend className="self-end" data={trend(history.data?.samples ?? [], 'water_temp')} unit="°C" />
+        </div>
+        <div className="flex flex-col gap-2">
+          <h2 className="text-sm text-muted-foreground">TDS</h2>
+          <p className="font-mono text-3xl font-semibold tabular-nums">{readings(t.state?.sensors)[1].value}<span className="ml-1 text-base font-normal text-muted-foreground">ppm</span></p>
+          <Trend className="self-start" data={trend(history.data?.samples ?? [], 'tds')} unit="ppm" />
+        </div>
+      </section>
 
       <section aria-labelledby="controls">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -134,8 +142,8 @@ export function Tank() {
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Overwrite device settings?</DialogTitle><DialogDescription>Changes made directly on the device will be replaced with the hub version.</DialogDescription></DialogHeader>
-          <Button size="lg" variant="destructive" disabled={resolve.isPending} onClick={() => resolve.mutate('overwrite')}>Yes, overwrite</Button>
+          <DialogHeader><DialogTitle>Replace the device's settings?</DialogTitle><DialogDescription>Changes made directly on the device will be replaced with the hub version.</DialogDescription></DialogHeader>
+          <Button size="lg" variant="destructive" disabled={resolve.isPending} onClick={() => resolve.mutate('overwrite')}>Yes, replace them</Button>
         </DialogContent>
       </Dialog>
     </div>

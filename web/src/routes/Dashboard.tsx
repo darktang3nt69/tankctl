@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Bell, Fish, Plus, Power, Wifi } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Fish, Plus, XOctagon } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Loading, readings, Stat } from '@/components/bits'
+import { Loading, readings } from '@/components/bits'
 import { RELAY_ICON } from '@/components/icons'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -13,12 +13,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
 import { useTanks } from '@/lib/live-provider'
-import { relayKind, summarize } from '@/lib/present'
+import { relayKind, verdict } from '@/lib/present'
 import { connectivity, type TankView } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
-// three tiles side by side on a phone, icon above text; the usual row layout from sm up
-const compact = 'flex-col items-start gap-2 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4'
 const FIELDS = [['id', 'Device id', 'tank1'], ['name', 'Name', 'Living room'], ['address', 'Address', 'http://192.168.1.50'], ['token', 'Device token', '']] as const
 
 function AddTank({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -46,6 +44,16 @@ function AddTank({ open, onClose }: { open: boolean; onClose: () => void }) {
   )
 }
 
+const VERDICT = { ok: [CheckCircle2, 'bg-success/10 text-success'], warn: [AlertTriangle, 'bg-warning/15 text-warning'], bad: [XOctagon, 'bg-destructive/10 text-destructive'] } as const
+
+/** One sentence answering "is everything OK?"; a problem links to where it can be dealt with. */
+function Verdict({ v }: { v: NonNullable<ReturnType<typeof verdict>> }) {
+  const [Icon, cls] = VERDICT[v.tone]
+  const body = <><Icon className="size-6 shrink-0" aria-hidden /><span className="text-lg font-medium">{v.text}</span></>
+  const box = cn('flex min-h-14 items-center gap-3 rounded-xl p-4', cls)
+  return <div role="status">{v.to ? <Link to={v.to} className={cn(box, 'outline-none focus-visible:ring-3 focus-visible:ring-ring/60')}>{body}</Link> : <p className={box}>{body}</p>}</div>
+}
+
 function TankCard({ t }: { t: TankView }) {
   const c = connectivity(t, Date.now() / 1000)
   return (
@@ -65,8 +73,8 @@ function TankCard({ t }: { t: TankView }) {
             {Object.entries(t.state?.relays ?? {}).map(([n, r]) => {
               const Icon = RELAY_ICON[relayKind(n)]
               return (
-                <li key={n} className={cn('flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-sm capitalize', r.latched ? 'bg-destructive/10 text-destructive' : r.on ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}>
-                  <Icon className="size-4" aria-hidden />{n.replaceAll('_', ' ')} {r.latched ? 'cut off' : r.on ? 'on' : 'off'}{r.override ? ' · override' : ''}
+                <li key={n} className={cn('flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-sm capitalize', r.latched ? 'bg-destructive/10 text-destructive' : r.on ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground')}>
+                  <Icon className="size-4" aria-hidden />{n.replaceAll('_', ' ')} {r.latched ? 'cut off' : r.on ? 'on' : 'off'}{r.override ? ' · manual' : ''}
                 </li>
               )
             })}
@@ -86,12 +94,11 @@ export function Dashboard() {
     <div role="alert" className="flex flex-col items-start gap-3"><p className="text-destructive">Could not load tanks: {error.message}</p><Button variant="outline" onClick={() => void refetch()}>Try again</Button></div>
   )
   const tanks = Object.values(data)
-  const s = summarize(tanks)
-  const alerts = tanks.flatMap((t) => (t.alerts ?? []).map((a) => ({ t, a })))
+  const v = verdict(tanks, Date.now() / 1000)
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-mono text-2xl font-semibold">Overview</h1>
+        <h1 className="text-2xl font-semibold">Overview</h1>
         {tanks.length > 0 && <Button variant="outline" onClick={() => setAdding(true)}><Plus aria-hidden />Add tank</Button>}
       </div>
       {tanks.length === 0 ? (
@@ -102,22 +109,7 @@ export function Dashboard() {
         </div>
       ) : (
         <>
-          {alerts.length > 0 && (
-            <ul className="flex flex-col gap-2" aria-label="Active alerts" aria-live="polite">
-              {alerts.map(({ t, a }) => (
-                <li key={`${t.id}/${a.rule.id}/${a.subject}`}>
-                  <Link to={`/tanks/${t.id}`} className="flex min-h-11 items-center gap-3 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-                    <AlertTriangle className="size-4 shrink-0" aria-hidden /><span><strong>{t.name}:</strong> {a.message}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            <Stat className={compact} icon={<Wifi className="size-5" aria-hidden />} label="Tanks online" value={`${s.online}/${s.total}`} />
-            <Stat className={compact} icon={<Power className="size-5" aria-hidden />} label="Relays on" value={String(s.relaysOn)} />
-            <Link to="/alerts" className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60"><Stat className={cn(compact, 'h-full hover:ring-foreground/30')} icon={<Bell className="size-5" aria-hidden />} label="Active alerts" value={String(s.alerts)} tone={s.alerts ? 'critical' : undefined} /></Link>
-          </div>
+          {v && <Verdict v={v} />}
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{tanks.map((t) => <li key={t.id}><TankCard t={t} /></li>)}</ul>
         </>
       )}

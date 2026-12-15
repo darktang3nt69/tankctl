@@ -3,7 +3,7 @@
 Written 2026-12-15. Items are things we chose to leave for later, with why.
 
 ## Web
-- **Alert markers and temperature limits on the history charts.** Show when alerts fired and the min/max limit lines so a reading outside the limits is obvious. Needs the events endpoint joined to the chart's time range.
+- **Alert markers and limit lines on the history charts.** The tank page now shows limits in the temperature band; the history chart still has neither. Needs the events endpoint joined to the chart's time range.
 - **Sidebar navigation on wide screens.** Header links are enough for four pages; revisit when there are more than five top-level pages.
 - **`theme-color` follows the light/dark toggle.** The meta tag is fixed to the dark colour; the browser bar stays dark in light theme. Update it from the theme switch.
 - **Chart and axis labels in the user's own locale.** `whenLabel` in `web/src/lib/chart.ts` is fixed to `en-GB`; use the browser's language.

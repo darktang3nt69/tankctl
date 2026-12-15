@@ -3,7 +3,7 @@ import type { Conn } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 const ICON = { ok: CheckCircle2, warn: AlertTriangle, muted: CircleOff, pending: Loader2, bad: XOctagon }
-const CLS = { ok: 'bg-primary/10 text-primary', warn: 'bg-warning/15 text-warning', muted: 'bg-muted text-muted-foreground', pending: 'bg-muted text-muted-foreground', bad: 'bg-destructive/10 text-destructive' }
+const CLS = { ok: 'bg-success/10 text-success', warn: 'bg-warning/15 text-warning', muted: 'bg-muted text-muted-foreground', pending: 'bg-muted text-muted-foreground', bad: 'bg-destructive/10 text-destructive' }
 
 export function StatusBadge({ conn }: { conn: Conn }) {
   const Icon = ICON[conn.tone]                                        // icon + word: colour never carries meaning alone

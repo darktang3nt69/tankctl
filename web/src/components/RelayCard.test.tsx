@@ -30,17 +30,17 @@ describe('RelayCard', () => {
 
   it('latched relay: red banner, no toggle, re-arm needs confirmation', () => {
     const p = props(); render(<RelayCard {...p} relay={{ ...off, latched: true, reason: 'cutoff_latched' }} />)
-    expect(screen.getByRole('alert')).toHaveTextContent('Cut off')
+    expect(screen.getByRole('alert')).toHaveTextContent('Switched off')
     expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Re-arm' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Re-enable' }))
     expect(p.onRearm).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, re-arm light' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, re-enable light' }))
     expect(p.onRearm).toHaveBeenCalledOnce()
   })
 
   it('active override offers cancel', () => {
     const p = props(); render(<RelayCard {...p} relay={{ ...off, on: true, reason: 'override', override: { state: 'on', ttl_s: 3600 } }} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel override' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to schedule' }))
     expect(p.onCancel).toHaveBeenCalledOnce()
   })
 

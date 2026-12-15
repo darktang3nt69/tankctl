@@ -31,8 +31,8 @@ describe('ScheduleEditor', () => {
   })
   it('explains a problem and blocks saving', () => {
     setup()
-    fireEvent.change(screen.getByLabelText('Light safety limit in hours'), { target: { value: '2' } })
-    expect(screen.getByRole('alert')).toHaveTextContent('longer than the 2 h safety limit')
+    fireEvent.change(screen.getByLabelText('Light auto-off in hours'), { target: { value: '2' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('longer than the 2 h auto-off time')
     expect(save()).toBeDisabled()
   })
   it('cannot save while blocked, and says why', () => {

@@ -8,24 +8,11 @@ import type { trend } from '@/lib/present'
 import type { Sensor } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
-export function Stat({ icon, label, value, unit, tone, children, className }: { icon: ReactNode; label: string; value: string; unit?: string; tone?: 'critical'; children?: ReactNode; className?: string }) {
-  return (
-    <div className={cn('flex items-center gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10', className)}>
-      <span className={cn('grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground', tone === 'critical' && 'bg-destructive/10 text-destructive')}>{icon}</span>
-      <div className="min-w-0">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="font-mono text-2xl font-semibold tabular-nums">{value}{unit && <span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span>}</p>
-      </div>
-      {children}
-    </div>
-  )
-}
-
-export function Trend({ data, unit }: { data: ReturnType<typeof trend>; unit: string }) {
-  if (!data) return <span className="ml-auto text-xs text-muted-foreground">No history yet</span>
+export function Trend({ data, unit, className = 'ml-auto' }: { data: ReturnType<typeof trend>; unit: string; className?: string }) {
+  if (!data) return <span className={cn('text-xs text-muted-foreground', className)}>No history yet</span>
   const range = data.low === data.high ? `steady at ${data.low.toFixed(1)} ${unit}` : `${data.low.toFixed(1)} to ${data.high.toFixed(1)} ${unit}`
   return (
-    <figure className="ml-auto flex w-32 flex-col items-end gap-1 sm:w-40">
+    <figure className={cn('flex w-32 flex-col items-end gap-1 sm:w-40', className)}>
       <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="h-8 w-full text-primary" role="img" aria-label={`Last 24 hours: ${range}`}>
         <polyline points={data.points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
@@ -43,7 +30,7 @@ export const readings = (sensors?: Record<string, Sensor>) => [
 export function LiveDot({ live }: { live: boolean }) {
   return (
     <span role="status" className={cn('flex items-center gap-2 text-sm', live ? 'text-muted-foreground' : 'text-warning')}>
-      <span className={cn('size-2 rounded-full', live ? 'bg-primary motion-safe:animate-pulse' : 'bg-warning')} aria-hidden />
+      <span className={cn('size-2 rounded-full', live ? 'bg-success motion-safe:animate-pulse' : 'bg-warning')} aria-hidden />
       {live ? 'Live' : 'Reconnecting…'}
     </span>
   )

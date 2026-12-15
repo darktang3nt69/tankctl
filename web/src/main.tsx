@@ -12,6 +12,7 @@ import { LiveProvider, useLiveStatus } from '@/lib/live-provider'
 import { backTarget, titleFor } from '@/lib/nav'
 import { makeQueryClient } from '@/lib/query'
 import { Alerts } from './routes/Alerts'
+import { Notifications } from './routes/Notifications'
 import { Dashboard } from './routes/Dashboard'
 import { History } from './routes/History'
 import { Login } from './routes/Login'
@@ -42,7 +43,7 @@ function Shell() {
           </Link>
           <div className="flex items-center gap-2">
             <LiveDot live={live} />
-            <Button asChild variant={pathname === '/alerts' ? 'secondary' : 'ghost'} size="icon"><Link to="/alerts" aria-label="Alerts" title="Alerts" aria-current={pathname === '/alerts' ? 'page' : undefined}><Bell className="size-5" aria-hidden /></Link></Button>
+            <Button asChild variant={pathname.startsWith('/alerts') ? 'secondary' : 'ghost'} size="icon"><Link to="/alerts" aria-label="Alerts" title="Alerts" aria-current={pathname.startsWith('/alerts') ? 'page' : undefined}><Bell className="size-5" aria-hidden /></Link></Button>
             <ThemeToggle />
             <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => out.mutate()}><LogOut className="size-5" aria-hidden /></Button>
           </div>
@@ -55,6 +56,7 @@ function Shell() {
           <Route path="/tanks/:id" element={<Tank />} />
           <Route path="/tanks/:id/history" element={<History />} />
           <Route path="/alerts" element={<Alerts />} />
+          <Route path="/alerts/notifications" element={<Notifications />} />
           <Route path="/tanks/:id/schedule" element={<Schedule />} />
           <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />
         </Routes>
@@ -72,7 +74,7 @@ function App() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <QueryClientProvider client={qc}>
         <BrowserRouter><App /></BrowserRouter>
         <Toaster position="top-center" />

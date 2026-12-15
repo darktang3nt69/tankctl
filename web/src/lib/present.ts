@@ -1,12 +1,12 @@
 /** Words and groupings for the screens: machine values in, sentences out. */
 import { nextEdge, type Window } from './schedule'
-import type { TankView } from './status'
+import { connectivity, type TankView } from './status'
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_', ' ')
 
 const REASON: Record<string, string> = {
-  schedule: 'Following schedule', override: 'Manual override', default: 'Default state', manual_hold: 'Held manually',
-  fail_safe: 'Fail-safe (clock untrusted)', cutoff_latched: 'Cut off for safety', config_invalid: 'Safe mode (bad settings)',
+  schedule: 'Following schedule', override: 'Switched manually', default: 'Normal setting', manual_hold: 'Held manually',
+  fail_safe: 'Fail-safe (clock untrusted)', cutoff_latched: 'Switched off for safety', config_invalid: 'Safe mode (bad settings)',
 }
 export const reasonText = (r: string) => REASON[r] ?? r.replaceAll('_', ' ')
 
@@ -27,10 +27,10 @@ export function describeEvent({ type, data }: { type: string; data: Record<strin
   const out = (title: string, detail = '', tone: EventTone = 'normal') => ({ title, detail, tone })
   switch (type) {
     case 'relay_changed': return out(`${relay} turned ${data.on ? 'on' : 'off'}`, reasonText(String(data.reason)))
-    case 'override_started': return out(`${relay} override started`, `Forced ${data.state}`)
-    case 'override_ended': return out(`${relay} override ended`, data.reason === 'cancelled' ? 'Cancelled' : 'Time ran out')
-    case 'cutoff_tripped': return out(`${relay} cut off`, 'Maximum on-time reached', 'critical')
-    case 'cutoff_rearmed': return out(`${relay} re-armed`)
+    case 'override_started': return out(`${relay} switched ${data.state} manually`)
+    case 'override_ended': return out(`${relay} back on its usual setting`, data.reason === 'cancelled' ? 'You cancelled the manual switch' : 'The manual time ran out')
+    case 'cutoff_tripped': return out(`${relay} switched off for safety`, 'It reached its auto-off time', 'critical')
+    case 'cutoff_rearmed': return out(`${relay} re-enabled`)
     case 'config_applied': return out('Settings applied', data.rev ? `Revision ${data.rev}` : '')
     case 'time_trusted': return out('Clock is trusted again')
     case 'time_untrusted': return out('Clock is not trusted', 'Schedules are paused', 'warning')
@@ -43,15 +43,22 @@ export function describeEvent({ type, data }: { type: string; data: Record<strin
   }
 }
 
-export function summarize(tanks: TankView[]) {
-  const reachable = tanks.filter((t) => t.status === 'online' || t.status === 'degraded')
-  return {
-    total: tanks.length,
-    online: reachable.length,
-    alerts: tanks.reduce((n, t) => n + (t.alerts?.length ?? 0), 0),
-    // a stale "on" from a tank we cannot reach is not counted as running
-    relaysOn: reachable.reduce((n, t) => n + Object.values(t.state?.relays ?? {}).filter((r) => r.on).length, 0),
+/** One sentence answering "is everything OK?" for the top of the overview. */
+export function verdict(tanks: TankView[], nowSec: number): { tone: 'ok' | 'warn' | 'bad'; text: string; to?: string } | null {
+  if (tanks.length === 0) return null
+  const bad = tanks.filter((t) => t.alerts?.length || connectivity(t, nowSec).tone === 'bad')
+  const warn = tanks.filter((t) => !bad.includes(t) && (connectivity(t, nowSec).tone !== 'ok' || connectivity(t, nowSec).stale))
+  const problems = [...bad, ...warn]
+  if (problems.length === 0) {
+    const temp = tanks[0].state?.sensors?.water_temp
+    return { tone: 'ok', text: tanks.length > 1 ? `All ${tanks.length} tanks are running normally.` : temp?.valid && temp.value != null ? `All good. ${tanks[0].name} is ${temp.value.toFixed(1)} °C.` : `All good. ${tanks[0].name} is running normally.` }
   }
+  const anyAlert = tanks.some((t) => t.alerts?.length)
+  if (tanks.length > 1) return { tone: bad.length ? 'bad' : 'warn', text: `${problems.length} of ${tanks.length} tanks ${problems.length === 1 ? 'needs' : 'need'} attention.`, ...(anyAlert && { to: '/alerts' }) }
+  const t = tanks[0], c = connectivity(t, nowSec)
+  if (t.alerts?.length) return { tone: 'bad', text: `${t.name}: ${t.alerts[0].message}`, to: '/alerts' }
+  const why = c.tone === 'ok' ? 'is showing old readings' : `is ${c.label.toLowerCase()}${c.detail ? ` (${c.detail})` : ''}`
+  return { tone: c.tone === 'bad' ? 'bad' : 'warn', text: `${t.name} ${why}.`, to: `/tanks/${t.id}` }
 }
 
 export function leftText(sec: number): string {

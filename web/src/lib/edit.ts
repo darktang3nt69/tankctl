@@ -43,13 +43,13 @@ export function relayProblems(r: RelayDoc, unboundedOk = false): string[] {
     if (!w.days) out.push(`Window ${i + 1}: pick at least one day.`)
   })
   if (r.ceiling_s == null) {
-    if (r.kind !== 'pump' && !(r.kind === 'generic' && unboundedOk)) out.push('A safety limit is required for this relay.')
-  } else if (r.ceiling_s > max * 3600) out.push(`Safety limit must be ${max} h or less.`)
-  else if (r.ceiling_s < 60) out.push('Safety limit must be at least 1 minute.')
+    if (r.kind !== 'pump' && !(r.kind === 'generic' && unboundedOk)) out.push('An auto-off time is required for this one.')
+  } else if (r.ceiling_s > max * 3600) out.push(`Auto-off must be ${max} h or less.`)
+  else if (r.ceiling_s < 60) out.push('Auto-off must be at least 1 minute.')
   else if (!out.length && r.mode === 'auto' && ws.length) {
     const longest = longestOnMin(ws)
     if (longest * 60 > r.ceiling_s)
-      out.push(`The schedule keeps this on for ${longest === Infinity ? 'ever' : h(longest)}, longer than the ${h(r.ceiling_s / 60)} safety limit, so the device would cut it off.`)
+      out.push(`The schedule keeps this on for ${longest === Infinity ? 'ever' : h(longest)}, longer than the ${h(r.ceiling_s / 60)} auto-off time, so the device would cut it off.`)
   }
   return out
 }

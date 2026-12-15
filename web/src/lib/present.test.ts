@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { describeEvent, leftText, nextChangeText, reasonText, relayKind, summarize, trend } from './present'
+import { describeEvent, leftText, nextChangeText, reasonText, relayKind, trend, verdict } from './present'
+import type { TankView } from './status'
 
 const light = [{ on: '14:00', off: '20:00', days: 127 }]
 
 describe('reasonText', () => {
   it('says why in plain words', () => {
     expect(reasonText('schedule')).toBe('Following schedule')
-    expect(reasonText('override')).toBe('Manual override')
-    expect(reasonText('cutoff_latched')).toBe('Cut off for safety')
+    expect(reasonText('override')).toBe('Switched manually')
+    expect(reasonText('cutoff_latched')).toBe('Switched off for safety')
+    expect(reasonText('default')).toBe('Normal setting')
     expect(reasonText('fail_safe')).toBe('Fail-safe (clock untrusted)')
     expect(reasonText('something_new')).toBe('something new')
   })
@@ -27,21 +29,33 @@ describe('nextChangeText', () => {
 describe('describeEvent', () => {
   const ev = (type: string, data = {}) => describeEvent({ type, data })
   it('reads as a sentence', () => {
-    expect(ev('relay_changed', { relay: 'light', on: true, reason: 'override' })).toEqual({ title: 'Light turned on', detail: 'Manual override', tone: 'normal' })
-    expect(ev('override_ended', { relay: 'pump', reason: 'expired' })).toEqual({ title: 'Pump override ended', detail: 'Time ran out', tone: 'normal' })
-    expect(ev('cutoff_tripped', { relay: 'light' })).toMatchObject({ title: 'Light cut off', tone: 'critical' })
+    expect(ev('relay_changed', { relay: 'light', on: true, reason: 'override' })).toEqual({ title: 'Light turned on', detail: 'Switched manually', tone: 'normal' })
+    expect(ev('override_ended', { relay: 'pump', reason: 'expired' })).toEqual({ title: 'Pump back on its usual setting', detail: 'The manual time ran out', tone: 'normal' })
+    expect(ev('cutoff_tripped', { relay: 'light' })).toMatchObject({ title: 'Light switched off for safety', detail: 'It reached its auto-off time', tone: 'critical' })
     expect(ev('time_untrusted')).toMatchObject({ tone: 'warning' })
     expect(ev('config_applied', { rev: 3, hash: 'abc' })).toEqual({ title: 'Settings applied', detail: 'Revision 3', tone: 'normal' })
-    expect(ev('alert_fired', { rule: 'Water temperature', message: 'water_temp 33.0C is above the 30 limit' })).toEqual({ title: 'Alert: Water temperature', detail: 'water_temp 33.0C is above the 30 limit', tone: 'warning' })
+    expect(ev('alert_fired', { rule: 'Water temperature', message: 'Water temperature is 33.0 °C, above the 30 °C limit' })).toEqual({ title: 'Alert: Water temperature', detail: 'Water temperature is 33.0 °C, above the 30 °C limit', tone: 'warning' })
   })
   it('unknown types stay readable', () => expect(ev('boot_loop')).toEqual({ title: 'Boot loop', detail: '', tone: 'normal' }))
 })
 
-describe('summarize', () => {
-  it('counts tanks, problems and running relays', () => {
-    const t = (status: string, alerts: number, ons: boolean[]) => ({ id: status, name: status, status, last_seen: 0, drift: null, alerts: Array(alerts).fill({}), state: { time: { trusted: true }, config: { rev: 1, valid: true }, relays: Object.fromEntries(ons.map((on, i) => [`r${i}`, { on, reason: 'schedule', latched: false }])) } })
-    expect(summarize([t('online', 0, [true, false]), t('offline', 2, [true])])).toEqual({ total: 2, online: 1, alerts: 2, relaysOn: 1 })
-  })
+const tank = (o: Partial<TankView> & { temp?: number } = {}): TankView => ({
+  id: 'a', name: 'Living room', status: 'online', last_seen: 1000, drift: null, alerts: [],
+  state: { time: { trusted: true }, config: { rev: 1, valid: true }, relays: {}, sensors: { water_temp: { value: o.temp ?? 25, valid: true } } } as TankView['state'], ...o,
+})
+const alert = { rule: { id: 1, name: 'Water temperature', severity: 'warning' }, subject: '', message: 'Water temperature is 33.0 °C, above the 30 °C limit' }
+
+describe('verdict', () => {
+  it('says nothing when there are no tanks', () => expect(verdict([], 1000)).toBeNull())
+  it('one healthy tank: all good, with its temperature', () => expect(verdict([tank()], 1010)).toEqual({ tone: 'ok', text: 'All good. Living room is 25.0 °C.' }))
+  it('several healthy tanks', () => expect(verdict([tank(), tank({ id: 'b' })], 1010)).toEqual({ tone: 'ok', text: 'All 2 tanks are running normally.' }))
+  it('a firing alert leads, and links to the alerts page', () =>
+    expect(verdict([tank({ alerts: [alert] })], 1010)).toEqual({ tone: 'bad', text: 'Living room: Water temperature is 33.0 °C, above the 30 °C limit', to: '/alerts' }))
+  it('an unreachable tank says since when', () =>
+    expect(verdict([tank({ status: 'offline', last_seen: 1000 })], 1000 + 300)).toEqual({ tone: 'warn', text: 'Living room is offline (last seen 5 min ago).', to: '/tanks/a' }))
+  it('old readings are not called good', () => expect(verdict([tank()], 1000 + 600)!.tone).toBe('warn'))
+  it('several tanks, some with problems, counts them', () =>
+    expect(verdict([tank({ alerts: [alert] }), tank({ id: 'b' }), tank({ id: 'c' })], 1010)).toEqual({ tone: 'bad', text: '1 of 3 tanks needs attention.', to: '/alerts' }))
 })
 
 describe('leftText', () => {

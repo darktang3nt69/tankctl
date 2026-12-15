@@ -36,39 +36,39 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
   const next = !relay.override && !relay.latched && relay.mode !== 'manual' && clock ? nextChangeText(plan.windows, clock.sod, clock.dow) : null
   const Icon = RELAY_ICON[relayKind(name)]
   return (
-    <Card className={cn('py-0 transition-colors duration-200', relay.latched ? 'ring-destructive' : relay.on && 'ring-primary/60')}>
+    <Card className={cn('py-0 transition-colors duration-200', relay.latched ? 'ring-destructive' : undefined)}>
       <CardContent className="flex h-full flex-col gap-4 p-4">
         <div className="flex items-start gap-3">
-          <span className={cn('grid size-11 shrink-0 place-items-center rounded-lg transition-colors duration-200', relay.on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
+          <span className={cn('grid size-11 shrink-0 place-items-center rounded-lg transition-colors duration-200', relay.on ? 'bg-success text-success-foreground' : 'bg-muted text-muted-foreground')}>
             <Icon className="size-5" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-semibold capitalize">{title}</h3>
             <p className="text-sm text-muted-foreground">{reasonText(relay.reason)}</p>
           </div>
-          <span className={cn('font-mono text-2xl font-semibold', relay.on ? 'text-primary' : 'text-muted-foreground')}>{relay.on ? 'On' : 'Off'}</span>
+          <span className={cn('font-mono text-2xl font-semibold', relay.on ? 'text-success' : 'text-muted-foreground')}>{relay.on ? 'On' : 'Off'}</span>
         </div>
 
         <div className="flex min-h-5 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           {next && <span>{next}</span>}
-          {relay.override && <span className="flex items-center gap-1 text-foreground"><Timer className="size-4" aria-hidden />{until ? `Forced ${relay.override.state}, ${leftText(until - Date.now() / 1000)}` : `Override ${relay.override.state} for ${hours(relay.override.ttl_s)}`}</span>}
-          {relay.ceiling_s != null && <span>Safety limit {hours(relay.ceiling_s)}</span>}
+          {relay.override && <span className="flex items-center gap-1 text-foreground"><Timer className="size-4" aria-hidden />{until ? `Forced ${relay.override.state}, ${leftText(until - Date.now() / 1000)}` : `Switched ${relay.override.state} manually for ${hours(relay.override.ttl_s)}`}</span>}
+          {relay.ceiling_s != null && <span>Auto-off after {hours(relay.ceiling_s)}</span>}
           {busy && <span aria-live="polite">Sending…</span>}
         </div>
 
         {relay.latched && (
           <div role="alert" className="flex gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> Cut off: maximum on-time reached. Check the equipment before re-arming.
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> Switched off automatically after its time limit. Check the equipment, then re-enable it.
           </div>
         )}
 
         <div className="mt-auto flex flex-wrap gap-2">
           {relay.latched ? (
-            <Button variant="destructive" size="lg" className="flex-1" disabled={disabled || busy} onClick={() => setDialog('rearm')}>Re-arm</Button>
+            <Button variant="destructive" size="lg" className="flex-1" disabled={disabled || busy} onClick={() => setDialog('rearm')}>Re-enable</Button>
           ) : (
             <Button size="lg" className="flex-1" variant={relay.on ? 'outline' : 'default'} disabled={disabled || busy} onClick={() => setDialog('override')}>{verb}</Button>
           )}
-          {relay.override && <Button size="lg" variant="secondary" disabled={disabled || busy} onClick={onCancel}>Cancel override</Button>}
+          {relay.override && <Button size="lg" variant="secondary" disabled={disabled || busy} onClick={onCancel}>Back to schedule</Button>}
         </div>
       </CardContent>
 
@@ -100,11 +100,11 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
       <Dialog open={dialog === 'rearm'} onOpenChange={(o) => !o && setDialog(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Re-arm {title}?</DialogTitle>
-            <DialogDescription>The safety cutoff stopped this relay. Re-arming lets it switch on again.</DialogDescription>
+            <DialogTitle>Re-enable {title}?</DialogTitle>
+            <DialogDescription>It was switched off automatically after its time limit. Re-enabling lets it switch on again.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button size="lg" variant="destructive" onClick={() => { onRearm(); setDialog(null) }}>Yes, re-arm {name}</Button>
+            <Button size="lg" variant="destructive" onClick={() => { onRearm(); setDialog(null) }}>Yes, re-enable {name}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

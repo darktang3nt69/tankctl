@@ -18,7 +18,7 @@ export function History() {
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <div>
-        <h1 className="font-mono text-2xl font-semibold">History</h1>
+        <h1 className="text-2xl font-semibold">History</h1>
         <p className="text-sm text-muted-foreground">{tank.data?.name ?? id}, averaged over {r.step / 60} minutes.</p>
       </div>
       <RangePicker value={range} onChange={setRange} />

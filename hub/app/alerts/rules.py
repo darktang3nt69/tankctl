@@ -18,8 +18,9 @@ def _range(name, lo, hi, unit, s):
     v = s.get("sensors", {}).get(name, {})
     if not v.get("valid") or v.get("value") is None: return []          # invalid readings are sensor_invalid's job
     x = v["value"]
-    if lo is not None and x < lo: return [("", f"{name} {x:.1f}{unit} is below the {lo} limit")]
-    if hi is not None and x > hi: return [("", f"{name} {x:.1f}{unit} is above the {hi} limit")]
+    label = {"water_temp": "Water temperature"}.get(name, name.upper())
+    if lo is not None and x < lo: return [("", f"{label} is {x:.1f}{unit}, below the {lo}{unit} limit")]
+    if hi is not None and x > hi: return [("", f"{label} is {x:.1f}{unit}, above the {hi}{unit} limit")]
     return []
 
 def active(rtype, p, snap):
@@ -27,7 +28,7 @@ def active(rtype, p, snap):
     if rtype == "device_offline": return [("", "tank is offline")] if st == "offline" else []
     if rtype == "connection_fault": return [(st, f"tank connection fault: {st}")] if st in ("identity_mismatch", "auth_failed") else []
     if st not in LIVE: return None
-    if rtype == "temp_range": return _range("water_temp", p.get("min_c"), p.get("max_c"), "C", s)
+    if rtype == "temp_range": return _range("water_temp", p.get("min_c"), p.get("max_c"), " °C", s)
     if rtype == "tds_range": return _range("tds", p.get("min"), p.get("max"), " ppm", s)
     if rtype == "sensor_invalid": return [(k, f"sensor {k} invalid") for k, v in s.get("sensors", {}).items() if not v.get("valid", True)]
     if rtype == "cutoff_tripped": return [(k, f"relay {k} cutoff tripped") for k, v in s.get("relays", {}).items() if v.get("latched")]
