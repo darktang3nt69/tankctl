@@ -27,3 +27,11 @@ describe('TempBand', () => {
     expect(screen.getByText('No reading')).toBeInTheDocument()
   })
 })
+
+describe('TempBand in Fahrenheit', () => {
+  it('converts the reading and the limit labels', () => {
+    render(<TempBand value={25} limits={{ min: 20, max: 30 }} unit="F" />)
+    expect(screen.getByText('77.0')).toBeInTheDocument(); expect(screen.getByText('°F')).toBeInTheDocument()
+    expect(screen.getByText('68 °F')).toBeInTheDocument(); expect(screen.getByText('86 °F')).toBeInTheDocument()
+  })
+})

@@ -33,7 +33,7 @@ export function pickPoint<T extends { x: number }>(points: T[], x: number): T | 
 }
 
 /** "14:35" for a one-day chart; "14 Dec, 14:35" once the range spans several days. */
-export function whenLabel(ts: number, secs: number, timeZone?: string) {
-  const opts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone, ...(secs > 86_400 && { day: 'numeric', month: 'short' }) }
+export function whenLabel(ts: number, secs: number, timeZone?: string, clock: '24h' | '12h' = '24h') {
+  const opts: Intl.DateTimeFormatOptions = { hour: clock === '12h' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle: clock === '12h' ? 'h12' : 'h23', timeZone, ...(secs > 86_400 && { day: 'numeric', month: 'short' }) }
   return new Date(ts * 1000).toLocaleString('en-GB', opts)
 }

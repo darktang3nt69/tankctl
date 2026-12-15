@@ -23,3 +23,14 @@ Reviewing it with the frontend-design lens led to these choices:
 - **Plain words.** "Auto-off" for the cutoff, "Re-enable", "Switched manually", "Back to schedule", "Use the hub's settings". Alert text names the sensor in words.
 - **Alerts and Notifications are separate pages.** Alerts = what is wrong now and what to watch; Notifications = where messages go.
 - **Theme follows the system by default**; the header switch overrides it.
+
+## Settings page (2026-12-15)
+
+`/settings`, gear icon in the header (the theme toggle hides on phones, where the gear and Settings > Display replace it). Sections, top to bottom: Display, Tanks, Alert timing, Data and backup, Account, About this hub.
+
+- **Display** (this browser only, `lib/prefs.ts`): theme, temperature unit (C/F), clock (24/12 h). The hub stores C and 24 h; only readouts, the temperature band, history charts and next-change times convert. Alert limits and alert message text stay in C and say so.
+- **Tanks**: device info (address, firmware, last seen, uptime), restart, remove (keep or delete history), add.
+- **Alert timing** (hub `settings` table): quiet hours hold warnings, never criticals; a held alert is sent when the window ends. "Remind me again" is the re-notify interval (0 = never) and replaces the per-rule cooldown.
+- **Data and backup**: retention days (applied by the daily job), delete-older-than now (confirmed), latest backup and a fresh download.
+- **Account**: change password (ends all sessions), access tokens (shown once), sign out everywhere.
+- **About**: version (`TANKCTL_VERSION`, set by `--build-arg VERSION=` in the image build), uptime, tanks, readings stored, database size.

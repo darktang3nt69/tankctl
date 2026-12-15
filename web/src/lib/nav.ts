@@ -7,5 +7,5 @@ export function backTarget(path: string): { to: string; label: string } | null {
   return { to, label: to === '/' ? 'All tanks' : 'Back' }
 }
 
-const TITLES: [RegExp, string][] = [[/^\/$/, 'Overview'], [/^\/alerts$/, 'Alerts'], [/^\/alerts\/notifications$/, 'Notifications'], [/^\/tanks\/[^/]+$/, 'Tank'], [/^\/tanks\/[^/]+\/schedule$/, 'Schedule'], [/^\/tanks\/[^/]+\/history$/, 'History']]
+const TITLES: [RegExp, string][] = [[/^\/$/, 'Overview'], [/^\/alerts$/, 'Alerts'], [/^\/alerts\/notifications$/, 'Notifications'], [/^\/settings$/, 'Settings'], [/^\/tanks\/[^/]+$/, 'Tank'], [/^\/tanks\/[^/]+\/schedule$/, 'Schedule'], [/^\/tanks\/[^/]+\/history$/, 'History']]
 export const titleFor = (path: string) => `${TITLES.find(([re]) => re.test(path.replace(/(.)\/$/, '$1')))?.[1] ?? 'Not found'} · TankCtl`

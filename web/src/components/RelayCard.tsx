@@ -1,3 +1,4 @@
+import { usePrefs } from '@/lib/prefs'
 import { useEffect, useState } from 'react'
 import { AlertTriangle, Timer } from 'lucide-react'
 import { RELAY_ICON } from '@/components/icons'
@@ -20,6 +21,7 @@ const hours = (s: number) => (s >= 3600 ? `${Math.round((s / 3600) * 10) / 10} h
 
 export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, onCancel, onRearm }: Props) {
   const [dialog, setDialog] = useState<'override' | 'rearm' | null>(null)
+  const [{ clock: clockPref }] = usePrefs()
   const [preset, setPreset] = useState<PresetKey>('1h')
   const title = name.replaceAll('_', ' ')
   const until = relay.override?.until
@@ -33,7 +35,7 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
   const clock = now()
   const ttl = clock ? ttlFor(preset, plan.windows, clock.sod, clock.dow) : ttlFor(preset, null, 0, 0)
   const label = PRESETS.find((p) => p.key === preset)!.label
-  const next = !relay.override && !relay.latched && relay.mode !== 'manual' && clock ? nextChangeText(plan.windows, clock.sod, clock.dow) : null
+  const next = !relay.override && !relay.latched && relay.mode !== 'manual' && clock ? nextChangeText(plan.windows, clock.sod, clock.dow, clockPref) : null
   const Icon = RELAY_ICON[relayKind(name)]
   return (
     <Card className={cn('py-0 transition-colors duration-200', relay.latched ? 'ring-destructive' : undefined)}>

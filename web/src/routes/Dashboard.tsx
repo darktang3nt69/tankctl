@@ -1,48 +1,17 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { usePrefs } from '@/lib/prefs'
 import { AlertTriangle, CheckCircle2, Fish, Plus, XOctagon } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { toast } from 'sonner'
+import { AddTank } from '@/components/AddTank'
 import { Loading, readings } from '@/components/bits'
 import { RELAY_ICON } from '@/components/icons'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { api } from '@/lib/api'
 import { useTanks } from '@/lib/live-provider'
 import { relayKind, verdict } from '@/lib/present'
 import { connectivity, type TankView } from '@/lib/status'
 import { cn } from '@/lib/utils'
-
-const FIELDS = [['id', 'Device id', 'tank1'], ['name', 'Name', 'Living room'], ['address', 'Address', 'http://192.168.1.50'], ['token', 'Device token', '']] as const
-
-function AddTank({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const qc = useQueryClient()
-  const add = useMutation({ mutationFn: api.addTank, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['tanks'] }); onClose() }, onError: (e) => toast.error(e.message) })
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    add.mutate(Object.fromEntries(new FormData(e.currentTarget)) as { id: string; name: string; address: string; token: string })
-  }
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>Add a tank</DialogTitle><DialogDescription>Point the hub at a device on your network.</DialogDescription></DialogHeader>
-        <form className="flex flex-col gap-3" onSubmit={submit}>
-          {FIELDS.map(([k, label, ph]) => (
-            <div key={k} className="flex flex-col gap-1.5">
-              <Label htmlFor={`add-${k}`}>{label}</Label>
-              <Input id={`add-${k}`} name={k} placeholder={ph} required autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" className="h-11" type={k === 'token' ? 'password' : 'text'} />
-            </div>
-          ))}
-          <Button type="submit" size="lg" disabled={add.isPending}>{add.isPending ? 'Adding…' : 'Add tank'}</Button>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 const VERDICT = { ok: [CheckCircle2, 'bg-success/10 text-success'], warn: [AlertTriangle, 'bg-warning/15 text-warning'], bad: [XOctagon, 'bg-destructive/10 text-destructive'] } as const
 
@@ -55,6 +24,7 @@ function Verdict({ v }: { v: NonNullable<ReturnType<typeof verdict>> }) {
 }
 
 function TankCard({ t }: { t: TankView }) {
+  const [prefs] = usePrefs()
   const c = connectivity(t, Date.now() / 1000)
   return (
     <Link to={`/tanks/${t.id}`} className="block h-full rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
@@ -62,7 +32,7 @@ function TankCard({ t }: { t: TankView }) {
         <CardContent className="flex h-full flex-col gap-4 p-4">
           <div className="flex items-start justify-between gap-2"><h2 className="text-lg font-semibold">{t.name}</h2><StatusBadge conn={c} /></div>
           <dl className={cn('grid grid-cols-2 gap-3', c.stale && 'opacity-60')}>
-            {readings(t.state?.sensors).map((r) => (
+            {readings(t.state?.sensors, prefs.unit).map((r) => (
               <div key={r.key}>
                 <dt className="flex items-center gap-1 text-sm text-muted-foreground"><r.Icon className="size-4" aria-hidden />{r.short}</dt>
                 <dd className="font-mono text-2xl font-semibold tabular-nums">{r.value}<span className="ml-1 text-sm font-normal text-muted-foreground">{r.unit}</span></dd>
@@ -89,12 +59,13 @@ function TankCard({ t }: { t: TankView }) {
 export function Dashboard() {
   const { data, isPending, error, refetch } = useTanks()
   const [adding, setAdding] = useState(false)
+  const [prefs] = usePrefs()
   if (isPending) return <Loading />
   if (error) return (
     <div role="alert" className="flex flex-col items-start gap-3"><p className="text-destructive">Could not load tanks: {error.message}</p><Button variant="outline" onClick={() => void refetch()}>Try again</Button></div>
   )
   const tanks = Object.values(data)
-  const v = verdict(tanks, Date.now() / 1000)
+  const v = verdict(tanks, Date.now() / 1000, prefs.unit)
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">

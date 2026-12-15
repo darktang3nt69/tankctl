@@ -1,4 +1,5 @@
 /** Words and groupings for the screens: machine values in, sentences out. */
+import { hhmm, toUnit, unitLabel, type Prefs } from './prefs'
 import { nextEdge, type Window } from './schedule'
 import { connectivity, type TankView } from './status'
 
@@ -14,11 +15,11 @@ export type RelayKind = 'light' | 'pump' | 'air' | 'heater' | 'generic'
 export const relayKind = (name: string): RelayKind =>
   /light|lamp/.test(name) ? 'light' : /pump|filter/.test(name) ? 'pump' : /co2|air/.test(name) ? 'air' : /heat/.test(name) ? 'heater' : 'generic'
 
-export function nextChangeText(ws: Window[] | null, sod: number, dow: number): string | null {
+export function nextChangeText(ws: Window[] | null, sod: number, dow: number, clock: Prefs['clock'] = '24h'): string | null {
   const e = ws?.length ? nextEdge(ws, sod, dow) : null
   if (!e) return null
   const day = e.dayOffset === 0 ? '' : e.dayOffset === 1 ? 'tomorrow ' : `in ${e.dayOffset} days `
-  return `Next: ${e.on ? 'on' : 'off'} ${day}at ${e.at}`
+  return `Next: ${e.on ? 'on' : 'off'} ${day}at ${hhmm(e.at, clock)}`
 }
 
 export type EventTone = 'normal' | 'warning' | 'critical'
@@ -44,14 +45,14 @@ export function describeEvent({ type, data }: { type: string; data: Record<strin
 }
 
 /** One sentence answering "is everything OK?" for the top of the overview. */
-export function verdict(tanks: TankView[], nowSec: number): { tone: 'ok' | 'warn' | 'bad'; text: string; to?: string } | null {
+export function verdict(tanks: TankView[], nowSec: number, unit: Prefs['unit'] = 'C'): { tone: 'ok' | 'warn' | 'bad'; text: string; to?: string } | null {
   if (tanks.length === 0) return null
   const bad = tanks.filter((t) => t.alerts?.length || connectivity(t, nowSec).tone === 'bad')
   const warn = tanks.filter((t) => !bad.includes(t) && (connectivity(t, nowSec).tone !== 'ok' || connectivity(t, nowSec).stale))
   const problems = [...bad, ...warn]
   if (problems.length === 0) {
     const temp = tanks[0].state?.sensors?.water_temp
-    return { tone: 'ok', text: tanks.length > 1 ? `All ${tanks.length} tanks are running normally.` : temp?.valid && temp.value != null ? `All good. ${tanks[0].name} is ${temp.value.toFixed(1)} °C.` : `All good. ${tanks[0].name} is running normally.` }
+    return { tone: 'ok', text: tanks.length > 1 ? `All ${tanks.length} tanks are running normally.` : temp?.valid && temp.value != null ? `All good. ${tanks[0].name} is ${toUnit(temp.value, unit).toFixed(1)} ${unitLabel(unit)}.` : `All good. ${tanks[0].name} is running normally.` }
   }
   const anyAlert = tanks.some((t) => t.alerts?.length)
   if (tanks.length > 1) return { tone: bad.length ? 'bad' : 'warn', text: `${problems.length} of ${tanks.length} tanks ${problems.length === 1 ? 'needs' : 'need'} attention.`, ...(anyAlert && { to: '/alerts' }) }
@@ -69,8 +70,8 @@ export function leftText(sec: number): string {
 
 export type Sample = { ts: number; water_temp: number | null; tds: number | null }
 /** Polyline points in a 100x24 box, plus the range; null when there is too little to draw. */
-export function trend(samples: Sample[], key: 'water_temp' | 'tds') {
-  const s = samples.flatMap((x) => (x[key] == null ? [] : [{ ts: x.ts, v: x[key] }]))
+export function trend(samples: Sample[], key: 'water_temp' | 'tds', conv: (n: number) => number = (n) => n) {
+  const s = samples.flatMap((x) => (x[key] == null ? [] : [{ ts: x.ts, v: conv(x[key] as number) }]))
   if (s.length < 2) return null
   const low = Math.min(...s.map((p) => p.v)), high = Math.max(...s.map((p) => p.v))
   const t0 = s[0].ts, span = s[s.length - 1].ts - t0 || 1, round = (n: number) => Math.round(n * 10) / 10

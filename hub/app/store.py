@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS notify_targets(id INTEGER PRIMARY KEY AUTOINCREMENT, 
 CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY, pw TEXT);
 CREATE TABLE IF NOT EXISTS sessions(sid TEXT PRIMARY KEY, user TEXT, csrf TEXT, expires REAL);
 CREATE TABLE IF NOT EXISTS api_tokens(name TEXT PRIMARY KEY, sid TEXT, created REAL);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS samples(tank_id TEXT, ts INTEGER, water_temp REAL, tds REAL, flags INTEGER, PRIMARY KEY(tank_id, ts));
 """
 
@@ -93,6 +94,20 @@ class Store:
         step = max(1, int(step))
         return self.q("SELECT * FROM (SELECT ts/?*? AS ts, AVG(water_temp) AS water_temp, AVG(tds) AS tds, MAX(flags) AS flags FROM samples"
                       " WHERE tank_id=? AND ts BETWEEN ? AND ? GROUP BY 1 ORDER BY 1 DESC LIMIT ?) ORDER BY ts", (step, step, id, frm, to, limit))
+
+    def prune_samples(self, before_ts):
+        with self.lock:
+            n = self.db.execute("DELETE FROM samples WHERE ts<?", (int(before_ts),)).rowcount; self.db.commit(); return n
+    def stats(self):
+        r = self.q("SELECT COUNT(*) n, MIN(ts) oldest FROM samples")[0]; return {"samples": r["n"], "oldest_sample": r["oldest"]}
+
+    # settings
+    def get_settings(self):
+        from .settings import DEFAULTS
+        got = {r["key"]: json.loads(r["value"]) for r in self.q("SELECT * FROM settings")}
+        return {k: ({**v, **got[k]} if isinstance(v, dict) and k in got else got.get(k, v)) for k, v in DEFAULTS.items()}
+    def set_settings(self, d):
+        for k, v in d.items(): self.q("INSERT OR REPLACE INTO settings VALUES(?,?)", (k, json.dumps(v)))
 
     # alert rules / state / notify targets
     def _rule(self, r): r["params"] = json.loads(r["params"]); r["notify_targets"] = json.loads(r["notify_targets"]) if r["notify_targets"] else None; r["enabled"] = bool(r["enabled"]); return r

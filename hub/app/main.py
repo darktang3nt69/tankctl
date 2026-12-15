@@ -1,9 +1,10 @@
-import asyncio, contextlib, logging, pathlib, re, time
+import asyncio, contextlib, logging, os, pathlib, re, shutil, tempfile, time
 from urllib.parse import urlparse
 from collections import deque
 from fastapi import WebSocket, WebSocketDisconnect
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.background import BackgroundTask
 from .store import Store
 from .conn import Conn
 from .alerts.engine import Engine
@@ -12,6 +13,7 @@ from .notify import Notifier
 from .bus import Bus
 from .auth import sha, hash_pw, check_pw, new_token
 from .config import canonical_hash, schema_errors
+from .settings import problems
 
 def err(status, code, msg, **details): return JSONResponse({"error": {"code": code, "message": msg, "details": details}}, status_code=status)
 
@@ -47,21 +49,28 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         try: hub.store.backup(backup_dir, time.strftime("%Y%m%d"))
         except Exception: logging.getLogger("hub").exception("backup failed")
 
+    def daily():                                                 # once a day (and at start): backup, then drop samples older than the retention setting
+        daily_backup()
+        days = hub.store.get_settings()["retention_days"]
+        if days: hub.store.prune_samples(time.time() - days * 86400)
+    hub.daily = daily
+
     async def tick():                                           # time-based transitions (for_s, offline), 06 §7.2
         while True:
             await asyncio.sleep(tick_s)
-            daily_backup()
+            daily()
             for c in list(hub.conns.values()): evaluate(c)
 
     @contextlib.asynccontextmanager
     async def lifespan(app):
         for t in hub.store.tanks(): hub.conns[t["id"]] = c = Conn(hub, t); c.start()
-        daily_backup()
+        daily()
         ticker = asyncio.create_task(tick())
         yield
         ticker.cancel()
         for c in hub.conns.values(): await c.stop()
 
+    started = time.time()
     app = FastAPI(lifespan=lifespan); app.state.hub = hub
     B = "/api/v1"
     SAFE = ("GET", "HEAD", "OPTIONS")
@@ -106,6 +115,10 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         if not check_pw(b.get("old", ""), hub.store.user_pw(u) or ""): return err(401, "bad_credentials", "wrong current password")
         if len(b.get("new", "")) < 8: return err(422, "validation_failed", "new password must be at least 8 characters")
         hub.store.set_user(u, hash_pw(b["new"])); hub.store.del_user_sessions(u); return {"ok": True}
+    @app.post(B + "/auth/logout-all")
+    def logout_all(request: Request):
+        hub.store.del_user_sessions(request.state.user)
+        r = JSONResponse({"ok": True}); r.delete_cookie("tc_session"); return r
     @app.post(B + "/auth/tokens", status_code=201)
     async def make_token(request: Request):
         name = (await request.json())["name"]; tok = new_token("hub_"); hub.store.add_token(name, sha(tok)); return {"name": name, "token": tok}   # shown once
@@ -272,6 +285,30 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         n = {"kind": "firing", "tank_id": "-", "tank_name": "TankCtl", "subject": "", "message": "test notification", "ts": int(time.time()),
              "rule": {"id": 0, "name": "test", "type": "test", "severity": "info", "notify_targets": None}}
         return {"delivered": await hub.notifier.send(t, n)}
+
+    # -- settings / data / about ----------------------------------------------------------------------------------------
+    @app.get(B + "/settings")
+    def get_settings(): return hub.store.get_settings()
+    @app.put(B + "/settings")
+    async def put_settings(request: Request):
+        b = await request.json(); bad = problems(b)
+        if bad: return err(422, "validation_failed", "settings rejected", fields=bad)
+        hub.store.set_settings(b); return hub.store.get_settings()
+    @app.post(B + "/data/prune")
+    async def prune(request: Request):
+        days = (await request.json()).get("days")
+        if not (isinstance(days, int) and not isinstance(days, bool) and days >= 1): return err(422, "validation_failed", "days must be a whole number, 1 or more")
+        return {"deleted": hub.store.prune_samples(time.time() - days * 86400)}
+    @app.get(B + "/about")
+    def about():
+        last = max(backup_dir.glob("hub-*.db"), default=None) if backup_dir else None
+        return {"version": os.environ.get("TANKCTL_VERSION", "dev"), "uptime_s": int(time.time() - started), "db_bytes": os.path.getsize(db_path) if db_path != ":memory:" else 0,
+                "tanks": len(hub.conns), **hub.store.stats(),
+                "backup": {"latest": last.name if last else None, "at": last.stat().st_mtime if last else None, "count": len(list(backup_dir.glob("hub-*.db"))) if backup_dir else 0}}
+    @app.get(B + "/backup/download")
+    def download():
+        tmp = tempfile.mkdtemp(); out = hub.store.backup(tmp, "download")      # fresh online copy in its own folder, so the daily backups are untouched
+        return FileResponse(out, filename=time.strftime("tankctl-%Y%m%d-%H%M.db"), media_type="application/octet-stream", background=BackgroundTask(shutil.rmtree, tmp, True))
 
     @app.get("/healthz")
     def healthz(): return {"ok": True, "tanks": len(hub.conns)}

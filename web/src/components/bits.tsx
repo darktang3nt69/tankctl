@@ -4,6 +4,7 @@ import { useTheme } from 'next-themes'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { toUnit, unitLabel, type Prefs } from '@/lib/prefs'
 import type { trend } from '@/lib/present'
 import type { Sensor } from '@/lib/status'
 import { cn } from '@/lib/utils'
@@ -21,9 +22,9 @@ export function Trend({ data, unit, className = 'ml-auto' }: { data: ReturnType<
   )
 }
 
-const num = (s?: Sensor) => (s?.valid && s.value != null ? s.value.toFixed(1) : '—')
-export const readings = (sensors?: Record<string, Sensor>) => [
-  { key: 'temp', label: 'Water temperature', short: 'Temperature', value: num(sensors?.water_temp), unit: '°C', Icon: Thermometer },
+const num = (s?: Sensor, conv = (n: number) => n) => (s?.valid && s.value != null ? conv(s.value).toFixed(1) : '—')
+export const readings = (sensors?: Record<string, Sensor>, unit: Prefs['unit'] = 'C') => [
+  { key: 'temp', label: 'Water temperature', short: 'Temperature', value: num(sensors?.water_temp, (c) => toUnit(c, unit)), unit: unitLabel(unit), Icon: Thermometer },
   { key: 'tds', label: 'TDS', short: 'TDS', value: num(sensors?.tds), unit: 'ppm', Icon: Droplets },
 ]
 

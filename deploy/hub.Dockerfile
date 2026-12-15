@@ -1,5 +1,5 @@
 # v2 hub + web UI. Build from the repo root:
-#   docker buildx build -f deploy/hub.Dockerfile --platform linux/amd64,linux/arm64 -t ghcr.io/darktang3nt69/tankctl-hub:0.1.3 --push .
+#   docker buildx build -f deploy/hub.Dockerfile --platform linux/amd64,linux/arm64 --build-arg VERSION=0.1.3 -t ghcr.io/darktang3nt69/tankctl-hub:0.1.3 --push .
 FROM --platform=$BUILDPLATFORM node:24-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
@@ -8,7 +8,8 @@ COPY web/ ./
 RUN npm run build
 
 FROM python:3.13-slim
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 TANKCTL_DATA_DIR=/data TANKCTL_STATIC_DIR=/app/web
+ARG VERSION=dev
+ENV TANKCTL_VERSION=$VERSION PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 TANKCTL_DATA_DIR=/data TANKCTL_STATIC_DIR=/app/web
 WORKDIR /app/hub
 COPY hub/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt

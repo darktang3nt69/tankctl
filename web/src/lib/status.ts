@@ -11,7 +11,7 @@ export type DeviceState = {
 }
 export type AlertItem = { rule: { id: number; name: string; severity: string }; subject: string; message: string }
 export type TankView = {
-  id: string; name: string; status: string; last_seen: number | null; drift: string | null
+  id: string; name: string; address?: string; status: string; last_seen: number | null; drift: string | null
   state?: DeviceState | null
   pending?: Record<string, boolean>                                     // relay name -> command in flight (no optimistic relay state, principle 9)
   config?: { phase: 'pending' | 'applied' | 'rejected'; rev: number; errors?: { pointer: string; code: string }[] }
@@ -21,7 +21,7 @@ export type TankView = {
 export type Tone = 'ok' | 'warn' | 'muted' | 'pending' | 'bad'
 export type Conn = { label: string; tone: Tone; reasons: string[]; detail?: string; stale: boolean }
 
-const ago = (s: number) => (s < 60 ? `${Math.max(0, Math.round(s))} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`)
+export const ago = (s: number) => (s < 60 ? `${Math.max(0, Math.round(s))} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`)
 
 /** Fixed status vocabulary (07 §1.3 #1): Online / Degraded / Offline / Pending, plus explicit faults. */
 export function connectivity(t: TankView, nowSec: number): Conn {

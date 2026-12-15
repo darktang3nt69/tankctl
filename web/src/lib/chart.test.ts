@@ -52,3 +52,8 @@ describe('whenLabel', () => {
     expect(whenLabel(t, 604_800, 'UTC')).toMatch(/14 Dec.*14:35|Dec 14.*14:35/)
   })
 })
+
+describe('whenLabel clock', () => {
+  it('12 hour', () => expect(whenLabel(Date.UTC(2026, 11, 15, 14, 35) / 1000, 86_400, 'UTC', '12h')).toBe('2:35 pm'))
+  it('24 hour is the default', () => expect(whenLabel(Date.UTC(2026, 11, 15, 14, 35) / 1000, 86_400, 'UTC')).toBe('14:35'))
+})

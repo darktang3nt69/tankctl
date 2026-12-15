@@ -1,5 +1,5 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, Fish, LogOut } from 'lucide-react'
+import { Bell, Fish, LogOut, Settings as Gear } from 'lucide-react'
 import { ThemeProvider } from 'next-themes'
 import { StrictMode, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -17,6 +17,7 @@ import { Dashboard } from './routes/Dashboard'
 import { History } from './routes/History'
 import { Login } from './routes/Login'
 import { Schedule } from './routes/Schedule'
+import { Settings } from './routes/Settings'
 import { Tank } from './routes/Tank'
 import './index.css'
 
@@ -44,7 +45,8 @@ function Shell() {
           <div className="flex items-center gap-2">
             <LiveDot live={live} />
             <Button asChild variant={pathname.startsWith('/alerts') ? 'secondary' : 'ghost'} size="icon"><Link to="/alerts" aria-label="Alerts" title="Alerts" aria-current={pathname.startsWith('/alerts') ? 'page' : undefined}><Bell className="size-5" aria-hidden /></Link></Button>
-            <ThemeToggle />
+            <span className="hidden sm:contents"><ThemeToggle /></span>            {/* on phones the theme lives in Settings: the header has no room */}
+            <Button asChild variant={pathname === '/settings' ? 'secondary' : 'ghost'} size="icon"><Link to="/settings" aria-label="Settings" title="Settings" aria-current={pathname === '/settings' ? 'page' : undefined}><Gear className="size-5" aria-hidden /></Link></Button>
             <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => out.mutate()}><LogOut className="size-5" aria-hidden /></Button>
           </div>
         </div>
@@ -56,6 +58,7 @@ function Shell() {
           <Route path="/tanks/:id" element={<Tank />} />
           <Route path="/tanks/:id/history" element={<History />} />
           <Route path="/alerts" element={<Alerts />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="/alerts/notifications" element={<Notifications />} />
           <Route path="/tanks/:id/schedule" element={<Schedule />} />
           <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />

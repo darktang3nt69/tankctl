@@ -1,3 +1,4 @@
+import { usePrefs } from '@/lib/prefs'
 import { useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { RANGES, pickPoint, whenLabel, type ChartModel, type RangeId } from '@/lib/chart'
 import { cn } from '@/lib/utils'
@@ -16,6 +17,7 @@ export function RangePicker({ value, onChange }: { value: RangeId; onChange: (r:
 
 export function SeriesChart({ title, unit, model, secs = 86_400 }: { title: string; unit: string; model: ChartModel | null; secs?: number }) {
   const [idx, setIdx] = useState<number | null>(null)
+  const [{ clock }] = usePrefs()
   const f = (n: number) => `${n.toFixed(1)} ${unit}`
   const pts = model?.points ?? [], at = idx === null ? null : pts[idx]
   const key = (e: KeyboardEvent) => {
@@ -35,7 +37,7 @@ export function SeriesChart({ title, unit, model, secs = 86_400 }: { title: stri
       <h2 className="text-lg font-semibold">{title}</h2>
       {!model ? <p className="text-sm text-muted-foreground">No readings in this period yet.</p> : (
         <>
-          <p role="status" className="min-h-6 font-mono text-sm">{at ? <>{whenLabel(at.ts, secs)} <span className="text-muted-foreground">·</span> <strong>{f(at.v)}</strong></> : <span className="font-sans text-muted-foreground">Point at the chart for exact values</span>}</p>
+          <p role="status" className="min-h-6 font-mono text-sm">{at ? <>{whenLabel(at.ts, secs, undefined, clock)} <span className="text-muted-foreground">·</span> <strong>{f(at.v)}</strong></> : <span className="font-sans text-muted-foreground">Point at the chart for exact values</span>}</p>
           <div role="group" tabIndex={0} aria-label={`${title} chart. Use the left and right arrow keys to read values.`} onKeyDown={key} onBlur={() => setIdx(null)}
             className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
             <div className="flex flex-col justify-between py-0.5 text-right font-mono text-xs text-muted-foreground" aria-hidden><span>{model.high.toFixed(1)}</span><span>{model.low.toFixed(1)}</span></div>
@@ -53,7 +55,7 @@ export function SeriesChart({ title, unit, model, secs = 86_400 }: { title: stri
             </div>
             <span aria-hidden />
             <div className="flex justify-between font-mono text-xs text-muted-foreground" aria-hidden>
-              {[model.from, (model.from + model.to) / 2, model.to].map((t) => <span key={t} data-testid="tick">{whenLabel(t, secs)}</span>)}
+              {[model.from, (model.from + model.to) / 2, model.to].map((t) => <span key={t} data-testid="tick">{whenLabel(t, secs, undefined, clock)}</span>)}
             </div>
           </div>
           <dl className="grid grid-cols-4 gap-2 text-sm">

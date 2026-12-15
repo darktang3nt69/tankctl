@@ -68,3 +68,9 @@ describe('trend (points for a 100x24 sparkline)', () => {
   it('a flat line sits in the middle', () => expect(trend([s(0, 25), s(10, 25)], 'water_temp')?.points).toBe('0,12 100,12'))
   it('needs two readings', () => expect(trend([s(0, 25)], 'water_temp')).toBeNull())
 })
+
+describe('display preferences', () => {
+  it('verdict shows Fahrenheit when asked', () => expect(verdict([tank()], 1010, 'F')).toEqual({ tone: 'ok', text: 'All good. Living room is 77.0 °F.' }))
+  it('next change in 12 hour clock', () => expect(nextChangeText(light, 13 * 3600, 2, '12h')).toBe('Next: on at 2:00 pm'))
+  it('trend converts its numbers', () => expect(trend([{ ts: 0, water_temp: 20, tds: 1 }, { ts: 60, water_temp: 30, tds: 1 }], 'water_temp', (c) => c * 2)).toMatchObject({ low: 40, high: 60 }))
+})

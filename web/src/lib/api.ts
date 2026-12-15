@@ -26,10 +26,24 @@ export type Rule = { id: number; name: string; type: string; severity: string; e
 export type Target = { id: number; name: string; kind: string; config: { topic?: string } }   // webhook URLs stay out of the UI on purpose
 export type EventRow = { id: number; t: string; type: string; data: Record<string, unknown>; source: string }
 
+export type HubSettings = { quiet: { enabled: boolean; start: string; end: string }; remind_after_min: number; retention_days: number }
+export type About = { version: string; uptime_s: number; db_bytes: number; tanks: number; samples: number; oldest_sample: number | null; backup: { latest: string | null; at: number | null; count: number } }
+
 export const api = {
   me: async () => { const m = await call<{ user: string | null; csrf: string | null }>('GET', '/auth/me'); csrf = m.csrf ?? ''; return m },
   login: async (name: string, password: string) => { const r = await call<{ user: string; csrf: string }>('POST', '/auth/login', { name, password }); csrf = r.csrf; return r },
   logout: () => call('POST', '/auth/logout'),
+  logoutAll: () => call('POST', '/auth/logout-all'),
+  changePassword: (old: string, next: string) => call('POST', '/auth/password', { old, new: next }),
+  tokens: () => call<{ tokens: string[] }>('GET', '/auth/tokens'),
+  addToken: (name: string) => call<{ name: string; token: string }>('POST', '/auth/tokens', { name }),
+  delToken: (name: string) => call('DELETE', `/auth/tokens/${encodeURIComponent(name)}`),
+  settings: () => call<HubSettings>('GET', '/settings'),
+  saveSettings: (b: Partial<HubSettings>) => call<HubSettings>('PUT', '/settings', b),
+  prune: (days: number) => call<{ deleted: number }>('POST', '/data/prune', { days }),
+  about: () => call<About>('GET', '/about'),
+  delTank: (id: string, purge: boolean) => call('DELETE', `/tanks/${id}?purge=${purge}`),
+  reboot: (id: string) => call('POST', `/tanks/${id}/reboot`),
   tanks: () => call<{ tanks: TankView[] }>('GET', '/tanks'),
   addTank: (b: { id: string; name: string; address: string; token: string }) => call<TankView>('POST', '/tanks', b),
   state: (id: string) => call<TankView & { state: DeviceState | null }>('GET', `/tanks/${id}/state`),

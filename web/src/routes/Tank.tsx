@@ -1,3 +1,4 @@
+import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CalendarClock, History as HistoryIcon, Info, LineChart, SlidersHorizontal, XOctagon } from 'lucide-react'
 import { useState } from 'react'
@@ -23,6 +24,7 @@ const TONE = { normal: { Icon: Info, cls: 'text-muted-foreground' }, warning: { 
 
 function Activity({ id }: { id: string }) {
   const events = useQuery({ queryKey: ['events', id], queryFn: () => api.events(id) })
+  const [prefs] = usePrefs()
   return (
     <section aria-labelledby="activity">
       <h2 id="activity" className="mb-3 flex items-center gap-2 text-lg font-semibold"><HistoryIcon className="size-5 text-muted-foreground" aria-hidden />Activity</h2>
@@ -34,7 +36,7 @@ function Activity({ id }: { id: string }) {
               <li key={e.id} className="flex items-start gap-3 px-4 py-3">
                 <Icon className={cn('mt-0.5 size-4 shrink-0', cls)} aria-hidden />
                 <div className="min-w-0 flex-1"><p className="text-sm font-medium">{d.title}</p>{d.detail && <p className="text-sm text-muted-foreground">{d.detail}</p>}</div>
-                <time className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground" dateTime={e.t}>{new Date(e.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+                <time className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground" dateTime={e.t}>{new Date(e.t).toLocaleTimeString([], { hour: prefs.clock === '12h' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle: prefs.clock === '12h' ? 'h12' : 'h23' }).toLowerCase()}</time>
               </li>
             )
           })}
@@ -47,6 +49,7 @@ function Activity({ id }: { id: string }) {
 export function Tank() {
   const { id = '' } = useParams()
   const qc = useQueryClient()
+  const [prefs] = usePrefs()
   const tanks = useTanks()
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
@@ -108,12 +111,12 @@ export function Tank() {
       <section aria-label="Readings" className={cn('grid gap-6 border-b pb-6 sm:grid-cols-[3fr_2fr]', c.stale && 'opacity-60')}>
         <div className="flex flex-col gap-2">
           <h2 className="text-sm text-muted-foreground">Water temperature</h2>
-          <TempBand value={t.state?.sensors?.water_temp?.valid ? (t.state.sensors.water_temp.value ?? null) : null} limits={tempLimits(rules.data?.rules ?? [], id)} />
-          <Trend className="self-end" data={trend(history.data?.samples ?? [], 'water_temp')} unit="°C" />
+          <TempBand value={t.state?.sensors?.water_temp?.valid ? (t.state.sensors.water_temp.value ?? null) : null} limits={tempLimits(rules.data?.rules ?? [], id)} unit={prefs.unit} />
+          <Trend className="self-end" data={trend(history.data?.samples ?? [], 'water_temp', (c) => toUnit(c, prefs.unit))} unit={unitLabel(prefs.unit)} />
         </div>
         <div className="flex flex-col gap-2">
           <h2 className="text-sm text-muted-foreground">TDS</h2>
-          <p className="font-mono text-3xl font-semibold tabular-nums">{readings(t.state?.sensors)[1].value}<span className="ml-1 text-base font-normal text-muted-foreground">ppm</span></p>
+          <p className="font-mono text-3xl font-semibold tabular-nums">{readings(t.state?.sensors, prefs.unit)[1].value}<span className="ml-1 text-base font-normal text-muted-foreground">ppm</span></p>
           <Trend className="self-start" data={trend(history.data?.samples ?? [], 'tds')} unit="ppm" />
         </div>
       </section>

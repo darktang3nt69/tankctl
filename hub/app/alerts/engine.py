@@ -1,6 +1,7 @@
 """ok -> pending -> firing -> ok state machine per (rule, tank, subject), time injected (06 §7.2). Returns notices; I/O lives elsewhere."""
 import time
 from .rules import active, DEFAULT_PARAMS
+from ..settings import in_quiet
 
 def iso(t): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
@@ -8,6 +9,7 @@ class Engine:
     def __init__(self, store): self.st, self.ui = store, []          # ui: firing/resolved notices for the browser, regardless of notify flags
 
     def evaluate(self, tank, snap, now):
+        s = self.st.get_settings(); self.quiet, self.remind = in_quiet(s["quiet"], now), s["remind_after_min"]
         rules = [r for r in self.st.rules() if r["enabled"] and r["tank_id"] in (None, tank)]
         own = {r["type"] for r in rules if r["tank_id"] == tank}
         out = []
@@ -22,6 +24,8 @@ class Engine:
                 if sub not in cur: self._false(r, p, tank, sub, row, now, out)
         return out
 
+    def _held(self, r): return self.quiet and r["severity"] != "critical"
+
     def _notice(self, kind, r, tank, sub, msg, now):
         t = self.st.tank(tank) or {}
         return {"kind": kind, "tank_id": tank, "tank_name": t.get("name") or tank, "subject": sub, "message": msg, "ts": int(now),
@@ -32,12 +36,15 @@ class Engine:
         if row is None or row["state"] == "pending":
             since = row["since"] if row else now
             if now - since >= p.get("for_s", 0):
-                self.st.set_alert({**base, "state": "firing", "since": now, "last_notified": now, "acked": 0}); out.append(self._notice("firing", r, tank, sub, msg, now)); self.ui.append(out[-1])
+                held = self._held(r)                                          # quiet hours: warnings wait (last_notified stays empty so one goes out when the window ends)
+                self.st.set_alert({**base, "state": "firing", "since": now, "last_notified": None if held else now, "acked": 0}); n = self._notice("firing", r, tank, sub, msg, now); self.ui.append(n)
+                if not held: out.append(n)
                 self.st.add_event(tank, 0, None, iso(now), "alert_fired", {"rule": r["name"], "subject": sub, "message": msg}, "hub")
             elif row is None: self.st.set_alert({**base, "state": "pending", "since": now, "last_notified": None, "acked": 0})
             return
         keep = {**row, "false_since": None, "detail": msg}                   # firing; a flap inside resolve_s cancels the pending resolve
-        if not row["acked"] and now - (row["last_notified"] or 0) >= r["cooldown_s"]:
+        due = row["last_notified"] is None or (self.remind > 0 and now - row["last_notified"] >= self.remind * 60)
+        if not row["acked"] and not self._held(r) and due:
             keep["last_notified"] = now; out.append(self._notice("renotify", r, tank, sub, msg, now))
         self.st.set_alert(keep)
 
@@ -47,7 +54,7 @@ class Engine:
         if now - fs < p.get("resolve_s", 30): self.st.set_alert({**row, "false_since": fs}); return
         self.st.del_alert(r["id"], tank, sub)
         n = self._notice("resolved", r, tank, sub, f"resolved: {row['detail']}", now); self.ui.append(n)
-        if p.get("notify_on_resolve"): out.append(n)
+        if p.get("notify_on_resolve") and not self._held(r): out.append(n)
         self.st.add_event(tank, 0, None, iso(now), "alert_resolved", {"rule": r["name"], "subject": sub}, "hub")
 
     def ack(self, rule_id, tank, subject=""): return self.st.ack_alert(rule_id, tank, subject)
