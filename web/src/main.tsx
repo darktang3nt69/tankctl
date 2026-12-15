@@ -13,6 +13,7 @@ import { backTarget } from '@/lib/nav'
 import { makeQueryClient } from '@/lib/query'
 import { Alerts } from './routes/Alerts'
 import { Dashboard } from './routes/Dashboard'
+import { History } from './routes/History'
 import { Login } from './routes/Login'
 import { Schedule } from './routes/Schedule'
 import { Tank } from './routes/Tank'
@@ -46,6 +47,7 @@ function Shell() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/tanks/:id" element={<Tank />} />
+          <Route path="/tanks/:id/history" element={<History />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/tanks/:id/schedule" element={<Schedule />} />
           <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />

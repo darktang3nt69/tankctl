@@ -207,3 +207,14 @@ class RangeMessageTest(unittest.TestCase):
         self.assertEqual(active("temp_range", {"min_c": 20, "max_c": 30}, snap(33.0)), [("", "water_temp 33.0C is above the 30 limit")])
         self.assertEqual(active("temp_range", {"min_c": 20, "max_c": None}, snap(18.0)), [("", "water_temp 18.0C is below the 20 limit")])
         self.assertEqual(active("temp_range", {"min_c": 20, "max_c": 30}, snap(25.0)), [])
+
+
+class HistoryStepTest(unittest.TestCase):
+    def test_step_averages_each_bucket_and_keeps_the_newest(self):
+        st = Store(":memory:")
+        for ts, t in ((0, 20.0), (60, 22.0), (120, 24.0), (3600, 30.0)): st.add_sample("t", ts, t, None, 0)
+        rows = st.samples("t", 0, 10_000, 100, step=3600)
+        self.assertEqual([(r["ts"], r["water_temp"], r["tds"]) for r in rows], [(0, 22.0, None), (3600, 30.0, None)])
+        for i in range(10): st.add_sample("t", 7200 + i, 1.0, None, 0)
+        newest = st.samples("t", 0, 10_000, 2, step=3600)
+        self.assertEqual([r["ts"] for r in newest], [3600, 7200])                     # limit drops the oldest, not the newest

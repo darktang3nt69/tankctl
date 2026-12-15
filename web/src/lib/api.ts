@@ -37,7 +37,7 @@ export const api = {
   saveConfig: (id: string, doc: ConfigDoc) => call<{ rev: number; state: 'applied' | 'pending' }>('PUT', `/tanks/${id}/config`, { doc }),
   adopt: (id: string) => call('POST', `/tanks/${id}/config/adopt`),
   overwrite: (id: string) => call('POST', `/tanks/${id}/config/overwrite`),
-  history: (id: string, from: number) => call<{ samples: Sample[] }>('GET', `/tanks/${id}/history?frm=${from}&limit=5000`),
+  history: (id: string, from: number, step = 60) => call<{ samples: Sample[] }>('GET', `/tanks/${id}/history?frm=${from}&step=${step}&limit=5000`),
   events: (id: string) => call<{ events: EventRow[] }>('GET', `/tanks/${id}/events?limit=30`),
   alerts: () => call<{ active: ActiveAlert[] }>('GET', '/alerts/active'),
   ack: (a: ActiveAlert) => call('POST', `/alerts/${a.rule_id}/${a.tank_id}/ack?subject=${encodeURIComponent(a.subject)}`),

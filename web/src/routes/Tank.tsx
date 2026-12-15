@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CalendarClock, History, Info, SlidersHorizontal, XOctagon } from 'lucide-react'
+import { AlertTriangle, CalendarClock, History as HistoryIcon, Info, LineChart, SlidersHorizontal, XOctagon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -23,7 +23,7 @@ function Activity({ id }: { id: string }) {
   const events = useQuery({ queryKey: ['events', id], queryFn: () => api.events(id) })
   return (
     <section aria-labelledby="activity">
-      <h2 id="activity" className="mb-3 flex items-center gap-2 text-lg font-semibold"><History className="size-5 text-muted-foreground" aria-hidden />Activity</h2>
+      <h2 id="activity" className="mb-3 flex items-center gap-2 text-lg font-semibold"><HistoryIcon className="size-5 text-muted-foreground" aria-hidden />Activity</h2>
       {events.data?.events.length ? (
         <ol className="divide-y rounded-xl bg-card ring-1 ring-foreground/10">
           {events.data.events.map((e) => {
@@ -113,6 +113,7 @@ export function Tank() {
       <section aria-labelledby="controls">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id="controls" className="flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
+          <Button asChild variant="outline"><Link to={`/tanks/${id}/history`}><LineChart aria-hidden />History</Link></Button>
           {config.data?.intent && <Button asChild variant="outline"><Link to={`/tanks/${id}/schedule`}><CalendarClock aria-hidden />Edit schedule</Link></Button>}
         </div>
         {relays.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No settings on this device yet, so there is nothing to control.</p> : (

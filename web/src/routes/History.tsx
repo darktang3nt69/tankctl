@@ -1,0 +1,29 @@
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { RangePicker, SeriesChart } from '@/components/history'
+import { Loading } from '@/components/bits'
+import { api } from '@/lib/api'
+import { RANGES, chartModel, type RangeId } from '@/lib/chart'
+
+export function History() {
+  const { id = '' } = useParams()
+  const [range, setRange] = useState<RangeId>('24h')
+  const r = RANGES.find((x) => x.id === range)!
+  const tank = useQuery({ queryKey: ['tank', id], queryFn: () => api.state(id) })
+  const q = useQuery({ queryKey: ['history', id, range], queryFn: () => api.history(id, Math.floor(Date.now() / 1000) - r.secs, r.step), refetchInterval: 60_000 })
+  if (q.isPending) return <Loading />
+  if (q.error) return <p role="alert" className="text-destructive">Could not load history: {q.error.message}</p>
+  const now = Math.floor(Date.now() / 1000), opt = { from: now - r.secs, to: now, step: r.step, w: 300, h: 100 }
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      <div>
+        <h1 className="font-mono text-2xl font-semibold">History</h1>
+        <p className="text-sm text-muted-foreground">{tank.data?.name ?? id}, averaged over {r.step / 60} minutes.</p>
+      </div>
+      <RangePicker value={range} onChange={setRange} />
+      <SeriesChart title="Water temperature" unit="°C" model={chartModel(q.data.samples, 'water_temp', opt)} />
+      <SeriesChart title="TDS" unit="ppm" model={chartModel(q.data.samples, 'tds', opt)} />
+    </div>
+  )
+}

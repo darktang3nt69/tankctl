@@ -218,8 +218,8 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
 
     # -- history / events ---------------------------------------------------------------------------------------------
     @app.get(B + "/tanks/{id}/history")
-    def history(id: str, frm: float = 0, to: float = 2**62, limit: int = 2000):
-        conn_or_404(id); return {"samples": hub.store.samples(id, frm, to, limit)}
+    def history(id: str, frm: float = 0, to: float = 2**62, limit: int = 2000, step: int = 1):
+        conn_or_404(id); return {"samples": hub.store.samples(id, frm, to, limit, step)}
     @app.get(B + "/tanks/{id}/events")
     def events(id: str, limit: int = 100, type: str | None = None):
         conn_or_404(id); return {"events": hub.store.events(id, limit, type)}

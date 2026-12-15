@@ -88,8 +88,11 @@ class Store:
     def add_sample_if_minute_empty(self, id, ts, temp, tds, flags):
         m = int(ts) // 60 * 60
         if not self.q("SELECT 1 FROM samples WHERE tank_id=? AND ts>=? AND ts<?", (id, m, m + 60)): self.add_sample(id, ts, temp, tds, flags)
-    def samples(self, id, frm=0, to=2**62, limit=2000):
-        return self.q("SELECT ts, water_temp, tds, flags FROM samples WHERE tank_id=? AND ts BETWEEN ? AND ? ORDER BY ts LIMIT ?", (id, frm, to, limit))
+    def samples(self, id, frm=0, to=2**62, limit=2000, step=1):
+        # averaged per `step` seconds so a month is a few hundred points; when over the limit the newest are kept
+        step = max(1, int(step))
+        return self.q("SELECT * FROM (SELECT ts/?*? AS ts, AVG(water_temp) AS water_temp, AVG(tds) AS tds, MAX(flags) AS flags FROM samples"
+                      " WHERE tank_id=? AND ts BETWEEN ? AND ? GROUP BY 1 ORDER BY 1 DESC LIMIT ?) ORDER BY ts", (step, step, id, frm, to, limit))
 
     # alert rules / state / notify targets
     def _rule(self, r): r["params"] = json.loads(r["params"]); r["notify_targets"] = json.loads(r["notify_targets"]) if r["notify_targets"] else None; r["enabled"] = bool(r["enabled"]); return r
