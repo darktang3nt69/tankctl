@@ -1,3 +1,4 @@
+# NOT APPLIED: with this policy the kubelet probes timed out and the pod crash-looped (2026-12-15). Rolled back. Probe source needs allowing first (see docs/backlog.md).
 # Locks the hub pod down to what it needs. Enforced by Cilium.
 #   in : only the Envoy gateway pods, on the web port
 #   out: DNS, the tank devices on the home LAN (port 80), and the internet on 443 (Discord, ntfy.sh)
