@@ -1,0 +1,8 @@
+// One level up the URL; the shell shows this on every page except the overview, so new pages get a back link for free.
+export function backTarget(path: string): { to: string; label: string } | null {
+  const parts = path.split('/').filter(Boolean)
+  if (parts.length === 0) return null
+  let to = '/' + parts.slice(0, -1).join('/')
+  if (to === '/tanks') to = '/'                // /tanks is not a page of its own
+  return { to, label: to === '/' ? 'All tanks' : 'Back' }
+}

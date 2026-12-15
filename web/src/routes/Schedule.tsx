@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { BackLink, Loading } from '@/components/bits'
+import { Loading } from '@/components/bits'
 import { ScheduleEditor } from '@/components/ScheduleEditor'
 import { api, ApiError } from '@/lib/api'
 import type { ConfigDoc } from '@/lib/edit'
@@ -26,7 +26,6 @@ export function Schedule() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <BackLink to={`/tanks/${id}`}>{t?.name ?? 'Back'}</BackLink>
         <h1 className="font-mono text-2xl font-semibold">Schedule</h1>
         {intent && <p className="text-sm text-muted-foreground">Times are in the tank's own time zone ({intent.doc.device.tz}). Settings revision {intent.rev}.</p>}
       </div>

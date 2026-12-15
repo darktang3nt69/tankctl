@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AddDiscord, AddPhone, TempLimits } from '@/components/alerts'
-import { BackLink, Loading } from '@/components/bits'
+import { Loading } from '@/components/bits'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -31,7 +31,7 @@ export function Alerts() {
   const firing = active.data!.active.filter((a) => a.state === 'firing')
   return (
     <div className="flex max-w-2xl flex-col gap-8">
-      <div><BackLink to="/">All tanks</BackLink><h1 className="font-mono text-2xl font-semibold">Alerts</h1></div>
+      <h1 className="font-mono text-2xl font-semibold">Alerts</h1>
 
       <section aria-labelledby="now">
         <h2 id="now" className="mb-3 flex items-center gap-2 text-lg font-semibold"><BellRing className="size-5 text-muted-foreground" aria-hidden />Right now</h2>

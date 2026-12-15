@@ -3,12 +3,13 @@ import { Bell, Fish, LogOut } from 'lucide-react'
 import { ThemeProvider } from 'next-themes'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
-import { LiveDot, ThemeToggle } from '@/components/bits'
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { BackLink, LiveDot, ThemeToggle } from '@/components/bits'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { api } from '@/lib/api'
 import { LiveProvider, useLiveStatus } from '@/lib/live-provider'
+import { backTarget } from '@/lib/nav'
 import { makeQueryClient } from '@/lib/query'
 import { Alerts } from './routes/Alerts'
 import { Dashboard } from './routes/Dashboard'
@@ -22,6 +23,7 @@ const qc = makeQueryClient()
 function Shell() {
   const live = useLiveStatus()
   const client = useQueryClient()
+  const back = backTarget(useLocation().pathname)
   const out = useMutation({ mutationFn: api.logout, onSuccess: () => client.resetQueries() })
   return (
     <>
@@ -40,6 +42,7 @@ function Shell() {
         </div>
       </header>
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">
+        {back && <BackLink to={back.to}>{back.label}</BackLink>}
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/tanks/:id" element={<Tank />} />
