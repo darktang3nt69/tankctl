@@ -73,6 +73,14 @@ it('asks before deleting old readings', async () => {
   await waitFor(() => expect(api.prune).toHaveBeenCalledWith(90))
 })
 
+it('asks before shortening how long readings are kept', async () => {
+  page()
+  fireEvent.change(await screen.findByLabelText(/How long to keep readings/), { target: { value: '30' } })
+  expect(api.saveSettings).not.toHaveBeenCalled()
+  fireEvent.click(await screen.findByRole('button', { name: 'Yes, keep less' }))
+  await waitFor(() => expect(api.saveSettings).toHaveBeenCalledWith({ retention_days: 30 }))
+})
+
 it('keeps display choices in this browser', async () => {
   page()
   fireEvent.click(await screen.findByRole('radio', { name: '°F' }))

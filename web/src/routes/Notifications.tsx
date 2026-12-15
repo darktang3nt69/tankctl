@@ -51,7 +51,10 @@ export function Notifications() {
       <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>Remove {removing?.name}?</DialogTitle><DialogDescription>Alerts will no longer be sent there.</DialogDescription></DialogHeader>
-          <Button size="lg" variant="destructive" disabled={remove.isPending} onClick={() => removing && remove.mutate(removing.id)}>Yes, remove</Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button size="lg" variant="outline" onClick={() => setRemoving(null)}>Cancel</Button>
+            <Button size="lg" variant="destructive" disabled={remove.isPending} onClick={() => removing && remove.mutate(removing.id)}>Yes, remove</Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

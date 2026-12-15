@@ -91,7 +91,7 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
             ))}
           </fieldset>
           <p className="rounded-lg bg-muted p-3 text-sm first-letter:uppercase">
-            {clock ? expiryText(plan.windows, plan.defaultState, clock.sod, clock.dow, ttl) : 'The device clock is not trusted, so what happens afterwards cannot be predicted.'}
+            {clock ? expiryText(plan.windows, plan.defaultState, clock.sod, clock.dow, ttl, clockPref) : 'The device clock is not trusted, so what happens afterwards cannot be predicted.'}
           </p>
           <DialogFooter>
             <Button size="lg" onClick={() => { onOverride(target, ttl); setDialog(null) }}>{verb} {preset === 'edge' ? 'until next change' : `for ${label}`}</Button>
@@ -106,6 +106,7 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
             <DialogDescription>It was switched off automatically after its time limit. Re-enabling lets it switch on again.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
+            <Button size="lg" variant="outline" onClick={() => setDialog(null)}>Cancel</Button>
             <Button size="lg" variant="destructive" onClick={() => { onRearm(); setDialog(null) }}>Yes, re-enable {name}</Button>
           </DialogFooter>
         </DialogContent>

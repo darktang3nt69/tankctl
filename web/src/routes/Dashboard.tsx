@@ -20,7 +20,7 @@ function Verdict({ v }: { v: NonNullable<ReturnType<typeof verdict>> }) {
   const [Icon, cls] = VERDICT[v.tone]
   const body = <><Icon className="size-6 shrink-0" aria-hidden /><span className="text-lg font-medium">{v.text}</span></>
   const box = cn('flex min-h-14 items-center gap-3 rounded-xl p-4', cls)
-  return <div role="status">{v.to ? <Link to={v.to} className={cn(box, 'outline-none focus-visible:ring-3 focus-visible:ring-ring/60')}>{body}</Link> : <p className={box}>{body}</p>}</div>
+  return <div>{v.to ? <Link to={v.to} className={cn(box, 'outline-none focus-visible:ring-3 focus-visible:ring-ring/60')}>{body}</Link> : <p className={box}>{body}</p>}</div>
 }
 
 function TankCard({ t }: { t: TankView }) {
@@ -30,7 +30,7 @@ function TankCard({ t }: { t: TankView }) {
     <Link to={`/tanks/${t.id}`} className="block h-full rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
       <Card className={cn('h-full py-0 transition-shadow duration-200 hover:ring-foreground/30', !!t.alerts?.length && 'ring-destructive/70')}>
         <CardContent className="flex h-full flex-col gap-4 p-4">
-          <div className="flex items-start justify-between gap-2"><h2 className="text-lg font-semibold">{t.name}</h2><StatusBadge conn={c} /></div>
+          <div className="flex items-start justify-between gap-2"><h2 className="min-w-0 break-words text-lg font-semibold">{t.name}</h2><StatusBadge conn={c} /></div>
           <dl className={cn('grid grid-cols-2 gap-3', c.stale && 'opacity-60')}>
             {readings(t.state?.sensors, prefs.unit).map((r) => (
               <div key={r.key}>
@@ -61,10 +61,10 @@ export function Dashboard() {
   const [adding, setAdding] = useState(false)
   const [prefs] = usePrefs()
   if (isPending) return <Loading />
-  if (error) return (
+  if (error && !data) return (
     <div role="alert" className="flex flex-col items-start gap-3"><p className="text-destructive">Could not load tanks: {error.message}</p><Button variant="outline" onClick={() => void refetch()}>Try again</Button></div>
   )
-  const tanks = Object.values(data)
+  const tanks = Object.values(data ?? {})
   const v = verdict(tanks, Date.now() / 1000, prefs.unit)
   return (
     <div className="flex flex-col gap-6">

@@ -5,17 +5,26 @@ import { AddDiscord, AddPhone, TempLimits } from './alerts'
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
 describe('TempLimits', () => {
+  it('keeps what was typed until the hub confirms, and will not double-submit while busy', () => {
+    const onSave = vi.fn(); const { rerender } = render(<TempLimits params={{ min_c: 20, max_c: 30 }} onSave={onSave} />)
+    type('Alert above (°C)', '31'); fireEvent.click(screen.getByRole('button', { name: 'Save limits' }))
+    expect(screen.getByLabelText('Alert above (°C)')).toHaveValue(31)                       // not reverted before the save is known
+    onSave.mock.calls[0][1](); rerender(<TempLimits params={{ min_c: 20, max_c: 31 }} onSave={onSave} />)
+    expect(screen.getByLabelText('Alert above (°C)')).toHaveValue(31)
+    type('Alert above (°C)', '32'); rerender(<TempLimits params={{ min_c: 20, max_c: 31 }} busy onSave={onSave} />)
+    expect(screen.getByRole('button', { name: 'Save limits' })).toBeDisabled()
+  })
   it('saves both limits as numbers', () => {
     const onSave = vi.fn(); render(<TempLimits params={{ min_c: null, max_c: null }} onSave={onSave} />)
     type('Alert below (°C)', '20'); type('Alert above (°C)', '30.5')
     fireEvent.click(screen.getByRole('button', { name: 'Save limits' }))
-    expect(onSave).toHaveBeenCalledWith({ min_c: 20, max_c: 30.5 })
+    expect(onSave).toHaveBeenCalledWith({ min_c: 20, max_c: 30.5 }, expect.any(Function))
   })
   it('an empty box clears that limit', () => {
     const onSave = vi.fn(); render(<TempLimits params={{ min_c: 20, max_c: 30 }} onSave={onSave} />)
     type('Alert below (°C)', '')
     fireEvent.click(screen.getByRole('button', { name: 'Save limits' }))
-    expect(onSave).toHaveBeenCalledWith({ min_c: null, max_c: 30 })
+    expect(onSave).toHaveBeenCalledWith({ min_c: null, max_c: 30 }, expect.any(Function))
   })
   it('rejects a low limit above the high one', () => {
     render(<TempLimits params={{ min_c: 20, max_c: 30 }} onSave={vi.fn()} />)

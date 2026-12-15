@@ -5,12 +5,12 @@ import { Label } from '@/components/ui/label'
 
 export type Params = { min_c?: number | null; max_c?: number | null }
 
-export function TempLimits({ params, onSave }: { params: Params; onSave: (p: Params) => void }) {
+export function TempLimits({ params, busy = false, onSave }: { params: Params; busy?: boolean; onSave: (p: Params, done: () => void) => void }) {
   const [draft, setDraft] = useState<{ min: string; max: string } | null>(null)
   const min = draft?.min ?? String(params.min_c ?? ''), max = draft?.max ?? String(params.max_c ?? '')
   const bad = min !== '' && max !== '' && Number(min) >= Number(max)
   const num = (v: string) => (v === '' ? null : Number(v))
-  const submit = (e: FormEvent) => { e.preventDefault(); onSave({ min_c: num(min), max_c: num(max) }); setDraft(null) }
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!busy) onSave({ min_c: num(min), max_c: num(max) }, () => setDraft(null)) }       // keep what was typed until the hub confirms
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end gap-3">
@@ -20,7 +20,7 @@ export function TempLimits({ params, onSave }: { params: Params; onSave: (p: Par
             <Input name={`${k}-c`} type="number" inputMode="decimal" step="0.5" autoComplete="off" className="h-11 w-32 font-mono text-foreground" value={v} onChange={(e) => setDraft({ min, max, [k]: e.target.value })} />
           </label>
         ))}
-        <Button type="submit" size="lg" disabled={!draft || bad}>Save limits</Button>
+        <Button type="submit" size="lg" disabled={!draft || bad || busy}>Save limits</Button>
       </div>
       {bad && <p role="alert" className="text-sm text-destructive">The lower limit must be below the upper one.</p>}
       {min === '' && max === '' && <p className="text-sm text-warning">No limits set, so this alert never fires.</p>}

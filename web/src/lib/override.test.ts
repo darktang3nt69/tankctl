@@ -17,6 +17,7 @@ describe('ttlFor', () => {
 describe('expiryText: what happens when the override ends (07 §1.3 #2)', () => {
   it('returns to schedule: ON until next off edge', () => expect(expiryText(light, 'off', sod(13), 2, 3 * 3600)).toBe('then returns to schedule: ON until 20:00'))
   it('returns to schedule: OFF, next ON', () => expect(expiryText(light, 'off', sod(9), 2, 15 * 60)).toBe('then returns to schedule: OFF, next ON at 14:00'))
+  it('follows the 12 hour clock setting', () => expect(expiryText(light, 'off', sod(9), 2, 15 * 60, '12h')).toBe('then returns to schedule: OFF, next ON at 2:00 pm'))
   it('next-day edge is spelled out', () => expect(expiryText(light, 'off', sod(21), 2, 3600)).toBe('then returns to schedule: OFF, next ON tomorrow at 14:00'))
   it('no schedule falls back to the relay default', () => {
     expect(expiryText(null, 'on', sod(9), 2, 3600)).toBe('then returns to its default: ON')

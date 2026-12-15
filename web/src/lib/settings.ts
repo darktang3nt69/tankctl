@@ -1,3 +1,4 @@
+import { hhmm } from './prefs'
 /** Small pure helpers behind the Settings page. */
 export function passwordProblem(old: string, next: string, again: string): string | null {
   if (!old) return 'Enter your current password.'
@@ -35,9 +36,9 @@ export const retentionLabel = (d: number) => (d === 0 ? 'Keep everything' : `Kee
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** "Automatic, 15 Dec 2026 (2.0 MB)" from the file name the hub gave the backup. */
-export function backupLabel(b: { name: string; bytes: number; at?: number }): string {
+export function backupLabel(b: { name: string; bytes: number; at?: number }, clock: '12h' | '24h' = '24h'): string {
   const auto = /^hub-(\d{4})(\d\d)(\d\d)\.db$/.exec(b.name), safe = /^before-restore-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d\.db$/.exec(b.name)
   const day = (m: RegExpExecArray) => `${Number(m[3])} ${MON[Number(m[2]) - 1]} ${m[1]}`
-  const what = auto ? `Automatic, ${day(auto)}` : safe ? `Saved before a restore, ${day(safe)} ${safe[4]}:${safe[5]}` : b.name
+  const what = auto ? `Automatic, ${day(auto)}` : safe ? `Saved before a restore, ${day(safe)} ${hhmm(`${safe[4]}:${safe[5]}`, clock)}` : b.name
   return `${what} (${bytes(b.bytes)})`
 }

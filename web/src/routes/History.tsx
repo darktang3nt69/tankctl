@@ -15,7 +15,7 @@ export function History() {
   const tank = useQuery({ queryKey: ['tank', id], queryFn: () => api.state(id) })
   const q = useQuery({ queryKey: ['history', id, range], queryFn: () => api.history(id, Math.floor(Date.now() / 1000) - r.secs, r.step), refetchInterval: 60_000 })
   if (q.isPending) return <Loading />
-  if (q.error) return <p role="alert" className="text-destructive">Could not load history: {q.error.message}</p>
+  if (q.error && !q.data) return <p role="alert" className="text-destructive">Could not load history: {q.error.message}</p>
   const now = Math.floor(Date.now() / 1000), opt = { from: now - r.secs, to: now, step: r.step, w: 300, h: 100 }
   return (
     <div className="flex max-w-3xl flex-col gap-4">

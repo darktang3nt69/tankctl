@@ -20,7 +20,7 @@ export function Alerts() {
 
   if (active.isPending || rules.isPending || targets.isPending) return <Loading />
   const error = active.error ?? rules.error ?? targets.error
-  if (error) return <p role="alert" className="text-destructive">Could not load alerts: {error.message}</p>
+  if (error && !(active.data && rules.data && targets.data)) return <p role="alert" className="text-destructive">Could not load alerts: {error.message}</p>
   const firing = active.data!.active.filter((a) => a.state === 'firing')
   return (
     <div className="flex max-w-2xl flex-col gap-8">
@@ -56,7 +56,7 @@ export function Alerts() {
                 <div><p className={cn('text-sm font-medium', !r.enabled && 'text-muted-foreground')}>{r.name}</p><p className="text-xs capitalize text-muted-foreground">{r.severity}</p></div>
                 <Button variant={r.enabled ? 'secondary' : 'outline'} size="lg" role="switch" aria-checked={r.enabled} aria-label={r.name} disabled={patch.isPending} onClick={() => patch.mutate({ id: r.id, body: { enabled: !r.enabled } })}>{r.enabled ? 'On' : 'Off'}</Button>
               </div>
-              {r.type === 'temp_range' && <TempLimits params={{ min_c: 20, max_c: 30, ...r.params }} onSave={(params) => patch.mutate({ id: r.id, body: { params } })} />}
+              {r.type === 'temp_range' && <TempLimits params={{ min_c: 20, max_c: 30, ...r.params }} busy={patch.isPending} onSave={(params, done) => patch.mutate({ id: r.id, body: { params } }, { onSuccess: done })} />}
             </li>
           ))}
         </ul>

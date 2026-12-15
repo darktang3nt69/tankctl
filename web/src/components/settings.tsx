@@ -51,12 +51,12 @@ export function Confirm({ open, title, description, confirm, danger, busy, onCon
   open: boolean; title: string; description: string; confirm: string; danger?: boolean; busy?: boolean; onConfirm: () => void; onClose: () => void; children?: ReactNode
 }) {
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
         {children}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" size="lg" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>Cancel</Button>
           <Button variant={danger ? 'destructive' : 'default'} size="lg" disabled={busy} onClick={onConfirm}>{confirm}</Button>
         </div>
       </DialogContent>
@@ -116,7 +116,7 @@ export function TokensCard() {
       {names.length > 0 && (
         <ul className="divide-y rounded-lg ring-1 ring-foreground/10">
           {names.map((n) => (
-            <li key={n} className="flex min-h-14 items-center justify-between gap-3 px-3"><span className="font-mono text-sm">{n}</span>
+            <li key={n} className="flex min-h-14 items-center justify-between gap-3 px-3"><span className="min-w-0 break-all font-mono text-sm">{n}</span>
               <Button variant="ghost" size="icon" aria-label={`Revoke ${n}`} onClick={() => setRevoke(n)}><Trash2 className="size-5" aria-hidden /></Button></li>
           ))}
         </ul>
@@ -176,7 +176,7 @@ export function TanksCard() {
             <li key={t.id} className="flex flex-col gap-3 rounded-lg p-3 ring-1 ring-foreground/10">
               <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{t.name}</span><StatusBadge conn={c} /></div>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                <dt className="text-muted-foreground">Device id</dt><dd className="font-mono">{t.id}</dd>
+                <dt className="text-muted-foreground">Device id</dt><dd className="min-w-0 break-all font-mono">{t.id}</dd>
                 <dt className="text-muted-foreground">Address</dt><dd className="break-all font-mono">{t.address ?? '—'}</dd>
                 <dt className="text-muted-foreground">Firmware</dt><dd className="font-mono">{t.state?.fw ?? '—'}</dd>
                 <dt className="text-muted-foreground">Last seen</dt><dd>{t.last_seen == null ? 'never' : ago(now - t.last_seen)}</dd>
@@ -197,9 +197,9 @@ export function TanksCard() {
         <DialogContent>
           <DialogHeader><DialogTitle>Remove {target(remove)?.name ?? 'this tank'}?</DialogTitle><DialogDescription>The hub stops talking to the device. The device keeps running its own schedule.</DialogDescription></DialogHeader>
           <div className="flex flex-col gap-2">
+            <Button size="lg" variant="ghost" onClick={() => setRemove(null)}>Cancel</Button>
             <Button size="lg" variant="outline" disabled={del.isPending} onClick={() => remove && del.mutate({ id: remove, purge: false })}>Remove, keep its history</Button>
             <Button size="lg" variant="destructive" disabled={del.isPending} onClick={() => remove && del.mutate({ id: remove, purge: true })}>Remove and delete its history</Button>
-            <Button size="lg" variant="ghost" onClick={() => setRemove(null)}>Cancel</Button>
           </div>
           <p className="text-sm text-muted-foreground">Deleted history cannot be brought back.</p>
         </DialogContent>
@@ -245,12 +245,13 @@ export function TimingForm({ s }: { s: HubSettings }) {
 export function DataCard({ s, about }: { s: HubSettings; about?: About }) {
   const qc = useQueryClient()
   const [days, setDays] = useState(90), [ask, setAsk] = useState(false)
+  const [shorter, setShorter] = useState<number | null>(null)
   const keep = useMutation({ mutationFn: (d: number) => api.saveSettings({ retention_days: d }), onSuccess: () => toast.success('Saved'), onSettled: () => void qc.invalidateQueries({ queryKey: ['settings'] }), onError: fail })
   const prune = useMutation({ mutationFn: () => api.prune(days), onSuccess: (r) => { toast.success(`Deleted ${r.deleted.toLocaleString()} readings.`); setAsk(false) }, onSettled: () => void qc.invalidateQueries({ queryKey: ['about'] }), onError: fail })
   return (
     <>
       <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">How long to keep readings
-        <select className={cn(SELECT, 'w-56 text-foreground')} value={s.retention_days} onChange={(e) => keep.mutate(Number(e.target.value))}>{RETENTION.map((d) => <option key={d} value={d}>{retentionLabel(d)}</option>)}</select>
+        <select className={cn(SELECT, 'w-56 text-foreground')} value={s.retention_days} onChange={(e) => { const d = Number(e.target.value); d !== 0 && (s.retention_days === 0 || d < s.retention_days) ? setShorter(d) : keep.mutate(d) }}>{RETENTION.map((d) => <option key={d} value={d}>{retentionLabel(d)}</option>)}</select>
         <span>Older readings are removed once a day.</span>
       </label>
       <div className="flex flex-wrap items-end gap-3">
@@ -259,6 +260,7 @@ export function DataCard({ s, about }: { s: HubSettings; about?: About }) {
         </label>
         <Button variant="outline" size="lg" onClick={() => setAsk(true)}><Trash2 aria-hidden />Delete now</Button>
       </div>
+      <Confirm open={shorter !== null} title={`Keep only ${shorter} days of readings?`} description="Older readings are deleted at the next daily clean-up, and cannot be brought back." confirm="Yes, keep less" danger busy={keep.isPending} onConfirm={() => shorter !== null && keep.mutate(shorter, { onSuccess: () => setShorter(null) })} onClose={() => setShorter(null)} />
       <Confirm open={ask} title={`Delete readings older than ${days} days?`} description="This cannot be undone. Alerts, settings and tanks are not touched." confirm="Yes, delete them" danger busy={prune.isPending} onConfirm={() => prune.mutate()} onClose={() => setAsk(false)} />
       <div className="flex flex-col gap-2">
         <h3 className="font-medium">Backup</h3>
@@ -271,15 +273,17 @@ export function DataCard({ s, about }: { s: HubSettings; about?: About }) {
   )
 }
 
+const MAX_BACKUP = 256 * 2 ** 20
 export function RestoreCard() {
   const qc = useQueryClient()
   const list = useQuery({ queryKey: ['backups'], queryFn: api.backups })
-  const files = list.data?.backups ?? []
+  const files = list.data?.backups ?? [], [{ clock }] = usePrefs()
   const [pick, setPick] = useState(''), [upload, setUpload] = useState<File | null>(null), [ask, setAsk] = useState<{ what: string; run: () => Promise<unknown> } | null>(null)
   const go = useMutation({
     mutationFn: (run: () => Promise<unknown>) => run(),
     onSuccess: () => { toast.success('Restored. Sign in again.'); setAsk(null); void qc.resetQueries() },           // the restored data has its own sessions and password
     onError: (e) => { fail(e); setAsk(null) },
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['backups'] }),              // a safety copy may have been written even when the restore failed
   })
   const chosen = files.find((f) => f.name === (pick || files[0]?.name))
   return (
@@ -288,15 +292,16 @@ export function RestoreCard() {
       {files.length > 0 && (
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground">From the hub's own backups
-            <select className={cn(SELECT, 'max-w-full text-foreground')} value={chosen?.name ?? ''} onChange={(e) => setPick(e.target.value)}>{files.map((f) => <option key={f.name} value={f.name}>{backupLabel(f)}</option>)}</select>
+            <select className={cn(SELECT, 'max-w-full text-foreground')} value={chosen?.name ?? ''} onChange={(e) => setPick(e.target.value)}>{files.map((f) => <option key={f.name} value={f.name}>{backupLabel(f, clock)}</option>)}</select>
           </label>
-          <Button variant="outline" size="lg" disabled={!chosen} onClick={() => chosen && setAsk({ what: backupLabel(chosen), run: () => api.restoreNamed(chosen.name) })}>Restore this one</Button>
+          <Button variant="outline" size="lg" disabled={!chosen || go.isPending} onClick={() => chosen && setAsk({ what: backupLabel(chosen, clock), run: () => api.restoreNamed(chosen.name) })}>Restore this one</Button>
         </div>
       )}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="restore-file">From a file you downloaded</Label>
-        <Input id="restore-file" type="file" accept=".db,application/octet-stream" className="h-11 w-full max-w-sm py-2" onChange={(e) => setUpload(e.target.files?.[0] ?? null)} />
-        <Button variant="outline" size="lg" className="w-fit" disabled={!upload} onClick={() => upload && setAsk({ what: upload.name, run: () => api.restoreFile(upload) })}>Restore from this file</Button>
+        <Input id="restore-file" type="file" accept=".db" className="h-11 w-full max-w-sm py-2" onChange={(e) => setUpload(e.target.files?.[0] ?? null)} />
+        {upload && upload.size > MAX_BACKUP && <p role="alert" className="text-sm text-destructive">That file is {bytes(upload.size)}. A TankCtl backup is never over 256 MB.</p>}
+        <Button variant="outline" size="lg" className="w-fit" disabled={!upload || upload.size > MAX_BACKUP || go.isPending} onClick={() => upload && setAsk({ what: upload.name, run: () => api.restoreFile(upload) })}>Restore from this file</Button>
       </div>
       <Confirm open={!!ask} title="Replace everything with this backup?" description={ask?.what ?? ''} confirm="Yes, restore it" danger busy={go.isPending} onConfirm={() => ask && go.mutate(ask.run)} onClose={() => setAsk(null)}>
         <ul className="list-disc space-y-1 pl-5 text-sm">
@@ -326,8 +331,8 @@ export function DisplayCard() {
 
 /* ------------------------------------------------------------------ about */
 
-export function AboutCard({ about }: { about?: About }) {
-  if (!about) return <p className="text-sm text-muted-foreground">Loading…</p>
+export function AboutCard({ about, failed }: { about?: About; failed?: boolean }) {
+  if (!about) return failed ? <p role="alert" className="text-sm text-destructive">Could not load this information.</p> : <p className="text-sm text-muted-foreground">Loading…</p>
   const rows: [string, string][] = [
     ['Version', about.version], ['Running for', uptimeText(about.uptime_s)], ['Tanks', String(about.tanks)],
     ['Readings stored', `${about.samples.toLocaleString()}${about.oldest_sample ? `, since ${new Date(about.oldest_sample * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}`],

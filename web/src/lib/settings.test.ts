@@ -31,6 +31,7 @@ describe('ago', () => {
 
 describe('backupLabel', () => {
   it('automatic', () => expect(backupLabel({ name: 'hub-20261215.db', at: 0, bytes: 2_097_152 })).toBe('Automatic, 15 Dec 2026 (2.0 MB)'))
+  it('safety copy follows the 12 hour clock', () => expect(backupLabel({ name: 'before-restore-20261215-143205.db', at: 0, bytes: 1024 }, '12h')).toBe('Saved before a restore, 15 Dec 2026 2:32 pm (1.0 kB)'))
   it('safety copy', () => expect(backupLabel({ name: 'before-restore-20261215-143205.db', at: 0, bytes: 1024 })).toBe('Saved before a restore, 15 Dec 2026 14:32 (1.0 kB)'))
   it('anything else keeps its name', () => expect(backupLabel({ name: 'odd.db', at: 0, bytes: 10 })).toBe('odd.db (10 B)'))
 })

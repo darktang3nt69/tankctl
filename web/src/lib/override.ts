@@ -1,4 +1,5 @@
 import { isActive, nextEdge, type Window } from './schedule'
+import { hhmm } from './prefs'
 
 export const PRESETS = [
   { key: '15m', label: '15 min', s: 900 }, { key: '1h', label: '1 hour', s: 3600 },
@@ -15,12 +16,12 @@ export function ttlFor(key: PresetKey, ws: Window[] | null, sodSec: number, dow:
 }
 
 /** What the relay does once the override ends (07 §1.3 #2); preview only, computed from the intended schedule. */
-export function expiryText(ws: Window[] | null, defaultState: 'on' | 'off', sodSec: number, dow: number, ttlSec: number): string {
+export function expiryText(ws: Window[] | null, defaultState: 'on' | 'off', sodSec: number, dow: number, ttlSec: number, clock: '12h' | '24h' = '24h'): string {
   if (!ws?.length) return `then returns to its default: ${defaultState.toUpperCase()}`
   const t = sodSec + ttlSec, dayAdd = Math.floor(t / 86400), sod = t % 86400, d = (dow + dayAdd) % 7
   const active = isActive(ws, sod, d), e = nextEdge(ws, sod, d)
   if (!e) return `then returns to schedule: ${active ? 'ON' : 'OFF'}`
-  const day = dayAdd + e.dayOffset
-  const when = day === 0 ? e.at : day === 1 ? `tomorrow ${e.at}` : `in ${day} days ${e.at}`
-  return active ? `then returns to schedule: ON until ${when}` : `then returns to schedule: OFF, next ON ${day === 0 ? 'at ' : day === 1 ? 'tomorrow at ' : `in ${day} days at `}${e.at}`
+  const day = dayAdd + e.dayOffset, at = hhmm(e.at, clock)
+  const when = day === 0 ? at : day === 1 ? `tomorrow ${at}` : `in ${day} days ${at}`
+  return active ? `then returns to schedule: ON until ${when}` : `then returns to schedule: OFF, next ON ${day === 0 ? 'at ' : day === 1 ? 'tomorrow at ' : `in ${day} days at `}${at}`
 }

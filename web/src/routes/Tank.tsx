@@ -41,7 +41,7 @@ function Activity({ id }: { id: string }) {
             )
           })}
         </ol>
-      ) : <p className="text-sm text-muted-foreground">{events.isPending ? 'Loading…' : 'Nothing has happened yet.'}</p>}
+      ) : <p className="text-sm text-muted-foreground">{events.isPending ? 'Loading…' : events.isError ? 'Could not load the activity.' : 'Nothing has happened yet.'}</p>}
     </section>
   )
 }
@@ -74,6 +74,7 @@ export function Tank() {
   })
 
   if (tanks.isPending) return <Loading />
+  if (tanks.isError && !t) return <p role="alert" className="text-destructive">Could not load this tank.</p>
   if (!t) return <p>Unknown tank. <Link className="underline" to="/">Back to overview</Link></p>
   const c = connectivity(t, Date.now() / 1000)
   const usable = t.status === 'online' || t.status === 'degraded'
@@ -88,7 +89,7 @@ export function Tank() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">{t.name}</h1>
+          <h1 className="min-w-0 break-words text-2xl font-semibold">{t.name}</h1>
           <StatusBadge conn={c} />
           {t.config && <span className={cn('rounded-full px-2.5 py-1 text-sm', t.config.phase === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground')}>Settings rev {t.config.rev} {t.config.phase}</span>}
         </div>
@@ -146,7 +147,10 @@ export function Tank() {
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
           <DialogHeader><DialogTitle>Replace the device's settings?</DialogTitle><DialogDescription>Changes made directly on the device will be replaced with the hub version.</DialogDescription></DialogHeader>
-          <Button size="lg" variant="destructive" disabled={resolve.isPending} onClick={() => resolve.mutate('overwrite')}>Yes, replace them</Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button size="lg" variant="outline" onClick={() => setConfirming(false)}>Cancel</Button>
+            <Button size="lg" variant="destructive" disabled={resolve.isPending} onClick={() => resolve.mutate('overwrite')}>Yes, replace them</Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
