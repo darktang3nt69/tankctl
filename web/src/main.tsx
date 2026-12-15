@@ -1,7 +1,7 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, Fish, LogOut } from 'lucide-react'
 import { ThemeProvider } from 'next-themes'
-import { StrictMode } from 'react'
+import { StrictMode, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { BackLink, LiveDot, ThemeToggle } from '@/components/bits'
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { api } from '@/lib/api'
 import { LiveProvider, useLiveStatus } from '@/lib/live-provider'
-import { backTarget } from '@/lib/nav'
+import { backTarget, titleFor } from '@/lib/nav'
 import { makeQueryClient } from '@/lib/query'
 import { Alerts } from './routes/Alerts'
 import { Dashboard } from './routes/Dashboard'
@@ -24,7 +24,13 @@ const qc = makeQueryClient()
 function Shell() {
   const live = useLiveStatus()
   const client = useQueryClient()
-  const back = backTarget(useLocation().pathname)
+  const { pathname } = useLocation()
+  const back = backTarget(pathname), main = useRef<HTMLElement>(null), first = useRef(true)
+  useEffect(() => {
+    document.title = titleFor(pathname)
+    if (first.current) { first.current = false; return }
+    main.current?.focus({ preventScroll: true })            // screen readers start the new page at its content
+  }, [pathname])
   const out = useMutation({ mutationFn: api.logout, onSuccess: () => client.resetQueries() })
   return (
     <>
@@ -36,13 +42,13 @@ function Shell() {
           </Link>
           <div className="flex items-center gap-2">
             <LiveDot live={live} />
-            <Button asChild variant="ghost" size="icon"><Link to="/alerts" aria-label="Alerts"><Bell className="size-5" aria-hidden /></Link></Button>
+            <Button asChild variant={pathname === '/alerts' ? 'secondary' : 'ghost'} size="icon"><Link to="/alerts" aria-label="Alerts" title="Alerts" aria-current={pathname === '/alerts' ? 'page' : undefined}><Bell className="size-5" aria-hidden /></Link></Button>
             <ThemeToggle />
             <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => out.mutate()}><LogOut className="size-5" aria-hidden /></Button>
           </div>
         </div>
       </header>
-      <main id="main" className="mx-auto max-w-6xl px-4 py-6">
+      <main id="main" ref={main} tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 outline-none">
         {back && <BackLink to={back.to}>{back.label}</BackLink>}
         <Routes>
           <Route path="/" element={<Dashboard />} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RANGES, chartModel } from './chart'
+import { RANGES, chartModel, pickPoint, whenLabel } from './chart'
 
 const s = (ts: number, water_temp: number | null, tds: number | null = null) => ({ ts, water_temp, tds })
 const opt = { from: 0, to: 1000, step: 500, w: 300, h: 100 }
@@ -32,4 +32,23 @@ it('every range is longer than the last and keeps the chart to a few hundred poi
   const secs = RANGES.map((r) => r.secs)
   expect(secs).toEqual([...secs].sort((a, b) => a - b))
   RANGES.forEach((r) => expect(r.secs / r.step).toBeLessThanOrEqual(400))
+})
+
+describe('pickPoint', () => {
+  const m = chartModel([s(0, 20), s(500, 25), s(1000, 30)], 'water_temp', opt)!
+  it('exposes each reading with its place in the box', () => expect(m.points.map((p) => [p.ts, p.v, p.x, p.y])).toEqual([[0, 20, 0, 100], [500, 25, 150, 50], [1000, 30, 300, 0]]))
+  it('finds the reading nearest to a horizontal position', () => {
+    expect(pickPoint(m.points, 10)!.ts).toBe(0)
+    expect(pickPoint(m.points, 140)!.ts).toBe(500)
+    expect(pickPoint(m.points, 999)!.ts).toBe(1000)
+  })
+  it('has nothing to pick without points', () => expect(pickPoint([], 5)).toBeNull())
+})
+
+describe('whenLabel', () => {
+  const t = Date.UTC(2026, 11, 14, 14, 35) / 1000
+  it('shows only the clock for a day, and the date too for longer ranges', () => {
+    expect(whenLabel(t, 86_400, 'UTC')).toBe('14:35')
+    expect(whenLabel(t, 604_800, 'UTC')).toMatch(/14 Dec.*14:35|Dec 14.*14:35/)
+  })
 })

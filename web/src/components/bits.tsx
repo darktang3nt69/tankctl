@@ -8,9 +8,9 @@ import type { trend } from '@/lib/present'
 import type { Sensor } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
-export function Stat({ icon, label, value, unit, tone, children }: { icon: ReactNode; label: string; value: string; unit?: string; tone?: 'critical'; children?: ReactNode }) {
+export function Stat({ icon, label, value, unit, tone, children, className }: { icon: ReactNode; label: string; value: string; unit?: string; tone?: 'critical'; children?: ReactNode; className?: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+    <div className={cn('flex items-center gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10', className)}>
       <span className={cn('grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground', tone === 'critical' && 'bg-destructive/10 text-destructive')}>{icon}</span>
       <div className="min-w-0">
         <p className="text-sm text-muted-foreground">{label}</p>

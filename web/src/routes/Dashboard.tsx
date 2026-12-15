@@ -17,6 +17,8 @@ import { relayKind, summarize } from '@/lib/present'
 import { connectivity, type TankView } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
+// three tiles side by side on a phone, icon above text; the usual row layout from sm up
+const compact = 'flex-col items-start gap-2 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4'
 const FIELDS = [['id', 'Device id', 'tank1'], ['name', 'Name', 'Living room'], ['address', 'Address', 'http://192.168.1.50'], ['token', 'Device token', '']] as const
 
 function AddTank({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -111,10 +113,10 @@ export function Dashboard() {
               ))}
             </ul>
           )}
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Stat icon={<Wifi className="size-5" aria-hidden />} label="Tanks online" value={`${s.online}/${s.total}`} />
-            <Stat icon={<Power className="size-5" aria-hidden />} label="Relays on" value={String(s.relaysOn)} />
-            <Stat icon={<Bell className="size-5" aria-hidden />} label="Active alerts" value={String(s.alerts)} tone={s.alerts ? 'critical' : undefined} />
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <Stat className={compact} icon={<Wifi className="size-5" aria-hidden />} label="Tanks online" value={`${s.online}/${s.total}`} />
+            <Stat className={compact} icon={<Power className="size-5" aria-hidden />} label="Relays on" value={String(s.relaysOn)} />
+            <Link to="/alerts" className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60"><Stat className={cn(compact, 'h-full hover:ring-foreground/30')} icon={<Bell className="size-5" aria-hidden />} label="Active alerts" value={String(s.alerts)} tone={s.alerts ? 'critical' : undefined} /></Link>
           </div>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{tanks.map((t) => <li key={t.id}><TankCard t={t} /></li>)}</ul>
         </>

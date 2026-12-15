@@ -17,12 +17,23 @@ export function chartModel(samples: Sample[], key: 'water_temp' | 'tds', { from,
   const vs = pts.map((p) => p.v), low = Math.min(...vs), high = Math.max(...vs)
   const x = (ts: number) => r1(((ts - from) / (to - from || 1)) * w)
   const y = (v: number) => r1(high === low ? h / 2 : h - ((v - low) / (high - low)) * h)
-  const paths: string[] = []
+  const paths: string[] = [], points = pts.map((p) => ({ ts: p.ts, v: p.v, x: x(p.ts), y: y(p.v) }))
   pts.forEach((p, i) => {
     const cmd = i === 0 || p.ts - pts[i - 1].ts > 3 * step ? 'M' : 'L'
     if (cmd === 'M') paths.push('')
     paths[paths.length - 1] += `${paths[paths.length - 1] ? ' ' : ''}${cmd}${x(p.ts)},${y(p.v)}`
   })
-  return { paths, low, high, avg: vs.reduce((a, b) => a + b, 0) / vs.length, last: vs[vs.length - 1] }
+  return { paths, points, from, to, low, high, avg: vs.reduce((a, b) => a + b, 0) / vs.length, last: vs[vs.length - 1] }
 }
 export type ChartModel = NonNullable<ReturnType<typeof chartModel>>
+
+/** The reading whose x is nearest to the given x (points are in time order). */
+export function pickPoint<T extends { x: number }>(points: T[], x: number): T | null {
+  return points.reduce<T | null>((best, p) => (best === null || Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best), null)
+}
+
+/** "14:35" for a one-day chart; "14 Dec, 14:35" once the range spans several days. */
+export function whenLabel(ts: number, secs: number, timeZone?: string) {
+  const opts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone, ...(secs > 86_400 && { day: 'numeric', month: 'short' }) }
+  return new Date(ts * 1000).toLocaleString('en-GB', opts)
+}

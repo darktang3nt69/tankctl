@@ -22,8 +22,8 @@ export function History() {
         <p className="text-sm text-muted-foreground">{tank.data?.name ?? id}, averaged over {r.step / 60} minutes.</p>
       </div>
       <RangePicker value={range} onChange={setRange} />
-      <SeriesChart title="Water temperature" unit="°C" model={chartModel(q.data.samples, 'water_temp', opt)} />
-      <SeriesChart title="TDS" unit="ppm" model={chartModel(q.data.samples, 'tds', opt)} />
+      <SeriesChart title="Water temperature" unit="°C" model={chartModel(q.data.samples, 'water_temp', opt)} secs={r.secs} />
+      <SeriesChart title="TDS" unit="ppm" model={chartModel(q.data.samples, 'tds', opt)} secs={r.secs} />
     </div>
   )
 }

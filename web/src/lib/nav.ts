@@ -6,3 +6,6 @@ export function backTarget(path: string): { to: string; label: string } | null {
   if (to === '/tanks') to = '/'                // /tanks is not a page of its own
   return { to, label: to === '/' ? 'All tanks' : 'Back' }
 }
+
+const TITLES: [RegExp, string][] = [[/^\/$/, 'Overview'], [/^\/alerts$/, 'Alerts'], [/^\/tanks\/[^/]+$/, 'Tank'], [/^\/tanks\/[^/]+\/schedule$/, 'Schedule'], [/^\/tanks\/[^/]+\/history$/, 'History']]
+export const titleFor = (path: string) => `${TITLES.find(([re]) => re.test(path.replace(/(.)\/$/, '$1')))?.[1] ?? 'Not found'} · TankCtl`

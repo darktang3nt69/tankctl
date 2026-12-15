@@ -1,4 +1,5 @@
-import { RANGES, type ChartModel, type RangeId } from '@/lib/chart'
+import { useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { RANGES, pickPoint, whenLabel, type ChartModel, type RangeId } from '@/lib/chart'
 import { cn } from '@/lib/utils'
 
 export function RangePicker({ value, onChange }: { value: RangeId; onChange: (r: RangeId) => void }) {
@@ -13,18 +14,47 @@ export function RangePicker({ value, onChange }: { value: RangeId; onChange: (r:
   )
 }
 
-export function SeriesChart({ title, unit, model }: { title: string; unit: string; model: ChartModel | null }) {
+export function SeriesChart({ title, unit, model, secs = 86_400 }: { title: string; unit: string; model: ChartModel | null; secs?: number }) {
+  const [idx, setIdx] = useState<number | null>(null)
   const f = (n: number) => `${n.toFixed(1)} ${unit}`
+  const pts = model?.points ?? [], at = idx === null ? null : pts[idx]
+  const key = (e: KeyboardEvent) => {
+    const last = pts.length - 1
+    const next: Record<string, number | null> = { ArrowRight: idx === null ? 0 : Math.min(last, idx + 1), ArrowLeft: idx === null ? last : Math.max(0, idx - 1), Home: 0, End: last, Escape: null }
+    if (!(e.key in next)) return
+    e.preventDefault(); setIdx(next[e.key])
+  }
+  const point = (e: PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    if (!r.width) return
+    const p = pickPoint(pts, ((e.clientX - r.left) / r.width) * 300)
+    setIdx(p ? pts.indexOf(p) : null)
+  }
   return (
     <section className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10" aria-label={title}>
       <h2 className="text-lg font-semibold">{title}</h2>
       {!model ? <p className="text-sm text-muted-foreground">No readings in this period yet.</p> : (
         <>
-          <div className="flex gap-2">
+          <p role="status" className="min-h-6 font-mono text-sm">{at ? <>{whenLabel(at.ts, secs)} <span className="text-muted-foreground">·</span> <strong>{f(at.v)}</strong></> : <span className="font-sans text-muted-foreground">Point at the chart for exact values</span>}</p>
+          <div role="group" tabIndex={0} aria-label={`${title} chart. Use the left and right arrow keys to read values.`} onKeyDown={key} onBlur={() => setIdx(null)}
+            className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
             <div className="flex flex-col justify-between py-0.5 text-right font-mono text-xs text-muted-foreground" aria-hidden><span>{model.high.toFixed(1)}</span><span>{model.low.toFixed(1)}</span></div>
-            <svg viewBox="0 0 300 100" preserveAspectRatio="none" className="h-40 w-full flex-1 overflow-visible border-b border-l text-primary" role="img" aria-label={`${title}: from ${f(model.low)} to ${f(model.high)}, average ${f(model.avg)}`}>
-              {model.paths.map((d) => <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth="1.75" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
-            </svg>
+            <div className="relative">
+              <svg viewBox="0 0 300 100" preserveAspectRatio="none" className="h-40 w-full touch-pan-y overflow-visible border-b border-l text-primary" role="img" aria-label={`${title}: from ${f(model.low)} to ${f(model.high)}, average ${f(model.avg)}`}
+                onPointerMove={point} onPointerDown={point} onPointerLeave={(e) => e.pointerType !== 'touch' && setIdx(null)}>
+                {model.paths.map((d) => <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth="1.75" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
+              </svg>
+              {at && (
+                <>
+                  <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-foreground/30" style={{ left: `${(at.x / 300) * 100}%` }} />
+                  <span aria-hidden className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-2 ring-background" style={{ left: `${(at.x / 300) * 100}%`, top: `${at.y}%` }} />
+                </>
+              )}
+            </div>
+            <span aria-hidden />
+            <div className="flex justify-between font-mono text-xs text-muted-foreground" aria-hidden>
+              {[model.from, (model.from + model.to) / 2, model.to].map((t) => <span key={t} data-testid="tick">{whenLabel(t, secs)}</span>)}
+            </div>
           </div>
           <dl className="grid grid-cols-4 gap-2 text-sm">
             {([['Lowest', model.low], ['Average', model.avg], ['Highest', model.high], ['Latest', model.last]] as const).map(([k, v]) => (
