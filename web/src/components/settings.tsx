@@ -86,7 +86,14 @@ export function PasswordForm() {
   return (
     <form onSubmit={submit} className="flex max-w-sm flex-col gap-3" aria-label="Change password">
       <h3 className="font-medium">Change password</h3>
-      {field('old', 'Current password', 'current-password')}{field('new', 'New password', 'new-password')}{field('again', 'New password again', 'new-password')}
+      <input type="text" name="username" autoComplete="username" defaultValue={String(qc.getQueryData<{ user?: string }>(['me'])?.user ?? '')} readOnly tabIndex={-1} aria-hidden className="sr-only" />
+      <p className="text-sm text-muted-foreground">Confirm it is you</p>
+      {field('old', 'Current password', 'current-password')}
+      <div className="mt-1 flex flex-col gap-3 border-t pt-4">
+        <p className="text-sm text-muted-foreground">Choose a new password</p>
+        {field('new', 'New password', 'new-password')}{field('again', 'Repeat new password', 'new-password')}
+        <p className="text-sm text-muted-foreground">At least 8 characters.</p>
+      </div>
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
       <Button type="submit" size="lg" className="w-fit" disabled={change.isPending}>Change password</Button>
       <p className="text-sm text-muted-foreground">You will be signed out everywhere and asked to sign in again.</p>
@@ -253,13 +260,13 @@ export function DataCard({ s, about }: { s: HubSettings; about?: About }) {
         <Button variant="outline" size="lg" onClick={() => setAsk(true)}><Trash2 aria-hidden />Delete now</Button>
       </div>
       <Confirm open={ask} title={`Delete readings older than ${days} days?`} description="This cannot be undone. Alerts, settings and tanks are not touched." confirm="Yes, delete them" danger busy={prune.isPending} onConfirm={() => prune.mutate()} onClose={() => setAsk(false)} />
-      <RestoreCard />
       <div className="flex flex-col gap-2">
         <h3 className="font-medium">Backup</h3>
         <p className="text-sm text-muted-foreground">{about?.backup.latest ? `Latest automatic backup: ${about.backup.latest.replace(/^hub-|\.db$/g, '')}, ${about.backup.at ? ago(Date.now() / 1000 - about.backup.at) : ''}. The newest ${about.backup.count} are kept.` : 'No automatic backup yet.'}</p>
         <Button asChild variant="outline" size="lg" className="w-fit"><a href="/api/v1/backup/download" download><Database aria-hidden />Download a copy now</a></Button>
         <p className="text-sm text-muted-foreground">The file holds everything: tanks and their device tokens, alert rules, notification addresses, settings, history and the password. Keep it private. Display choices live in the browser and are not in it.</p>
       </div>
+      <RestoreCard />
     </>
   )
 }

@@ -15,8 +15,8 @@ export function Settings() {
       <Section id="display" title="Display" Icon={Monitor}><DisplayCard /></Section>
       <Section id="tanks" title="Tanks" Icon={Server}><TanksCard /></Section>
       <Section id="alerts" title="Alert timing" Icon={BellRing}><TimingForm key={JSON.stringify(s.data)} s={s.data} /></Section>
-      <Section id="data" title="Data and backup" Icon={Database}><DataCard key={s.data.retention_days} s={s.data} about={about.data} /></Section>
       <Section id="account" title="Account" Icon={KeyRound}><PasswordForm /><TokensCard /><SignOutAll /></Section>
+      <Section id="data" title="Data and backup" Icon={Database}><DataCard key={s.data.retention_days} s={s.data} about={about.data} /></Section>
       <Section id="about" title="About this hub" Icon={Info}><AboutCard about={about.data} /></Section>
     </div>
   )
