@@ -82,7 +82,7 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
           </DialogHeader>
           <fieldset className="grid grid-cols-3 gap-2">
             <legend className="sr-only">How long</legend>
-            {PRESETS.map((p) => (
+            {PRESETS.filter((p) => p.key !== 'edge' || (clock && plan.windows?.length)).map((p) => (
               <label key={p.key} className={cn('flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-3 text-center text-sm font-medium transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
                 preset === p.key ? 'border-primary bg-primary/10' : 'hover:bg-muted', p.key === 'edge' && 'col-span-3')}>
                 <input type="radio" className="sr-only" name={`ttl-${name}`} checked={preset === p.key} onChange={() => setPreset(p.key)} />

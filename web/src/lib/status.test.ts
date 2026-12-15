@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { connectivity, type TankView } from './status'
+import { connectivity, dayLabel, type TankView } from './status'
 
 const base = (o: Partial<TankView> = {}): TankView => ({
   id: 't', name: 'T', status: 'online', last_seen: 1000, drift: null,
@@ -25,4 +25,11 @@ describe('connectivity vocabulary (07 §1.3)', () => {
     expect(connectivity(base(), 1000 + 61).stale).toBe(true)
     expect(connectivity(base(), 1000 + 59).stale).toBe(false)
   })
+})
+
+describe('dayLabel', () => {
+  const now = new Date(2026, 11, 15, 12).getTime()
+  it('today', () => expect(dayLabel(new Date(2026, 11, 15, 1).toISOString(), now)).toBe('Today'))
+  it('yesterday', () => expect(dayLabel(new Date(2026, 11, 14, 23).toISOString(), now)).toBe('Yesterday'))
+  it('older', () => expect(dayLabel(new Date(2026, 11, 3, 9).toISOString(), now)).toBe('3 Dec'))
 })

@@ -5,7 +5,7 @@ import { RangePicker, SeriesChart } from './history'
 // jsdom has no PointerEvent, so clientX would be dropped
 if (!('PointerEvent' in window)) Object.assign(window, { PointerEvent: class extends MouseEvent { pointerType: string; constructor(t: string, i: PointerEventInit = {}) { super(t, i); this.pointerType = i.pointerType ?? '' } } })
 const points = [{ ts: 0, v: 20, x: 0, y: 100 }, { ts: 3600, v: 25, x: 150, y: 50 }, { ts: 7200, v: 30, x: 300, y: 0 }]
-const m = { paths: ['M0,100 L150,50 L300,0'], low: 20, high: 30, avg: 25, last: 28, points, from: 0, to: 7200 }
+const m = { paths: ['M0,100 L150,50 L300,0'], low: 20, high: 30, top: 30, bottom: 20, lines: [], marks: [], avg: 25, last: 28, points, from: 0, to: 7200 }
 const chart = () => screen.getByRole('group', { name: /Water temperature/ })
 
 describe('RangePicker', () => {
@@ -51,5 +51,12 @@ describe('SeriesChart', () => {
   it('labels the start, middle and end of the time axis', () => {
     render(<SeriesChart title="Water temperature" unit="°C" model={m} secs={86_400} />)
     expect(screen.getAllByTestId('tick')).toHaveLength(3)
+  })
+})
+
+describe('SeriesChart: limits and alerts', () => {
+  it('names the limit lines and counts alerts in words', () => {
+    render(<SeriesChart title="Water temperature" unit="°C" model={{ ...m, top: 32, lines: [{ v: 32, y: 0 }], marks: [100, 200] }} limitLabels={['Alert limits 20.0 to 32.0 °C']} />)
+    expect(screen.getByText(/Alert limits 20.0 to 32.0/)).toBeInTheDocument(); expect(screen.getByText(/2 alerts started in this period/)).toBeInTheDocument()
   })
 })

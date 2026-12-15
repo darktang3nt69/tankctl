@@ -7,18 +7,19 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
 
-export function Login() {
+export function Login({ expired = false }: { expired?: boolean }) {
+  const Wrap = expired ? 'div' : 'main'
   const qc = useQueryClient()
   const [password, setPassword] = useState('')
   const [shown, setShown] = useState(false)
   const login = useMutation({ mutationFn: () => api.login('admin', password), onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }) })
   return (
-    <main className="grid min-h-dvh place-items-center p-4">
+    <Wrap className={expired ? 'fixed inset-0 z-50 grid place-items-center bg-background/80 p-4 backdrop-blur-sm' : 'grid min-h-dvh place-items-center p-4'} {...(expired && { role: 'dialog', 'aria-modal': true, 'aria-label': 'Session ended' })}>
       <Card className="w-full max-w-sm py-0">
         <CardContent className="flex flex-col gap-6 p-6">
           <div className="flex items-center gap-3">
             <span className="grid size-11 place-items-center rounded-lg bg-primary text-primary-foreground"><Fish className="size-6" aria-hidden /></span>
-            <div><h1 className="font-mono text-xl font-semibold">TankCtl</h1><p className="text-sm text-muted-foreground">Sign in to your hub</p></div>
+            <div><h1 className="font-mono text-xl font-semibold">TankCtl</h1><p className="text-sm text-muted-foreground">{expired ? 'Your session ended. Sign in to carry on; what you were doing is still here.' : 'Sign in to your hub'}</p></div>
           </div>
           <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); login.mutate() }}>
             <Label htmlFor="pw">Admin password</Label>
@@ -32,6 +33,6 @@ export function Login() {
           </form>
         </CardContent>
       </Card>
-    </main>
+    </Wrap>
   )
 }

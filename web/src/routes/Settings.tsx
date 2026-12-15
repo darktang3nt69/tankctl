@@ -1,18 +1,27 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 import { BellRing, Database, Info, KeyRound, Monitor, Server } from 'lucide-react'
 import { Loading } from '@/components/bits'
 import { AboutCard, DataCard, DisplayCard, PasswordForm, Section, SignOutAll, TanksCard, TimingForm, TokensCard } from '@/components/settings'
 import { api } from '@/lib/api'
 
+const SECTIONS = [['display', 'Display'], ['tanks', 'Tanks'], ['alerts', 'Alert timing'], ['account', 'Account'], ['data', 'Data and backup'], ['about', 'About']] as const
+
 export function Settings() {
   const s = useQuery({ queryKey: ['settings'], queryFn: api.settings })
+  const { hash } = useLocation()
   const about = useQuery({ queryKey: ['about'], queryFn: api.about, refetchInterval: 30_000 })
+  useEffect(() => { if (s.data && hash) document.getElementById(hash.slice(1))?.scrollIntoView() }, [!!s.data])           // eslint-disable-line react-hooks/exhaustive-deps
   if (s.isPending) return <Loading />
   const data = s.data!
   if (s.error && !s.data) return <p role="alert" className="text-destructive">Could not load settings: {s.error.message}</p>
   return (
     <div className="flex max-w-2xl flex-col gap-8">
       <div><h1 className="text-2xl font-semibold">Settings</h1><p className="text-sm text-muted-foreground">Your account, your tanks, and how the hub behaves.</p></div>
+      <nav aria-label="Sections" className="sticky top-16 z-10 -mx-4 flex gap-1 overflow-x-auto border-b bg-background px-4 py-2">
+        {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">{label}</a>)}
+      </nav>
       <Section id="display" title="Display" Icon={Monitor}><DisplayCard /></Section>
       <Section id="tanks" title="Tanks" Icon={Server}><TanksCard /></Section>
       <Section id="alerts" title="Alert timing" Icon={BellRing}><TimingForm key={JSON.stringify([data.quiet, data.remind_after_min])} s={data} /></Section>

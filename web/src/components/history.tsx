@@ -15,7 +15,7 @@ export function RangePicker({ value, onChange }: { value: RangeId; onChange: (r:
   )
 }
 
-export function SeriesChart({ title, unit, model, secs = 86_400 }: { title: string; unit: string; model: ChartModel | null; secs?: number }) {
+export function SeriesChart({ title, unit, model, secs = 86_400, limitLabels = [] }: { title: string; unit: string; model: ChartModel | null; secs?: number; limitLabels?: string[] }) {
   const [idx, setIdx] = useState<number | null>(null)
   const [{ clock }] = usePrefs()
   const f = (n: number) => `${n.toFixed(1)} ${unit}`
@@ -40,10 +40,12 @@ export function SeriesChart({ title, unit, model, secs = 86_400 }: { title: stri
           <p role="status" className="min-h-6 font-mono text-sm">{at ? <>{whenLabel(at.ts, secs, undefined, clock)} <span className="text-muted-foreground">·</span> <strong>{f(at.v)}</strong></> : <span className="font-sans text-muted-foreground">Point at the chart for exact values</span>}</p>
           <div role="group" tabIndex={0} aria-label={`${title} chart. Use the left and right arrow keys to read values.`} onKeyDown={key} onBlur={() => setIdx(null)}
             className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
-            <div className="flex flex-col justify-between py-0.5 text-right font-mono text-xs text-muted-foreground" aria-hidden><span>{model.high.toFixed(1)}</span><span>{model.low.toFixed(1)}</span></div>
+            <div className="flex flex-col justify-between py-0.5 text-right font-mono text-xs text-muted-foreground" aria-hidden><span>{model.top.toFixed(1)}</span><span>{model.bottom.toFixed(1)}</span></div>
             <div className="relative">
               <svg viewBox="0 0 300 100" preserveAspectRatio="none" className="h-40 w-full touch-pan-y overflow-visible border-b border-l text-primary" role="img" aria-label={`${title}: from ${f(model.low)} to ${f(model.high)}, average ${f(model.avg)}`}
                 onPointerMove={point} onPointerDown={point} onPointerLeave={(e) => e.pointerType !== 'touch' && setIdx(null)}>
+                {model.marks.map((x) => <line key={`m${x}`} x1={x} x2={x} y1={0} y2={100} className="stroke-destructive" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />)}
+                {model.lines.map((l, i) => <line key={`l${i}`} x1={0} x2={300} y1={l.y} y2={l.y} className="stroke-warning" strokeWidth="1" strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />)}
                 {model.paths.map((d) => <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth="1.75" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
               </svg>
               {at && (
@@ -58,6 +60,12 @@ export function SeriesChart({ title, unit, model, secs = 86_400 }: { title: stri
               {[model.from, (model.from + model.to) / 2, model.to].map((t) => <span key={t} data-testid="tick">{whenLabel(t, secs, undefined, clock)}</span>)}
             </div>
           </div>
+          {(model.lines.length > 0 || model.marks.length > 0) && (
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              {model.lines.length > 0 && <span><span aria-hidden className="mr-1 inline-block w-4 border-t border-dashed border-warning align-middle" />{limitLabels.join(' · ')}</span>}
+              {model.marks.length > 0 && <span><span aria-hidden className="mr-1 inline-block h-3 border-l border-dashed border-destructive align-middle" />{model.marks.length} alert{model.marks.length === 1 ? '' : 's'} started in this period</span>}
+            </p>
+          )}
           <dl className="grid grid-cols-4 gap-2 text-sm">
             {([['Lowest', model.low], ['Average', model.avg], ['Highest', model.high], ['Latest', model.last]] as const).map(([k, v]) => (
               <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-mono">{f(v)}</dd></div>

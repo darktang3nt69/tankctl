@@ -1,14 +1,14 @@
 import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CalendarClock, History as HistoryIcon, Info, LineChart, SlidersHorizontal, XOctagon } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Loading, readings, Trend } from '@/components/bits'
 import { TempBand } from '@/components/TempBand'
 import { tempLimits } from '@/lib/band'
 import { RelayCard, type RelayPlan } from '@/components/RelayCard'
-import { StatusBadge } from '@/components/StatusBadge'
+import { StaleNote, StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/lib/api'
@@ -16,7 +16,7 @@ import type { Tanks } from '@/lib/live'
 import { useTanks } from '@/lib/live-provider'
 import { describeEvent, trend } from '@/lib/present'
 import { tankNow } from '@/lib/schedule'
-import { connectivity } from '@/lib/status'
+import { connectivity, dayLabel } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 const label = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).replaceAll('_', ' ')
@@ -30,14 +30,17 @@ function Activity({ id }: { id: string }) {
       <h2 id="activity" className="mb-3 flex items-center gap-2 text-lg font-semibold"><HistoryIcon className="size-5 text-muted-foreground" aria-hidden />Activity</h2>
       {events.data?.events.length ? (
         <ol className="divide-y rounded-xl bg-card ring-1 ring-foreground/10">
-          {events.data.events.map((e) => {
-            const d = describeEvent(e), { Icon, cls } = TONE[d.tone]
+          {events.data.events.map((e, i, all) => {
+            const d = describeEvent(e), { Icon, cls } = TONE[d.tone], day = dayLabel(e.t, Date.now()), head = i === 0 || day !== dayLabel(all[i - 1].t, Date.now())
             return (
-              <li key={e.id} className="flex items-start gap-3 px-4 py-3">
+              <Fragment key={e.id}>
+              {head && <li className="bg-muted/50 px-4 py-1.5 text-xs font-medium text-muted-foreground first:rounded-t-xl">{day}</li>}
+              <li className="flex items-start gap-3 px-4 py-3">
                 <Icon className={cn('mt-0.5 size-4 shrink-0', cls)} aria-hidden />
                 <div className="min-w-0 flex-1"><p className="text-sm font-medium">{d.title}</p>{d.detail && <p className="text-sm text-muted-foreground">{d.detail}</p>}</div>
                 <time className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground" dateTime={e.t}>{new Date(e.t).toLocaleTimeString([], { hour: prefs.clock === '12h' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle: prefs.clock === '12h' ? 'h12' : 'h23' }).toLowerCase()}</time>
               </li>
+              </Fragment>
             )
           })}
         </ol>
@@ -91,7 +94,7 @@ export function Tank() {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="min-w-0 break-words text-2xl font-semibold">{t.name}</h1>
           <StatusBadge conn={c} />
-          {t.config && <span className={cn('rounded-full px-2.5 py-1 text-sm', t.config.phase === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground')}>Settings rev {t.config.rev} {t.config.phase}</span>}
+          {t.config && <span className={cn('rounded-full px-2.5 py-1 text-sm', t.config.phase === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground')}>{t.config.phase === 'rejected' ? 'Device rejected the settings' : `Settings ${t.config.phase}`}</span>}
         </div>
         {note && <p className="text-sm text-muted-foreground first-letter:uppercase">{note}</p>}
       </div>
@@ -109,7 +112,8 @@ export function Tank() {
         </div>
       )}
 
-      <section aria-label="Readings" className={cn('grid gap-6 border-b pb-6 sm:grid-cols-[3fr_2fr]', c.stale && 'opacity-60')}>
+      <StaleNote conn={c} lastSeen={t.last_seen} className="rounded-lg bg-warning/10 p-3" />
+      <section aria-label="Readings" className="grid gap-6 border-b pb-6 sm:grid-cols-[3fr_2fr]">
         <div className="flex flex-col gap-2">
           <h2 className="text-sm text-muted-foreground">Water temperature</h2>
           <TempBand value={t.state?.sensors?.water_temp?.valid ? (t.state.sensors.water_temp.value ?? null) : null} limits={tempLimits(rules.data?.rules ?? [], id)} unit={prefs.unit} />

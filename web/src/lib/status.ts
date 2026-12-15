@@ -38,3 +38,11 @@ export function connectivity(t: TankView, nowSec: number): Conn {
   const degraded = t.status === 'degraded' || reasons.length > 0
   return { label: degraded ? 'Degraded' : 'Online', tone: degraded ? 'warn' : 'ok', reasons, stale: age > 60 }
 }
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "Today", "Yesterday" or "3 Dec", in the browser's local days. */
+export function dayLabel(iso: string, nowMs: number): string {
+  const d = new Date(iso), n = new Date(nowMs), start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const diff = Math.round((start(n) - start(d)) / 86400000)
+  return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : `${d.getDate()} ${MON[d.getMonth()]}`
+}

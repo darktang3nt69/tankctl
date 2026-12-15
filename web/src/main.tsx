@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { BackLink, LiveDot, ThemeToggle } from '@/components/bits'
 import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { api } from '@/lib/api'
 import { LiveProvider, useLiveStatus } from '@/lib/live-provider'
@@ -33,7 +34,7 @@ function Shell() {
     if (first.current) { first.current = false; return }
     main.current?.focus({ preventScroll: true })            // screen readers start the new page at its content
   }, [pathname])
-  const out = useMutation({ mutationFn: api.logout, onSuccess: () => client.resetQueries() })
+  const out = useMutation({ mutationFn: api.logout, onSuccess: () => client.resetQueries(), onError: (e) => toast.error(`Could not sign out: ${e.message}`) })
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:px-4 focus:py-2">Skip to content</a>
@@ -70,9 +71,11 @@ function Shell() {
 
 function App() {
   const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false })
-  if (me.isPending) return null
-  if (me.isError) return <Login />
-  return <LiveProvider><Shell /></LiveProvider>
+  const was = useRef(false)                                 // signed in earlier in this page: an expiry then keeps the page (and unsaved edits) under the sign-in box
+  if (me.isPending) { was.current = false; return null }
+  if (me.isError && !was.current) return <Login />
+  was.current = true
+  return <><div inert={me.isError}><LiveProvider><Shell /></LiveProvider></div>{me.isError && <Login expired />}</>
 }
 
 createRoot(document.getElementById('root')!).render(

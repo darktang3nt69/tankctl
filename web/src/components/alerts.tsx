@@ -2,10 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { toUnit, type Prefs } from '@/lib/prefs'
 
 export type Params = { min_c?: number | null; max_c?: number | null }
 
-export function TempLimits({ params, busy = false, onSave }: { params: Params; busy?: boolean; onSave: (p: Params, done: () => void) => void }) {
+export function TempLimits({ params, busy = false, unit = 'C', onSave }: { params: Params; busy?: boolean; unit?: Prefs['unit']; onSave: (p: Params, done: () => void) => void }) {
   const [draft, setDraft] = useState<{ min: string; max: string } | null>(null)
   const min = draft?.min ?? String(params.min_c ?? ''), max = draft?.max ?? String(params.max_c ?? '')
   const bad = min !== '' && max !== '' && Number(min) >= Number(max)
@@ -16,7 +17,7 @@ export function TempLimits({ params, busy = false, onSave }: { params: Params; b
       <div className="flex flex-wrap items-end gap-3">
         {([['min', 'Alert below (°C)', min], ['max', 'Alert above (°C)', max]] as const).map(([k, label, v]) => (
           <label key={k} className="flex flex-col gap-1 text-sm text-muted-foreground">
-            {label}
+            {label}{unit === 'F' && v !== '' && !Number.isNaN(Number(v)) && <span className="text-xs">= {Math.round(toUnit(Number(v), 'F'))} °F</span>}
             <Input name={`${k}-c`} type="number" inputMode="decimal" step="0.5" autoComplete="off" className="h-11 w-32 font-mono text-foreground" value={v} onChange={(e) => setDraft({ min, max, [k]: e.target.value })} />
           </label>
         ))}

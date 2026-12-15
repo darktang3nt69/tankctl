@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { daySegments, maxLimitHours, relayProblems, type ConfigDoc, type RelayDoc } from '@/lib/edit'
+import { hhmm, usePrefs } from '@/lib/prefs'
 import { relayKind } from '@/lib/present'
 import type { Window } from '@/lib/schedule'
 import { cn } from '@/lib/utils'
@@ -30,6 +31,7 @@ function Week({ windows, name }: { windows: Window[]; name: string }) {
 }
 
 function RelayEditor({ relay, problems, onChange }: { relay: RelayDoc; problems: string[]; onChange: (r: RelayDoc) => void }) {
+  const [{ clock }] = usePrefs()
   const name = cap(relay.name), windows = relay.schedule?.windows ?? []
   const setWindows = (ws: Window[]) => onChange({ ...relay, schedule: ws.length ? { ...relay.schedule, windows: ws } : null })
   const setWindow = (i: number, patch: Partial<Window>) => setWindows(windows.map((w, j) => (j === i ? { ...w, ...patch } : w)))
@@ -56,6 +58,7 @@ function RelayEditor({ relay, problems, onChange }: { relay: RelayDoc; problems:
                 <label key={k} className="flex min-w-0 flex-1 flex-col gap-1 text-sm text-muted-foreground">
                   Turn {k}
                   <Input type="time" className="h-11 font-mono text-foreground" aria-label={`${name} window ${i + 1} ${k}`} value={w[k]} onChange={(e) => setWindow(i, { [k]: e.target.value })} />
+                  {clock === '12h' && w[k] && <span className="text-xs">{hhmm(w[k], '12h')}</span>}
                 </label>
               ))}
               <Button variant="ghost" size="icon" aria-label={`Remove ${name} window ${i + 1}`} onClick={() => setWindows(windows.filter((_, j) => j !== i))}><Trash2 className="size-5" aria-hidden /></Button>

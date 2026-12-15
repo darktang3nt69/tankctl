@@ -42,3 +42,27 @@ export function backupLabel(b: { name: string; bytes: number; at?: number }, clo
   const what = auto ? `Automatic, ${day(auto)}` : safe ? `Saved before a restore, ${day(safe)} ${hhmm(`${safe[4]}:${safe[5]}`, clock)}` : b.name
   return `${what} (${bytes(b.bytes)})`
 }
+
+const DAY = 86400
+/** A one-line reason to take a backup now, or null. `lastDownload` is when this browser last downloaded one (seconds). */
+export function backupNudge(about: { backup: { at?: number | null } } | undefined, lastDownload: number | null, nowSec: number): string | null {
+  if (!about) return null
+  const at = about.backup.at
+  if (at != null && nowSec - at > 3 * DAY) return `Automatic backups seem to have stopped: the last was ${Math.floor((nowSec - at) / DAY)} days ago.`
+  if (lastDownload == null) return 'Nothing outside the hub has a copy of your data yet. Download a backup.'
+  if (nowSec - lastDownload > 30 * DAY) return `Your last downloaded backup is ${Math.floor((nowSec - lastDownload) / DAY)} days old.`
+  return null
+}
+
+/** The first-run checklist (Overview). */
+export function setupSteps(x: { tanks: number; targets: number; downloaded: boolean }) {
+  return [
+    { key: 'tank', label: 'Add your first tank', done: x.tanks > 0, to: null },
+    { key: 'alerts', label: 'Get alerts on your phone', done: x.targets > 0, to: '/alerts/notifications' },
+    { key: 'backup', label: 'Download a backup', done: x.downloaded, to: '/settings#data' },
+  ] as const
+}
+
+const DL = 'tankctl-last-download'
+export const lastDownload = (): number | null => { const n = Number(localStorage.getItem(DL)); return n > 0 ? n : null }
+export const markDownloaded = () => localStorage.setItem(DL, String(Math.floor(Date.now() / 1000)))

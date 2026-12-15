@@ -12,3 +12,9 @@ it('can show the password to check a typo, then hide it again', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Hide password' }))
   expect(box).toHaveAttribute('type', 'password')
 })
+
+it('after an expiry, covers the page as a modal and says why, instead of replacing it', () => {
+  render(<QueryClientProvider client={new QueryClient()}><Login expired /></QueryClientProvider>)
+  expect(screen.getByRole('dialog', { name: 'Session ended' })).toBeInTheDocument()
+  expect(screen.getByText(/what you were doing is still here/)).toBeInTheDocument()
+})

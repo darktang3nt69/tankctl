@@ -6,10 +6,11 @@ import { TempLimits } from '@/components/alerts'
 import { Loading } from '@/components/bits'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
+import { usePrefs } from '@/lib/prefs'
 import { cn } from '@/lib/utils'
 
 export function Alerts() {
-  const qc = useQueryClient()
+  const qc = useQueryClient(), [prefs] = usePrefs()
   const active = useQuery({ queryKey: ['alerts'], queryFn: api.alerts, refetchInterval: 15_000 })
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const targets = useQuery({ queryKey: ['targets'], queryFn: api.targets })
@@ -56,7 +57,7 @@ export function Alerts() {
                 <div><p className={cn('text-sm font-medium', !r.enabled && 'text-muted-foreground')}>{r.name}</p><p className="text-xs capitalize text-muted-foreground">{r.severity}</p></div>
                 <Button variant={r.enabled ? 'secondary' : 'outline'} size="lg" role="switch" aria-checked={r.enabled} aria-label={r.name} disabled={patch.isPending} onClick={() => patch.mutate({ id: r.id, body: { enabled: !r.enabled } })}>{r.enabled ? 'On' : 'Off'}</Button>
               </div>
-              {r.type === 'temp_range' && <TempLimits params={{ min_c: 20, max_c: 30, ...r.params }} busy={patch.isPending} onSave={(params, done) => patch.mutate({ id: r.id, body: { params } }, { onSuccess: done })} />}
+              {r.type === 'temp_range' && <TempLimits params={{ min_c: 20, max_c: 30, ...r.params }} unit={prefs.unit} busy={patch.isPending} onSave={(params, done) => patch.mutate({ id: r.id, body: { params } }, { onSuccess: done })} />}
             </li>
           ))}
         </ul>

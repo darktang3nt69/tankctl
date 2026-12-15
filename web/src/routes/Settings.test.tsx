@@ -69,7 +69,9 @@ it('asks before deleting old readings', async () => {
   page()
   fireEvent.click(await screen.findByRole('button', { name: /Delete now/ }))
   expect(api.prune).not.toHaveBeenCalled()
-  fireEvent.click(await screen.findByRole('button', { name: 'Yes, delete them' }))
+  const go = await screen.findByRole('button', { name: 'Yes, delete them' })
+  expect(go).toBeDisabled()                                                   // needs the word typed first
+  fireEvent.change(screen.getByLabelText(/Type delete/), { target: { value: 'delete' } }); fireEvent.click(go)
   await waitFor(() => expect(api.prune).toHaveBeenCalledWith(90))
 })
 
@@ -130,4 +132,18 @@ it('lets you restart a degraded tank but not an unreachable one', async () => {
   page()
   const buttons = await screen.findAllByRole('button', { name: /Restart device/ })
   expect(buttons[0]).toBeEnabled(); expect(buttons[1]).toBeDisabled()
+})
+
+it('makes you type the tank name before deleting its history', async () => {
+  page()
+  fireEvent.click(await screen.findByRole('button', { name: /^Remove$/ }))
+  const del = await screen.findByRole('button', { name: 'Remove and delete its history' })
+  expect(del).toBeDisabled()
+  fireEvent.change(screen.getByLabelText(/To also delete its history/), { target: { value: 'Living room' } })
+  fireEvent.click(del); await waitFor(() => expect(api.delTank).toHaveBeenCalledWith('tank1', true))
+})
+
+it('has a jump bar to every section', async () => {
+  page(); const nav = await screen.findByRole('navigation', { name: 'Sections' })
+  expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#display', '#tanks', '#alerts', '#account', '#data', '#about'])
 })

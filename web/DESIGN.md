@@ -26,7 +26,7 @@ Reviewing it with the frontend-design lens led to these choices:
 
 ## Settings page (2026-12-15)
 
-`/settings`, gear icon in the header (the theme toggle hides on phones, where the gear and Settings > Display replace it). Sections, top to bottom: Display, Tanks, Alert timing, Data and backup, Account, About this hub.
+`/settings`, gear icon in the header (the theme toggle hides on phones, where the gear and Settings > Display replace it). Sections, top to bottom: Display, Tanks, Alert timing, Account, Data and backup, About this hub, with a sticky jump bar (links to `#id`; Overview links such as `/settings#data` scroll there).
 
 - **Display** (this browser only, `lib/prefs.ts`): theme, temperature unit (C/F), clock (24/12 h). The hub stores C and 24 h; only readouts, the temperature band, history charts and next-change times convert. Alert limits and alert message text stay in C and say so.
 - **Tanks**: device info (address, firmware, last seen, uptime), restart, remove (keep or delete history), add.
@@ -42,3 +42,15 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 - **Backup:** automatic once a day (newest 14 kept) plus "Download a copy now". The file holds secrets (device tokens, webhook addresses, password hashes): treat it as private.
 - **Restore:** from the hub's own list or an uploaded file. The file is checked first (intact SQLite, has the hub's tables, has a user); a refused file changes nothing. The current data is saved as `before-restore-*.db` (newest 3 kept, shown in the same list) so a wrong restore can be undone. Everyone is signed out and the password becomes the backup's. Tank connections restart from the restored list.
 - **Not in a backup:** display choices (theme, unit, clock) live in the browser.
+
+## UX pass (2026-12-15)
+
+- **Session expiry** keeps the page mounted and covers it with the sign-in box (`Login expired`, the page behind is `inert`), so unsaved edits survive. Signing out on purpose still shows the plain login page.
+- **Old data** is said in words (`StaleNote`: "Old data: last update 3 min ago"), never by fading, which broke contrast. Offline tanks already say "last seen".
+- **Typed confirmation** for the two irreversible deletes: removing a tank with its history (type the tank name) and deleting readings now (type `delete`). `Confirm` takes a `typed` prop.
+- **Overview** shows a first-run checklist (add a tank, phone alerts, download a backup) until done, and a one-line backup nudge when automatic backups stopped (3 days), or no copy was ever downloaded from this browser, or the last download is over 30 days old (`backupNudge`; the download time lives in `localStorage`).
+- **Activity** is grouped by day (Today / Yesterday / date).
+- **History charts** draw the temperature alert limits (dashed, and they widen the plot so they are always visible) and a dashed mark where an alert started, with a words line under the chart.
+- **Alert limits** show the converted value next to the field when the unit is F; the limits themselves stay in C.
+- **Time fields** (quiet hours, schedule windows) show the chosen 12 h form next to the native input, which follows the OS locale.
+- Disabled "Restart device" says why; "Until next schedule change" is hidden when there is no schedule or no trusted clock.

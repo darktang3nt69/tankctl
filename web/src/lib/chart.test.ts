@@ -57,3 +57,14 @@ describe('whenLabel clock', () => {
   it('12 hour', () => expect(whenLabel(Date.UTC(2026, 11, 15, 14, 35) / 1000, 86_400, 'UTC', '12h')).toBe('2:35 pm'))
   it('24 hour is the default', () => expect(whenLabel(Date.UTC(2026, 11, 15, 14, 35) / 1000, 86_400, 'UTC')).toBe('14:35'))
 })
+
+describe('chartModel: alert limits and markers', () => {
+  const rows = [s(0, 24), s(500, 26), s(1000, 25)]
+  it('is unchanged without extras', () => { const m = chartModel(rows, 'water_temp', opt)!; expect([m.top, m.bottom, m.lines, m.marks]).toEqual([26, 24, [], []]) })
+  it('widens the plot to include a limit and places the line', () => {
+    const m = chartModel(rows, 'water_temp', { ...opt, lines: [30, 20] })!
+    expect([m.top, m.bottom, m.low, m.high]).toEqual([30, 20, 24, 26])               // summary numbers stay the readings'
+    expect(m.lines).toEqual([{ v: 30, y: 0 }, { v: 20, y: 100 }])
+  })
+  it('keeps only markers inside the range, as x positions', () => expect(chartModel(rows, 'water_temp', { ...opt, marks: [-5, 250, 2000] })!.marks).toEqual([75]))
+})
