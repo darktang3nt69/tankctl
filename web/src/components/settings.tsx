@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label'
 import { api, type About, type HubSettings } from '@/lib/api'
 import { useTanks } from '@/lib/live-provider'
 import { usePrefs } from '@/lib/prefs'
-import { REMIND, RETENTION, bytes, passwordProblem, remindLabel, retentionLabel, tokenProblem, uptimeText } from '@/lib/settings'
+import { REMIND, RETENTION, backupLabel, bytes, passwordProblem, remindLabel, retentionLabel, tokenProblem, uptimeText } from '@/lib/settings'
 import { ago, connectivity } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
@@ -253,12 +253,52 @@ export function DataCard({ s, about }: { s: HubSettings; about?: About }) {
         <Button variant="outline" size="lg" onClick={() => setAsk(true)}><Trash2 aria-hidden />Delete now</Button>
       </div>
       <Confirm open={ask} title={`Delete readings older than ${days} days?`} description="This cannot be undone. Alerts, settings and tanks are not touched." confirm="Yes, delete them" danger busy={prune.isPending} onConfirm={() => prune.mutate()} onClose={() => setAsk(false)} />
+      <RestoreCard />
       <div className="flex flex-col gap-2">
         <h3 className="font-medium">Backup</h3>
         <p className="text-sm text-muted-foreground">{about?.backup.latest ? `Latest automatic backup: ${about.backup.latest.replace(/^hub-|\.db$/g, '')}, ${about.backup.at ? ago(Date.now() / 1000 - about.backup.at) : ''}. The newest ${about.backup.count} are kept.` : 'No automatic backup yet.'}</p>
         <Button asChild variant="outline" size="lg" className="w-fit"><a href="/api/v1/backup/download" download><Database aria-hidden />Download a copy now</a></Button>
+        <p className="text-sm text-muted-foreground">The file holds everything: tanks and their device tokens, alert rules, notification addresses, settings, history and the password. Keep it private. Display choices live in the browser and are not in it.</p>
       </div>
     </>
+  )
+}
+
+export function RestoreCard() {
+  const qc = useQueryClient()
+  const list = useQuery({ queryKey: ['backups'], queryFn: api.backups })
+  const files = list.data?.backups ?? []
+  const [pick, setPick] = useState(''), [upload, setUpload] = useState<File | null>(null), [ask, setAsk] = useState<{ what: string; run: () => Promise<unknown> } | null>(null)
+  const go = useMutation({
+    mutationFn: (run: () => Promise<unknown>) => run(),
+    onSuccess: () => { toast.success('Restored. Sign in again.'); setAsk(null); void qc.resetQueries() },           // the restored data has its own sessions and password
+    onError: (e) => { fail(e); setAsk(null) },
+  })
+  const chosen = files.find((f) => f.name === (pick || files[0]?.name))
+  return (
+    <div className="flex flex-col gap-3">
+      <div><h3 className="font-medium">Restore</h3><p className="text-sm text-muted-foreground">Put everything back as it was in a backup: tanks, alert rules, notification addresses, settings, history and the password.</p></div>
+      {files.length > 0 && (
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground">From the hub's own backups
+            <select className={cn(SELECT, 'max-w-full text-foreground')} value={chosen?.name ?? ''} onChange={(e) => setPick(e.target.value)}>{files.map((f) => <option key={f.name} value={f.name}>{backupLabel(f)}</option>)}</select>
+          </label>
+          <Button variant="outline" size="lg" disabled={!chosen} onClick={() => chosen && setAsk({ what: backupLabel(chosen), run: () => api.restoreNamed(chosen.name) })}>Restore this one</Button>
+        </div>
+      )}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="restore-file">From a file you downloaded</Label>
+        <Input id="restore-file" type="file" accept=".db,application/octet-stream" className="h-11 w-full max-w-sm py-2" onChange={(e) => setUpload(e.target.files?.[0] ?? null)} />
+        <Button variant="outline" size="lg" className="w-fit" disabled={!upload} onClick={() => upload && setAsk({ what: upload.name, run: () => api.restoreFile(upload) })}>Restore from this file</Button>
+      </div>
+      <Confirm open={!!ask} title="Replace everything with this backup?" description={ask?.what ?? ''} confirm="Yes, restore it" danger busy={go.isPending} onConfirm={() => ask && go.mutate(ask.run)} onClose={() => setAsk(null)}>
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          <li>Tanks, alert rules, notification addresses, settings, readings and the password become what the backup holds.</li>
+          <li>What is there now is saved first as “Saved before a restore”, so you can undo this from the same list.</li>
+          <li>You will be signed out, and need the password the backup had.</li>
+        </ul>
+      </Confirm>
+    </div>
   )
 }
 

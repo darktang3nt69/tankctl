@@ -16,6 +16,8 @@ const api = vi.hoisted(() => ({
   changePassword: vi.fn(async () => ({})),
   saveSettings: vi.fn(async (b) => b),
   prune: vi.fn(async () => ({ deleted: 5 })),
+  backups: vi.fn(async () => ({ backups: [{ name: 'hub-20261215.db', at: 1, bytes: 2048 }, { name: 'hub-20261214.db', at: 0, bytes: 2048 }] })),
+  restoreNamed: vi.fn(async () => ({ tanks: 1 })), restoreFile: vi.fn(async () => ({ tanks: 1 })),
   logoutAll: vi.fn(async () => ({})), delTank: vi.fn(async () => ({})), reboot: vi.fn(async () => ({})), addTank: vi.fn(),
 }))
 vi.mock('@/lib/api', () => ({ api }))
@@ -75,4 +77,23 @@ it('keeps display choices in this browser', async () => {
   page()
   fireEvent.click(await screen.findByRole('radio', { name: '°F' }))
   expect(JSON.parse(localStorage.getItem('tankctl-prefs')!)).toMatchObject({ unit: 'F' })
+})
+
+it('restores a chosen backup only after a clear warning', async () => {
+  page()
+  fireEvent.change(await screen.findByLabelText("From the hub's own backups"), { target: { value: 'hub-20261214.db' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Restore this one' }))
+  expect(api.restoreNamed).not.toHaveBeenCalled()
+  expect(await screen.findByText(/saved first as/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, restore it' }))
+  await waitFor(() => expect(api.restoreNamed).toHaveBeenCalledWith('hub-20261214.db'))
+})
+
+it('restores from an uploaded file after confirming', async () => {
+  page()
+  const f = new File(['x'], 'mine.db')
+  fireEvent.change(await screen.findByLabelText('From a file you downloaded'), { target: { files: [f] } })
+  fireEvent.click(screen.getByRole('button', { name: 'Restore from this file' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Yes, restore it' }))
+  await waitFor(() => expect(api.restoreFile).toHaveBeenCalledWith(f))
 })

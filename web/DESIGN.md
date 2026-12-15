@@ -34,3 +34,11 @@ Reviewing it with the frontend-design lens led to these choices:
 - **Data and backup**: retention days (applied by the daily job), delete-older-than now (confirmed), latest backup and a fresh download.
 - **Account**: change password (ends all sessions), access tokens (shown once), sign out everywhere.
 - **About**: version (`TANKCTL_VERSION`, set by `--build-arg VERSION=` in the image build), uptime, tanks, readings stored, database size.
+
+### Backup and restore
+
+The hub's whole state is one SQLite file (tanks and device tokens, config history, events, readings, alert rules and state, notification targets, settings, the password and access tokens), so backup and restore work on the whole file.
+
+- **Backup:** automatic once a day (newest 14 kept) plus "Download a copy now". The file holds secrets (device tokens, webhook addresses, password hashes): treat it as private.
+- **Restore:** from the hub's own list or an uploaded file. The file is checked first (intact SQLite, has the hub's tables, has a user); a refused file changes nothing. The current data is saved as `before-restore-*.db` (newest 3 kept, shown in the same list) so a wrong restore can be undone. Everyone is signed out and the password becomes the backup's. Tank connections restart from the restored list.
+- **Not in a backup:** display choices (theme, unit, clock) live in the browser.

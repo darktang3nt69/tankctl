@@ -305,6 +305,34 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         return {"version": os.environ.get("TANKCTL_VERSION", "dev"), "uptime_s": int(time.time() - started), "db_bytes": os.path.getsize(db_path) if db_path != ":memory:" else 0,
                 "tanks": len(hub.conns), **hub.store.stats(),
                 "backup": {"latest": last.name if last else None, "at": last.stat().st_mtime if last else None, "count": len(list(backup_dir.glob("hub-*.db"))) if backup_dir else 0}}
+    SAFE_NAME = re.compile(r"(?:hub-\d{8}|before-restore-\d{8}-\d{6})\.db")
+    def backup_files(): return sorted((f for f in backup_dir.glob("*.db") if SAFE_NAME.fullmatch(f.name)), key=lambda f: f.stat().st_mtime, reverse=True) if backup_dir else []
+    @app.get(B + "/backups")
+    def list_backups(): return {"backups": [{"name": f.name, "at": f.stat().st_mtime, "bytes": f.stat().st_size} for f in backup_files()]}
+
+    async def do_restore(src):
+        try: hub.store.check(src)
+        except ValueError as e: return err(422, "invalid_backup", str(e))
+        if backup_dir:                                              # keep what is there now, so a wrong restore can be undone from the list
+            hub.store.snapshot(backup_dir / time.strftime("before-restore-%Y%m%d-%H%M%S.db"))
+            for old in sorted(backup_dir.glob("before-restore-*.db"))[:-3]: old.unlink()
+        for c in list(hub.conns.values()): await c.stop()
+        hub.conns.clear()
+        try: hub.store.restore(src)
+        finally:
+            for t in hub.store.tanks(): hub.conns[t["id"]] = c = Conn(hub, t); c.start()
+        return {"restored": True, "tanks": len(hub.conns)}
+    @app.post(B + "/restore")
+    async def restore_upload(request: Request):
+        body = await request.body()
+        if len(body) > 256 * 2**20: return err(413, "too_large", "That file is too big to be a TankCtl backup.")
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "upload.db"; f.write_bytes(body); return await do_restore(f)
+    @app.post(B + "/backups/{name}/restore")
+    async def restore_named(name: str):
+        f = next((f for f in backup_files() if f.name == name), None)
+        return await do_restore(f) if f else err(404, "unknown_backup", "no such backup")
+
     @app.get(B + "/backup/download")
     def download():
         tmp = tempfile.mkdtemp(); out = hub.store.backup(tmp, "download")      # fresh online copy in its own folder, so the daily backups are untouched

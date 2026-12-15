@@ -32,17 +32,41 @@ class Store:
         with self.lock:
             rows = self.db.execute(sql, args).fetchall(); self.db.commit(); return [dict(r) for r in rows]
 
-    def backup(self, dir, day, keep=14):
-        """Online copy to dir/hub-<day>.db, once per day; prunes to the newest `keep`. Returns the path, or None if already done."""
-        dir = pathlib.Path(dir); dir.mkdir(parents=True, exist_ok=True)
-        out = dir / f"hub-{day}.db"
-        if out.exists(): return None
-        tmp = dir / "hub.db.partial"; tmp.unlink(missing_ok=True)   # a crash mid-copy must not look like a finished backup
+    def snapshot(self, out):
+        """Online copy of the whole database to `out` (a crash mid-copy must not look like a finished file)."""
+        out = pathlib.Path(out); tmp = out.with_name(out.name + ".partial"); tmp.unlink(missing_ok=True)
         dst = sqlite3.connect(tmp)
         try:
             with self.lock: self.db.backup(dst)
         finally: dst.close()
         tmp.replace(out)
+
+    REQUIRED = {"tanks", "config_revs", "alert_rules", "notify_targets", "users", "samples", "events"}
+    def check(self, path):
+        """Raises ValueError (with a sentence for the user) unless `path` is a usable hub backup."""
+        try:
+            src = sqlite3.connect(f"file:{pathlib.Path(path).as_posix()}?mode=ro", uri=True)
+            try:
+                if src.execute("PRAGMA integrity_check").fetchone()[0] != "ok": raise ValueError("The file is damaged.")
+                if not self.REQUIRED <= {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}: raise ValueError("This is not a TankCtl backup.")
+                if not src.execute("SELECT 1 FROM users LIMIT 1").fetchone(): raise ValueError("This backup has no user, so nobody could sign in.")
+            finally: src.close()
+        except sqlite3.DatabaseError as e: raise ValueError("This is not a TankCtl backup.") from e
+
+    def restore(self, path):
+        """Replace everything with the contents of a backup file; a refused file changes nothing."""
+        self.check(path)
+        src = sqlite3.connect(f"file:{pathlib.Path(path).as_posix()}?mode=ro", uri=True)
+        try:
+            with self.lock: src.backup(self.db); self.db.executescript(SCHEMA)       # one transaction in the backup call; SCHEMA adds tables an older backup lacks
+        finally: src.close()
+
+    def backup(self, dir, day, keep=14):
+        """Online copy to dir/hub-<day>.db, once per day; prunes to the newest `keep`. Returns the path, or None if already done."""
+        dir = pathlib.Path(dir); dir.mkdir(parents=True, exist_ok=True)
+        out = dir / f"hub-{day}.db"
+        if out.exists(): return None
+        self.snapshot(out)
         for old in sorted(dir.glob("hub-*.db"))[:-keep]: old.unlink()
         return out
 

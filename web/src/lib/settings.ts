@@ -32,3 +32,12 @@ export const REMIND = [0, 5, 10, 30, 60, 120] as const                 // minute
 export const RETENTION = [0, 30, 90, 180, 365] as const                // days; 0 = keep everything
 export const remindLabel = (m: number) => (m === 0 ? 'Never' : m < 60 ? `Every ${m} minutes` : `Every ${m / 60} hour${m === 60 ? '' : 's'}`)
 export const retentionLabel = (d: number) => (d === 0 ? 'Keep everything' : `Keep ${d} days`)
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "Automatic, 15 Dec 2026 (2.0 MB)" from the file name the hub gave the backup. */
+export function backupLabel(b: { name: string; bytes: number; at?: number }): string {
+  const auto = /^hub-(\d{4})(\d\d)(\d\d)\.db$/.exec(b.name), safe = /^before-restore-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d\.db$/.exec(b.name)
+  const day = (m: RegExpExecArray) => `${Number(m[3])} ${MON[Number(m[2]) - 1]} ${m[1]}`
+  const what = auto ? `Automatic, ${day(auto)}` : safe ? `Saved before a restore, ${day(safe)} ${safe[4]}:${safe[5]}` : b.name
+  return `${what} (${bytes(b.bytes)})`
+}

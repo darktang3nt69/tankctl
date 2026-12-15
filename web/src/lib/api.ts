@@ -11,8 +11,8 @@ let csrf = ''
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(`/api/v1${path}`, {
     method,
-    headers: { ...(body !== undefined && { 'Content-Type': 'application/json' }), ...(method !== 'GET' && csrf && { 'X-TankCtl-CSRF': csrf }) },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    headers: { ...(body !== undefined && { 'Content-Type': body instanceof Blob ? 'application/octet-stream' : 'application/json' }), ...(method !== 'GET' && csrf && { 'X-TankCtl-CSRF': csrf }) },
+    body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
   })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new ApiError(r.status, j.error?.code ?? 'error', j.error?.message ?? (j.state === 'rejected' ? 'The device rejected these settings' : `HTTP ${r.status}`), j.error?.details?.errors ?? j.errors)
@@ -27,6 +27,7 @@ export type Target = { id: number; name: string; kind: string; config: { topic?:
 export type EventRow = { id: number; t: string; type: string; data: Record<string, unknown>; source: string }
 
 export type HubSettings = { quiet: { enabled: boolean; start: string; end: string }; remind_after_min: number; retention_days: number }
+export type BackupFile = { name: string; at: number; bytes: number }
 export type About = { version: string; uptime_s: number; db_bytes: number; tanks: number; samples: number; oldest_sample: number | null; backup: { latest: string | null; at: number | null; count: number } }
 
 export const api = {
@@ -41,6 +42,9 @@ export const api = {
   settings: () => call<HubSettings>('GET', '/settings'),
   saveSettings: (b: Partial<HubSettings>) => call<HubSettings>('PUT', '/settings', b),
   prune: (days: number) => call<{ deleted: number }>('POST', '/data/prune', { days }),
+  backups: () => call<{ backups: BackupFile[] }>('GET', '/backups'),
+  restoreFile: (f: Blob) => call<{ tanks: number }>('POST', '/restore', f),
+  restoreNamed: (name: string) => call<{ tanks: number }>('POST', `/backups/${encodeURIComponent(name)}/restore`),
   about: () => call<About>('GET', '/about'),
   delTank: (id: string, purge: boolean) => call('DELETE', `/tanks/${id}?purge=${purge}`),
   reboot: (id: string) => call('POST', `/tanks/${id}/reboot`),
