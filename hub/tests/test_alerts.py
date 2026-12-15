@@ -175,3 +175,12 @@ class Integration(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RangeMessageTest(unittest.TestCase):
+    def test_message_says_which_limit_was_crossed(self):
+        from app.alerts.rules import active
+        snap = lambda v: {"status": "online", "state": {"sensors": {"water_temp": {"value": v, "valid": True}}}}
+        self.assertEqual(active("temp_range", {"min_c": 20, "max_c": 30}, snap(33.0)), [("", "water_temp 33.0C is above the 30 limit")])
+        self.assertEqual(active("temp_range", {"min_c": 20, "max_c": None}, snap(18.0)), [("", "water_temp 18.0C is below the 20 limit")])
+        self.assertEqual(active("temp_range", {"min_c": 20, "max_c": 30}, snap(25.0)), [])

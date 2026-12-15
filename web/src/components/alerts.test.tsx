@@ -1,0 +1,45 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { AddPhone, TempLimits } from './alerts'
+
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+describe('TempLimits', () => {
+  it('saves both limits as numbers', () => {
+    const onSave = vi.fn(); render(<TempLimits params={{ min_c: null, max_c: null }} onSave={onSave} />)
+    type('Alert below (°C)', '20'); type('Alert above (°C)', '30.5')
+    fireEvent.click(screen.getByRole('button', { name: 'Save limits' }))
+    expect(onSave).toHaveBeenCalledWith({ min_c: 20, max_c: 30.5 })
+  })
+  it('an empty box clears that limit', () => {
+    const onSave = vi.fn(); render(<TempLimits params={{ min_c: 20, max_c: 30 }} onSave={onSave} />)
+    type('Alert below (°C)', '')
+    fireEvent.click(screen.getByRole('button', { name: 'Save limits' }))
+    expect(onSave).toHaveBeenCalledWith({ min_c: null, max_c: 30 })
+  })
+  it('rejects a low limit above the high one', () => {
+    render(<TempLimits params={{ min_c: 20, max_c: 30 }} onSave={vi.fn()} />)
+    type('Alert below (°C)', '31')
+    expect(screen.getByRole('alert')).toHaveTextContent('lower limit must be below')
+    expect(screen.getByRole('button', { name: 'Save limits' })).toBeDisabled()
+  })
+  it('says when nothing is set, because then it never fires', () => {
+    render(<TempLimits params={{ min_c: null, max_c: null }} onSave={vi.fn()} />)
+    expect(screen.getByText('No limits set, so this alert never fires.')).toBeInTheDocument()
+  })
+})
+
+describe('AddPhone', () => {
+  it('suggests a hard-to-guess topic and submits it', () => {
+    const onAdd = vi.fn(); render(<AddPhone busy={false} onAdd={onAdd} />)
+    const topic = (screen.getByLabelText('ntfy topic') as HTMLInputElement).value
+    expect(topic).toMatch(/^tankctl-[a-z0-9]{12}$/)
+    fireEvent.click(screen.getByRole('button', { name: 'Add phone' }))
+    expect(onAdd).toHaveBeenCalledWith({ kind: 'ntfy', name: 'Phone', config: { topic } })
+  })
+  it('refuses a topic ntfy would not accept', () => {
+    render(<AddPhone busy={false} onAdd={vi.fn()} />)
+    type('ntfy topic', 'my tank!')
+    expect(screen.getByRole('button', { name: 'Add phone' })).toBeDisabled()
+  })
+})

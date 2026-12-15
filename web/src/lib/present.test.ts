@@ -32,7 +32,7 @@ describe('describeEvent', () => {
     expect(ev('cutoff_tripped', { relay: 'light' })).toMatchObject({ title: 'Light cut off', tone: 'critical' })
     expect(ev('time_untrusted')).toMatchObject({ tone: 'warning' })
     expect(ev('config_applied', { rev: 3, hash: 'abc' })).toEqual({ title: 'Settings applied', detail: 'Revision 3', tone: 'normal' })
-    expect(ev('alert_fired', { rule: 'Water temperature', message: 'water_temp 33.0C outside 20-30' })).toEqual({ title: 'Alert: Water temperature', detail: 'water_temp 33.0C outside 20-30', tone: 'warning' })
+    expect(ev('alert_fired', { rule: 'Water temperature', message: 'water_temp 33.0C is above the 30 limit' })).toEqual({ title: 'Alert: Water temperature', detail: 'water_temp 33.0C is above the 30 limit', tone: 'warning' })
   })
   it('unknown types stay readable', () => expect(ev('boot_loop')).toEqual({ title: 'Boot loop', detail: '', tone: 'normal' }))
 })

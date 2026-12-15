@@ -18,7 +18,8 @@ def _range(name, lo, hi, unit, s):
     v = s.get("sensors", {}).get(name, {})
     if not v.get("valid") or v.get("value") is None: return []          # invalid readings are sensor_invalid's job
     x = v["value"]
-    if (lo is not None and x < lo) or (hi is not None and x > hi): return [("", f"{name} {x:.1f}{unit} outside {lo}-{hi}")]
+    if lo is not None and x < lo: return [("", f"{name} {x:.1f}{unit} is below the {lo} limit")]
+    if hi is not None and x > hi: return [("", f"{name} {x:.1f}{unit} is above the {hi} limit")]
     return []
 
 def active(rtype, p, snap):

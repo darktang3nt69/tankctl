@@ -1,5 +1,5 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Fish, LogOut } from 'lucide-react'
+import { Bell, Fish, LogOut } from 'lucide-react'
 import { ThemeProvider } from 'next-themes'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -10,6 +10,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { api } from '@/lib/api'
 import { LiveProvider, useLiveStatus } from '@/lib/live-provider'
 import { makeQueryClient } from '@/lib/query'
+import { Alerts } from './routes/Alerts'
 import { Dashboard } from './routes/Dashboard'
 import { Login } from './routes/Login'
 import { Schedule } from './routes/Schedule'
@@ -32,6 +33,7 @@ function Shell() {
           </Link>
           <div className="flex items-center gap-2">
             <LiveDot live={live} />
+            <Button asChild variant="ghost" size="icon"><Link to="/alerts" aria-label="Alerts"><Bell className="size-5" aria-hidden /></Link></Button>
             <ThemeToggle />
             <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => out.mutate()}><LogOut className="size-5" aria-hidden /></Button>
           </div>
@@ -41,6 +43,7 @@ function Shell() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/tanks/:id" element={<Tank />} />
+          <Route path="/alerts" element={<Alerts />} />
           <Route path="/tanks/:id/schedule" element={<Schedule />} />
           <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />
         </Routes>

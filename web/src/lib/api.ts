@@ -21,7 +21,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export type ConfigError = { pointer?: string; code?: string; message?: string }
 export type Config = { intent: { rev: number; doc: ConfigDoc } | null; device_rev: number; drift: string | null }
-export type ActiveAlert = { rule_id: number; rule: string; severity: string; tank_id: string; subject: string; detail: string; state: string }
+export type ActiveAlert = { rule_id: number; rule: string; severity: string; tank_id: string; subject: string; detail: string; state: string; acked: number }
+export type Rule = { id: number; name: string; type: string; severity: string; enabled: boolean; params: { min_c?: number | null; max_c?: number | null } }
+export type Target = { id: number; name: string; kind: string; config: { topic?: string; url?: string } }
 export type EventRow = { id: number; t: string; type: string; data: Record<string, unknown>; source: string }
 
 export const api = {
@@ -38,6 +40,13 @@ export const api = {
   history: (id: string, from: number) => call<{ samples: Sample[] }>('GET', `/tanks/${id}/history?frm=${from}&limit=5000`),
   events: (id: string) => call<{ events: EventRow[] }>('GET', `/tanks/${id}/events?limit=30`),
   alerts: () => call<{ active: ActiveAlert[] }>('GET', '/alerts/active'),
+  ack: (a: ActiveAlert) => call('POST', `/alerts/${a.rule_id}/${a.tank_id}/ack?subject=${encodeURIComponent(a.subject)}`),
+  rules: () => call<{ rules: Rule[] }>('GET', '/alerts/rules'),
+  patchRule: (id: number, body: Record<string, unknown>) => call<Rule>('PATCH', `/alerts/rules/${id}`, body),
+  targets: () => call<{ targets: Target[] }>('GET', '/notify/targets'),
+  addTarget: (t: { kind: string; name: string; config: Record<string, unknown> }) => call<{ id: number }>('POST', '/notify/targets', t),
+  testTarget: (id: number) => call<{ delivered: boolean }>('POST', `/notify/targets/${id}/test`),
+  delTarget: (id: number) => call('DELETE', `/notify/targets/${id}`),
   override: (id: string, relay: string, state: 'on' | 'off', ttl_s: number) =>
     call<{ relay: Relay }>('POST', `/tanks/${id}/relays/${relay}/override`, { state, ttl_s, id: `ui-${Math.random().toString(36).slice(2, 10)}`, source: 'web' }),
   cancel: (id: string, relay: string) => call('DELETE', `/tanks/${id}/relays/${relay}/override`),
