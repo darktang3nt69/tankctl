@@ -10,7 +10,7 @@ Written 2026-12-15. Items are things we chose to leave for later, with why.
 - **Row-level `transition-all` in shadcn primitives** (`button.tsx`, `badge.tsx`). Cosmetic; list the properties if animation ever looks heavy.
 
 ## Ops
-- **NetworkPolicy for the hub pod**: allow only the gateway in, and MQTT, Discord and ntfy out. Do before real devices connect.
+- **Apply the hub NetworkPolicy** (`deploy/k8s/hub/networkpolicy.yaml`, written 2026-12-15, passes server dry-run). Apply with the 0.1.3 rollout, then check the site, live updates and a Discord test; roll back with `kubectl -n tankctl delete networkpolicy tankctl-hub`.
 - **`git push` of `re-arch`.** About 25 commits exist only on this machine.
 - **Deploy hub 0.1.3** (duplicate-target fix, favicon, back link, history, chart readout, UI audit fixes). Planned for end of day 2026-12-15.
 
