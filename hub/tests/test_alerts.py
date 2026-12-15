@@ -165,6 +165,15 @@ class Integration(unittest.TestCase):
             r = self.hub.post("/api/v1/notify/targets", json={"name": "d", "kind": "discord", "config": {"url": bad}}); self.assertEqual(r.status_code, 422, bad)
         r = self.hub.post("/api/v1/notify/targets", json={"name": "d", "kind": "discord", "config": {"url": "https://discord.com/api/webhooks/123/abc-DEF_9"}}); self.assertEqual(r.status_code, 201)
 
+    def test_the_same_destination_is_not_added_twice(self):
+        url = {"name": "d", "kind": "discord", "config": {"url": "https://discord.com/api/webhooks/123/abc"}}
+        self.assertEqual(self.hub.post("/api/v1/notify/targets", json=url).status_code, 201)
+        r = self.hub.post("/api/v1/notify/targets", json=url); self.assertEqual((r.status_code, r.json()["error"]["code"]), (409, "exists"))
+        n = {"name": "p", "kind": "ntfy", "config": {"topic": "tanks"}}
+        self.assertEqual(self.hub.post("/api/v1/notify/targets", json=n).status_code, 201)
+        self.assertEqual(self.hub.post("/api/v1/notify/targets", json=n).status_code, 409)
+        self.assertEqual(self.hub.post("/api/v1/notify/targets", json={**n, "config": {"topic": "other"}}).status_code, 201)
+
     def test_target_test_endpoint(self):
         tid = self.hub.get("/api/v1/notify/targets").json()["targets"][0]["id"]
         self.assertEqual(self.hub.post(f"/api/v1/notify/targets/{tid}/test").json(), {"delivered": True})

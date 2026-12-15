@@ -37,7 +37,7 @@ export function AddPhone({ busy, onAdd }: { busy: boolean; onAdd: (t: NewTarget)
   const [topic, setTopic] = useState(randomTopic)
   const [server, setServer] = useState('')
   const ok = /^[A-Za-z0-9_-]{1,64}$/.test(topic) && (server === '' || /^https?:\/\/.+/.test(server))
-  const submit = (e: FormEvent) => { e.preventDefault(); if (ok) onAdd({ kind: 'ntfy', name: 'Phone', config: { topic, ...(server && { server }) } }) }
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!ok) return; onAdd({ kind: 'ntfy', name: 'Phone', config: { topic, ...(server && { server }) } }); setTopic(randomTopic()); setServer('') }
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <ol className="list-decimal pl-5 text-sm text-muted-foreground">
@@ -63,7 +63,7 @@ const DISCORD = /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]
 export function AddDiscord({ busy, onAdd }: { busy: boolean; onAdd: (t: NewTarget) => void }) {
   const [url, setUrl] = useState('')
   const ok = DISCORD.test(url.trim())
-  const submit = (e: FormEvent) => { e.preventDefault(); if (ok) onAdd({ kind: 'discord', name: 'Discord', config: { url: url.trim() } }) }
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!ok) return; onAdd({ kind: 'discord', name: 'Discord', config: { url: url.trim() } }); setUrl('') }
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <ol className="list-decimal pl-5 text-sm text-muted-foreground">

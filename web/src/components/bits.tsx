@@ -1,7 +1,8 @@
 /** Small shared pieces: readings, stat tiles, header controls, skeletons. */
-import { Droplets, Moon, Sun, Thermometer } from 'lucide-react'
+import { ChevronLeft, Droplets, Moon, Sun, Thermometer } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import type { trend } from '@/lib/present'
 import type { Sensor } from '@/lib/status'
@@ -59,4 +60,8 @@ export const Loading = () => (
   <div aria-busy="true" aria-label="Loading" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
     {[0, 1, 2].map((i) => <div key={i} className="h-40 animate-pulse rounded-xl bg-muted" />)}
   </div>
+)
+
+export const BackLink = ({ to, children }: { to: string; children: ReactNode }) => (
+  <Link to={to} className="flex min-h-11 w-fit items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"><ChevronLeft className="size-4" aria-hidden />{children}</Link>
 )

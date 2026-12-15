@@ -261,6 +261,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         b = await request.json()
         if b.get("kind") not in ("ntfy", "webhook", "discord"): return err(422, "validation_failed", "kind must be ntfy, discord or webhook")
         if b["kind"] == "discord" and not DISCORD_URL.match(str((b.get("config") or {}).get("url", ""))): return err(422, "validation_failed", "config.url must be a Discord webhook address")
+        if any(t["kind"] == b["kind"] and t["config"] == b["config"] for t in hub.store.targets()): return err(409, "exists", "that destination is already added")
         return {"id": hub.store.add_target(b.get("name", b["kind"]), b["kind"], b["config"])}
     @app.delete(B + "/notify/targets/{tid}")
     def del_target(tid: int): hub.store.del_target(tid); return {"deleted": tid}

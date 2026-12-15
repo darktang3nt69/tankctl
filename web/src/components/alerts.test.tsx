@@ -37,6 +37,12 @@ describe('AddPhone', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add phone' }))
     expect(onAdd).toHaveBeenCalledWith({ kind: 'ntfy', name: 'Phone', config: { topic } })
   })
+  it('moves on to a fresh topic after adding', () => {
+    render(<AddPhone busy={false} onAdd={vi.fn()} />)
+    const first = (screen.getByLabelText('ntfy topic') as HTMLInputElement).value
+    fireEvent.click(screen.getByRole('button', { name: 'Add phone' }))
+    expect((screen.getByLabelText('ntfy topic') as HTMLInputElement).value).not.toBe(first)
+  })
   it('refuses a topic ntfy would not accept', () => {
     render(<AddPhone busy={false} onAdd={vi.fn()} />)
     type('ntfy topic', 'my tank!')
@@ -51,6 +57,13 @@ describe('AddDiscord', () => {
     type('Discord webhook URL', url)
     fireEvent.click(screen.getByRole('button', { name: 'Add Discord' }))
     expect(onAdd).toHaveBeenCalledWith({ kind: 'discord', name: 'Discord', config: { url } })
+  })
+  it('empties the box after adding, so a second click cannot add it twice', () => {
+    render(<AddDiscord busy={false} onAdd={vi.fn()} />)
+    type('Discord webhook URL', url)
+    fireEvent.click(screen.getByRole('button', { name: 'Add Discord' }))
+    expect(screen.getByLabelText('Discord webhook URL')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Add Discord' })).toBeDisabled()
   })
   it.each(['', 'https://example.com/api/webhooks/1/a', 'http://discord.com/api/webhooks/1/a', 'my channel'])('refuses %j', (bad) => {
     render(<AddDiscord busy={false} onAdd={vi.fn()} />)

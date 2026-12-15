@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CalendarClock, ChevronLeft, History, Info, SlidersHorizontal, XOctagon } from 'lucide-react'
+import { AlertTriangle, CalendarClock, History, Info, SlidersHorizontal, XOctagon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Loading, readings, Stat, Trend } from '@/components/bits'
+import { BackLink, Loading, readings, Stat, Trend } from '@/components/bits'
 import { RelayCard, type RelayPlan } from '@/components/RelayCard'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -81,7 +81,7 @@ export function Tank() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <Link to="/" className="flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" aria-hidden />All tanks</Link>
+        <BackLink to="/">All tanks</BackLink>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-mono text-2xl font-semibold">{t.name}</h1>
           <StatusBadge conn={c} />
