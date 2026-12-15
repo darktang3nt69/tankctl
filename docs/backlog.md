@@ -10,7 +10,7 @@ Written 2026-12-15. Items are things we chose to leave for later, with why.
 - **Row-level `transition-all` in shadcn primitives** (`button.tsx`, `badge.tsx`). Cosmetic; list the properties if animation ever looks heavy.
 
 ## Ops
-- **Hub NetworkPolicy (tried, rolled back 2026-12-15).** `deploy/k8s/hub/networkpolicy.yaml` allowed the site, WebSocket, devices, Discord and ntfy, and blocked the rest as intended. But kubelet liveness/startup probes to `:8080/healthz` timed out and the pod crash-looped. Likely the probe source is not covered by the ingress rule (Cilium host/health traffic or Istio ambient link-local probe address). Find the probe source IP (`cilium monitor` / hubble drops), allow it, retry on a quiet moment. Not in `kustomization.yaml` for now.
+- **Hub NetworkPolicy: live since 2026-12-15 (networkpolicy.yaml + ciliumpolicy.yaml).** Kubelet probes reach the pod as Cilium identity "world" (not host), so `ciliumpolicy.yaml` opens 8080 to host/remote-node/world; pod IPs are not routable from outside the cluster. Tighter option: find why the probe is labelled world and allow only the host entity. Egress is locked to DNS, devices (192.168.2.0/24:80) and internet :443 (not private ranges): update it if devices move subnet or a self-hosted ntfy on the LAN is added.
 - **`git push` of `re-arch`.** About 25 commits exist only on this machine.
 - **Deploy hub 0.1.3** (duplicate-target fix, favicon, back link, history, chart readout, UI audit fixes). Planned for end of day 2026-12-15.
 

@@ -1,0 +1,17 @@
+# Companion to networkpolicy.yaml: lets the node's kubelet reach the health probes.
+# Cilium labels kubelet probes "world" (not "host") on this cluster, and neither an ipBlock, a CIDR
+# rule nor the host entity matched them, so port 8080 is opened to the world entity. Pod IPs are not
+# routable from outside the cluster, so this adds little exposure; it is the cost of getting probes through.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tankctl-hub-kubelet
+spec:
+  endpointSelector:
+    matchLabels:
+      app: tankctl-hub
+  ingress:
+    - fromEntities: [host, remote-node, world]
+      toPorts:
+        - ports:
+            - { port: "8080", protocol: TCP }
