@@ -114,3 +114,12 @@ it('tells the browser the password form belongs to the signed-in user, and separ
   expect(form.getByLabelText('Current password')).toHaveAttribute('autocomplete', 'current-password')
   expect(form.getByLabelText('New password')).toHaveAttribute('autocomplete', 'new-password')
 })
+
+it('lets you restart a degraded tank but not an unreachable one', async () => {
+  api.tanks.mockResolvedValueOnce({ tanks: [
+    { id: 'a', name: 'Alpha', address: 'http://a', status: 'degraded', last_seen: Date.now() / 1000, drift: null, state: { time: { trusted: true }, config: { rev: 1, valid: true }, relays: {} } },
+    { id: 'b', name: 'Beta', address: 'http://b', status: 'offline', last_seen: 1, drift: null } ] } as never)
+  page()
+  const buttons = await screen.findAllByRole('button', { name: /Restart device/ })
+  expect(buttons[0]).toBeEnabled(); expect(buttons[1]).toBeDisabled()
+})

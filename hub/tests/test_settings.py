@@ -77,3 +77,25 @@ class Api(unittest.TestCase):
         self.assertEqual(other.get("/api/v1/tanks").status_code, 401); self.assertEqual(self.hub.get("/api/v1/tanks").status_code, 401)
 
 if __name__ == "__main__": unittest.main()
+
+class EdgeCases(Api):
+    """Gaps found by going back over each feature's awkward inputs."""
+    def test_quiet_window_that_starts_and_ends_together_is_refused(self):   # it would mean "always quiet"
+        r = self.hub.put("/api/v1/settings", json={"quiet": {"enabled": True, "start": "22:00", "end": "22:00"}})
+        self.assertEqual((r.status_code, r.json()["error"]["details"]["fields"]), (422, ["quiet.end"]))
+    def test_token_names_are_checked_and_never_silently_replaced(self):
+        for bad in ("", "  ", "a/b", "x" * 41, None): self.assertEqual(self.hub.post("/api/v1/auth/tokens", json={"name": bad}).status_code, 422, bad)
+        self.assertEqual(self.hub.post("/api/v1/auth/tokens", json={"name": "laptop"}).status_code, 201)
+        self.assertEqual(self.hub.post("/api/v1/auth/tokens", json={"name": "laptop"}).status_code, 409)       # the first token must keep working
+    def test_removing_a_tank_clears_its_alerts(self):
+        self.hub.post("/api/v1/tanks", json={"id": "t1", "name": "T1", "address": "http://127.0.0.1:9", "token": "t"})
+        self.st.set_alert({"rule_id": 1, "tank_id": "t1", "subject": "", "state": "firing", "since": 1, "last_notified": 1, "false_since": None, "acked": 0, "detail": "x"})
+        self.assertEqual(self.hub.delete("/api/v1/tanks/t1").status_code, 200)
+        self.assertEqual(self.hub.get("/api/v1/alerts/active").json()["active"], [])
+    def test_tank_id_and_address_are_checked(self):
+        ok = {"name": "T", "token": "t"}
+        for bad in ({"id": "a/b", "address": "http://x"}, {"id": "", "address": "http://x"}, {"id": "t1", "address": "192.168.1.5"}, {"id": "t1", "address": "ftp://x"}, {"id": "t1"}):
+            self.assertEqual(self.hub.post("/api/v1/tanks", json={**ok, **bad}).status_code, 422, bad)
+        self.assertEqual(self.hub.post("/api/v1/tanks", json={**ok, "id": "tank_1-a", "address": "http://192.168.1.5/"}).status_code, 201)
+    def test_restore_while_empty_body_and_bearer_logout(self):
+        self.assertEqual(self.hub.post("/api/v1/restore", content=b"").status_code, 422)

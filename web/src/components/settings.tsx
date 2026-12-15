@@ -183,7 +183,7 @@ export function TanksCard() {
                 {t.state?.uptime_s != null && <><dt className="text-muted-foreground">Running for</dt><dd>{uptimeText(t.state.uptime_s)}</dd></>}
               </dl>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="lg" disabled={t.status !== 'online'} onClick={() => setReboot(t.id)}><Power aria-hidden />Restart device</Button>
+                <Button variant="outline" size="lg" disabled={t.status !== 'online' && t.status !== 'degraded'} onClick={() => setReboot(t.id)}><Power aria-hidden />Restart device</Button>
                 <Button variant="outline" size="lg" onClick={() => setRemove(t.id)}><Trash2 aria-hidden />Remove</Button>
               </div>
             </li>

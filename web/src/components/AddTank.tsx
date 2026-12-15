@@ -24,7 +24,7 @@ export function AddTank({ open, onClose }: { open: boolean; onClose: () => void 
           {FIELDS.map(([k, label, ph]) => (
             <div key={k} className="flex flex-col gap-1.5">
               <Label htmlFor={`add-${k}`}>{label}</Label>
-              <Input id={`add-${k}`} name={k} placeholder={ph} required autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" className={k === 'token' ? 'h-11 text-security' : 'h-11'} type="text" />
+              <Input id={`add-${k}`} name={k} placeholder={ph} required autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" className={k === 'token' ? 'h-11 text-security' : 'h-11'} type="text" {...(k === 'id' && { pattern: '[\\w-]{1,40}', title: 'Letters, numbers, dash or underscore' })} {...(k === 'address' && { pattern: 'https?://\\S+', title: 'Starts with http:// or https://' })} />
             </div>
           ))}
           <Button type="submit" size="lg" disabled={add.isPending}>{add.isPending ? 'Adding…' : 'Add tank'}</Button>

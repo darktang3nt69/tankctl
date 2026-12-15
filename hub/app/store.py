@@ -75,7 +75,7 @@ class Store:
     def tanks(self): return self.q("SELECT * FROM tanks ORDER BY id")
     def tank(self, id): return (self.q("SELECT * FROM tanks WHERE id=?", (id,)) or [None])[0]
     def del_tank(self, id, purge=False):
-        self.q("DELETE FROM tanks WHERE id=?", (id,))
+        self.q("DELETE FROM tanks WHERE id=?", (id,)); self.q("DELETE FROM alert_state WHERE tank_id=?", (id,))    # a removed tank must not leave alerts nobody can clear
         if purge:
             for t in ("config_revs", "tank_intent", "events", "samples"): self.q(f"DELETE FROM {t} WHERE tank_id=?", (id,))
 

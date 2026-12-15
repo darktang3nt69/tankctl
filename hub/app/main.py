@@ -121,7 +121,10 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         r = JSONResponse({"ok": True}); r.delete_cookie("tc_session"); return r
     @app.post(B + "/auth/tokens", status_code=201)
     async def make_token(request: Request):
-        name = (await request.json())["name"]; tok = new_token("hub_"); hub.store.add_token(name, sha(tok)); return {"name": name, "token": tok}   # shown once
+        name = (await request.json()).get("name")
+        if not isinstance(name, str) or not re.fullmatch(r"[\w-]{1,40}", name): return err(422, "validation_failed", "name must be 1-40 letters, numbers, dashes or underscores")
+        if name in hub.store.tokens(): return err(409, "exists", "a token with that name exists already")      # replacing it would silently kill the old one
+        tok = new_token("hub_"); hub.store.add_token(name, sha(tok)); return {"name": name, "token": tok}   # shown once
     @app.get(B + "/auth/tokens")
     def list_tokens(): return {"tokens": hub.store.tokens()}
     @app.delete(B + "/auth/tokens/{name}")
@@ -166,8 +169,11 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.post(B + "/tanks", status_code=201)
     async def add_tank(request: Request):
         b = await request.json()
+        if not re.fullmatch(r"[\w-]{1,40}", str(b.get("id", ""))): return err(422, "validation_failed", "id must be 1-40 letters, numbers, dashes or underscores")
+        if not re.fullmatch(r"https?://\S+", str(b.get("address", ""))): return err(422, "validation_failed", "address must start with http:// or https://")
+        if not b.get("token"): return err(422, "validation_failed", "token is required")
         if b["id"] in hub.conns: return err(409, "exists", "tank already registered")
-        hub.store.add_tank(b["id"], b.get("name", b["id"]), b["address"], b["token"])
+        hub.store.add_tank(b["id"], b.get("name") or b["id"], b["address"], b["token"])
         hub.conns[b["id"]] = c = Conn(hub, hub.store.tank(b["id"])); c.start(); return view(c)
     @app.get(B + "/tanks")
     def tanks(): return {"tanks": [{**view(c), "state": c.state} for c in hub.conns.values()]}
