@@ -32,9 +32,9 @@ class Engine:
 
     def _held(self, r, tank): return (self.quiet or tank in self.maint) and r["severity"] != "critical"
 
-    def _notice(self, kind, r, tank, sub, msg, now):
+    def _notice(self, kind, r, tank, sub, msg, now, since=None):
         t = self.st.tank(tank) or {}
-        return {"kind": kind, "tank_id": tank, "tank_name": t.get("name") or tank, "subject": sub, "message": msg, "ts": int(now),
+        return {"kind": kind, "since": since, "tank_id": tank, "tank_name": t.get("name") or tank, "subject": sub, "message": msg, "ts": int(now),
                 "rule": {k: r[k] for k in ("id", "name", "type", "severity", "notify_targets")}}
 
     def _true(self, r, p, tank, sub, msg, row, now, out):
@@ -59,7 +59,7 @@ class Engine:
         fs = row["false_since"] if row["false_since"] is not None else now
         if now - fs < p.get("resolve_s", 30): self.st.set_alert({**row, "false_since": fs}); return
         self.st.del_alert(r["id"], tank, sub)
-        n = self._notice("resolved", r, tank, sub, f"resolved: {row['detail']}", now); self.ui.append(n)
+        n = self._notice("resolved", r, tank, sub, f"Back to normal. This has cleared: {row['detail']}", now, row["since"]); self.ui.append(n)
         if p.get("notify_on_resolve") and row["last_notified"] is not None: out.append(n)       # good news is not held, but only if the problem was ever announced
         self.st.add_event(tank, 0, None, iso(now), "alert_resolved", {"rule": r["name"], "subject": sub}, "hub")
 

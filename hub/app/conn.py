@@ -23,6 +23,8 @@ class Conn:
         self.lock = asyncio.Lock()                        # serialises config pushes / overrides / reconcile for this tank
         self.state, self.drift, self.fault, self.streaming = None, None, None, False
         self.last_seen, self.lost_at, self.task, self.pub_status = None, time.time(), None, None
+        self.pub_drift = None
+        self.why_pending = None                            # why the last settings push is still waiting
 
     # -- status ---------------------------------------------------------------------------------------------------
     def degraded(self):
@@ -117,7 +119,9 @@ class Conn:
     async def push(self, rev):                       # caller holds self.lock; returns applied|pending|rejected
         st, row = self.hub.store, self.hub.store.rev(self.id, rev)
         try: r = await self.call("PUT", "/config", json={**row["doc"], "rev": rev})
-        except (httpx.HTTPError, OSError): return "pending"
+        except (httpx.HTTPError, OSError):
+            self.why_pending = "The tank did not answer. Your settings are kept and will be sent when it does."; return "pending"
+        self.why_pending = None
         if r.status_code == 200:
             st.set_rev_state(self.id, rev, "applied"); self.drift = None; self.hub.bus.publish(self.id, "config_applied", {"rev": rev, "hash": row["hash"]})
             if self.state: self.state["config"] = {"rev": rev, "hash": row["hash"], "valid": True}
@@ -127,7 +131,9 @@ class Conn:
             st.set_rev_state(self.id, rev, "rejected", err.get("details", {}).get("errors"))
             self.hub.bus.publish(self.id, "config_rejected", {"rev": rev, "errors": err.get("details", {}).get("errors")})
             st.set_intent(self.id, st.latest_rev_in_state(self.id, "applied")); return "rejected"
-        return "pending"                             # stale_rev etc.: next reconcile sorts it out
+        self.why_pending = ("The tank saves new settings at most 12 times an hour, to protect its memory. Yours are kept and sent automatically when it allows."
+                            if r.status_code == 429 else f"The tank did not take the settings yet ({err.get('message', r.status_code)}). They are kept and will be sent again.")
+        return "pending"                             # stale_rev etc.: the retry or the next reconcile sorts it out
 
     async def push_new(self, doc, author, note):     # new rev = max(hub, device) + 1
         rev = max(self.hub.store.max_rev(self.id), self.dev_rev) + 1
@@ -140,8 +146,10 @@ class Conn:
         except (httpx.HTTPError, OSError): return                    # the next hello brings it
         if r.status_code != 200: return
         s = r.json()
+        before = self.state
         for v in s.get("relays", {}).values(): stamp_override(v, time.time())
         self.state = {**s, "uptime_at": time.time()}
+        if before is None or before.get("relays") != self.state.get("relays"): self.hub.bus.publish(self.id, "state", self.state)
 
     # -- ingest (06 §4) -------------------------------------------------------------------------------------------
     async def on_frame(self, m):
@@ -149,12 +157,13 @@ class Conn:
         if t == "relay": stamp_override(d, time.time())
         if t == "hello":
             for r in d["state"].get("relays", {}).values(): stamp_override(r, time.time())
-        if t in ("relay", "sample", "event"): self.hub.bus.publish(self.id, t, d)
+        if t in ("relay", "sample"): self.hub.bus.publish(self.id, t, d)
         if t == "hello": self.state = {**d["state"], "uptime_at": time.time()}          # so a page can keep counting from here
         elif t == "relay" and self.state: self.state.setdefault("relays", {})[d["name"]] = {k: v for k, v in d.items() if k != "name"}
         elif t == "event":
             st.add_event(self.id, m["boot_id"], d["seq"], d["t"], d["type"], d["data"], "device")
-            if d["type"] in ("time_trusted", "time_untrusted"): await self.refresh_state()      # no delta message carries the clock
+            await self.refresh_state()      # deltas only carry on/off changes: not the clock, a new countdown or a new auto-off
+            self.hub.bus.publish(self.id, t, d)
         elif t == "sample":
             got = {k: d[k] for k in ("water_temp", "tds") if d.get(k)}             # a sensor that is not fitted is simply not there
             if got:
@@ -166,4 +175,5 @@ class Conn:
         elif t == "config" and self.state:
             self.state["config"] = {**self.state.get("config", {}), "rev": d["rev"], "hash": d["hash"]}
             async with self.lock: await self.reconcile()
+            await self.refresh_state()
         self.hub.evaluate(self)

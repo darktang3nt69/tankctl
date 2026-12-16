@@ -8,6 +8,7 @@ from starlette.routing import Route
 from fastapi.testclient import TestClient
 from test_hub import SimServer, free_port, wait, START, doc, create_sim
 from app.store import Store
+from app.text import compose
 from app.alerts.engine import Engine
 from app.alerts.rules import active
 from app.notify import Notifier
@@ -78,7 +79,7 @@ class Engine_(unittest.TestCase):
 
     def test_conditions(self):
         S = snap()["state"]
-        self.assertEqual(active("device_offline", {}, {"status": "offline", "state": S}), [("", "tank is offline")])
+        self.assertEqual(active("device_offline", {}, {"status": "offline", "state": S}), [("", "The tank is not answering")])
         self.assertEqual(active("device_offline", {}, snap()), [])
         self.assertEqual([s for s, _ in active("connection_fault", {}, {"status": "auth_failed", "state": None})], ["auth_failed"])
         self.assertEqual(active("temp_range", {"min_c": 20, "max_c": 30}, snap(valid=False)), [])      # invalid is sensor_invalid's job
@@ -110,7 +111,7 @@ class Notify(unittest.TestCase):
     def test_ntfy_request_shape(self):
         t = {"id": 1, "name": "n", "kind": "ntfy", "config": {"server": self.srv.url, "topic": "tanks", "token": "tk_1"}}
         self.run_(self.n.send(t, notice())); r = self.app.got[0]
-        self.assertEqual((r["path"], r["body"].decode()), ("/tanks", "tank is offline"))
+        self.assertEqual((r["path"], r["body"].decode()), ("/tanks", compose(notice())))
         h = r["headers"]; self.assertEqual((h["title"], h["priority"], h["authorization"]), ("Tank One: device_offline", "5", "Bearer tk_1"))
         self.assertIn("rotating_light", h["tags"])
         self.run_(self.n.send(t, notice("resolved", "warning", "back"))); h = self.app.got[1]["headers"]
@@ -120,14 +121,14 @@ class Notify(unittest.TestCase):
         t = {"id": 2, "name": "w", "kind": "webhook", "config": {"url": self.srv.url + "/hook", "secret": "s3"}}
         self.run_(self.n.send(t, notice())); r = self.app.got[0]
         self.assertEqual(r["headers"]["x-tankctl-signature"], hmac.new(b"s3", r["body"], hashlib.sha256).hexdigest())
-        self.assertEqual(json.loads(r["body"]), {"tank_id": "tank1", "rule": "device_offline", "severity": "critical", "state": "firing", "message": "tank is offline", "ts": 1000})
+        self.assertEqual(json.loads(r["body"]), {"tank_id": "tank1", "rule": "device_offline", "severity": "critical", "state": "firing", "message": "tank is offline", "details": compose(notice()), "ts": 1000})
 
     def test_discord_embed(self):
         t = {"id": 3, "name": "d", "kind": "discord", "config": {"url": self.srv.url + "/api/webhooks/1/abc"}}
         self.run_(self.n.send(t, notice())); r = self.app.got[0]
         self.assertEqual(r["path"], "/api/webhooks/1/abc")
         e = json.loads(r["body"])["embeds"][0]
-        self.assertEqual((e["title"], e["description"], e["color"]), ("Tank One: device_offline", "tank is offline", 0xE74C3C))
+        self.assertEqual((e["title"], e["description"], e["color"]), ("Tank One: device_offline", compose(notice(), bold=lambda s: f"**{s}**"), 0xE74C3C))
         self.run_(self.n.send(t, notice("resolved", "warning", "back")))
         self.assertEqual(json.loads(self.app.got[1]["body"])["embeds"][0]["color"], 0x2ECC71)     # resolved is green whatever the severity
 
@@ -195,19 +196,19 @@ class Integration(unittest.TestCase):
     def test_sensor_invalid_fires_and_resolves_via_ntfy(self):
         self.tune("sensor_invalid", notify_on_resolve=True)
         httpx.post(self.sim.url + "/sim/sensor", json={"valid": False}, headers=self.sh); self.adv(10)
-        wait(lambda: any("water_temp" in b for b in self.bodies()), "firing notice")
+        wait(lambda: any("water temperature sensor" in b for b in self.bodies()), "firing notice")
         act = self.hub.get("/api/v1/alerts/active").json()["active"]; self.assertEqual((act[0]["tank_id"], act[0]["subject"], act[0]["state"]), ("tank1", "water_temp", "firing"))
         self.assertEqual(self.cap.got[-1]["headers"]["title"].startswith("Tank One"), True)
         httpx.post(self.sim.url + "/sim/sensor", json={"valid": True}, headers=self.sh); self.adv(10)
-        wait(lambda: any("resolved" in b.lower() for b in self.bodies()), "resolved notice")
+        wait(lambda: any("back to normal" in b.lower() for b in self.bodies()), "resolved notice")
         self.assertEqual(self.hub.get("/api/v1/alerts/active").json()["active"], [])
         types = [e["type"] for e in self.hub.get("/api/v1/tanks/tank1/events?limit=200").json()["events"]]
         self.assertIn("alert_fired", types); self.assertIn("alert_resolved", types)
 
     def test_offline_alert_and_recovery(self):
         self.tune("device_offline")
-        self.sim.stop(); wait(lambda: any("offline" in b for b in self.bodies()), "offline notice")
-        self.sim.start(); wait(lambda: any("back online" in b.lower() or "resolved" in b.lower() for b in self.bodies()), "recovery notice")
+        self.sim.stop(); wait(lambda: any("not answering" in b for b in self.bodies()), "offline notice")
+        self.sim.start(); wait(lambda: any("back to normal" in b.lower() for b in self.bodies()), "recovery notice")
 
 if __name__ == "__main__":
     unittest.main()

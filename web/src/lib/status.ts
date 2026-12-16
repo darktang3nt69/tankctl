@@ -37,10 +37,10 @@ export function connectivity(t: TankView, nowSec: number): Conn {
   if (t.status === 'offline') return { label: 'Offline', tone: 'muted', reasons: [], detail: t.last_seen == null ? 'never seen' : `last seen ${ago(age)}`, stale: true }
   if (t.status === 'connecting') return { label: 'Pending', tone: 'pending', reasons: [], stale: false }
   const s = t.state, reasons: string[] = []
-  if (s && !s.time.trusted) reasons.push('time untrusted')
-  if (s && s.config.rev > 0 && !s.config.valid) reasons.push('config invalid')
-  for (const [name, r] of Object.entries(s?.relays ?? {})) if (r.latched) reasons.push(`${name} latched`)
-  if (t.drift) reasons.push('config drift')
+  if (s && !s.time.trusted) reasons.push('clock not set')
+  if (s && s.config.rev > 0 && !s.config.valid) reasons.push('settings problem')
+  for (const [name, r] of Object.entries(s?.relays ?? {})) if (r.latched) reasons.push(`${name} switched off for safety`)
+  if (t.drift) reasons.push('tank and app settings differ')
   const degraded = t.status === 'degraded' || reasons.length > 0
   return { label: degraded ? 'Degraded' : 'Online', tone: degraded ? 'warn' : 'ok', reasons, stale: age > 60 }
 }

@@ -14,6 +14,8 @@ DEFAULT_PARAMS = {
 }
 TYPES = tuple(DEFAULT_PARAMS)
 
+SENSORS = {"water_temp": "water temperature", "tds": "TDS"}
+
 def _range(name, lo, hi, unit, s):
     v = s.get("sensors", {}).get(name, {})
     if not v.get("valid") or v.get("value") is None: return []          # invalid readings are sensor_invalid's job
@@ -25,16 +27,16 @@ def _range(name, lo, hi, unit, s):
 
 def active(rtype, p, snap):
     st, s = snap["status"], snap["state"] or {}
-    if rtype == "device_offline": return [("", "tank is offline")] if st == "offline" else []
-    if rtype == "connection_fault": return [(st, f"tank connection fault: {st}")] if st in ("identity_mismatch", "auth_failed") else []
+    if rtype == "device_offline": return [("", "The tank is not answering")] if st == "offline" else []
+    if rtype == "connection_fault": return [(st, {"auth_failed": "The tank refused the hub's access token", "identity_mismatch": "A different device answers at the tank's address"}[st])] if st in ("identity_mismatch", "auth_failed") else []
     if st not in LIVE: return None
     if rtype == "temp_range": return _range("water_temp", p.get("min_c"), p.get("max_c"), " °C", s)
     if rtype == "tds_range": return _range("tds", p.get("min"), p.get("max"), " ppm", s)
-    if rtype == "sensor_invalid": return [(k, f"sensor {k} invalid") for k, v in s.get("sensors", {}).items() if not v.get("valid", True)]
-    if rtype == "cutoff_tripped": return [(k, f"relay {k} cutoff tripped") for k, v in s.get("relays", {}).items() if v.get("latched")]
-    if rtype == "time_untrusted": return [("", "device time is untrusted")] if not s.get("time", {}).get("trusted", True) else []
+    if rtype == "sensor_invalid": return [(k, f"The {SENSORS.get(k, k)} sensor is not giving readings") for k, v in s.get("sensors", {}).items() if not v.get("valid", True)]
+    if rtype == "cutoff_tripped": return [(k, f"{k.capitalize()} was switched off for safety after reaching its auto-off time") for k, v in s.get("relays", {}).items() if v.get("latched")]
+    if rtype == "time_untrusted": return [("", "The tank's clock is not set, so timers are paused")] if not s.get("time", {}).get("trusted", True) else []
     if rtype == "config_invalid":
-        c = s.get("config", {}); return [("", "device config invalid")] if c.get("rev", 0) > 0 and not c.get("valid", True) else []
+        c = s.get("config", {}); return [("", "The tank cannot use its saved settings")] if c.get("rev", 0) > 0 and not c.get("valid", True) else []
     if rtype == "wifi_weak":
-        r = s.get("net", {}).get("rssi"); return [("", f"weak wifi {r} dBm")] if r is not None and r < p.get("rssi", -80) else []
+        r = s.get("net", {}).get("rssi"); return [("", f"Wi-Fi signal is weak ({r} dBm)")] if r is not None and r < p.get("rssi", -80) else []
     return []

@@ -10,7 +10,7 @@ describe('reasonText', () => {
     expect(reasonText('override')).toBe('Switched manually')
     expect(reasonText('cutoff_latched')).toBe('Switched off for safety')
     expect(reasonText('default')).toBe('Normal setting')
-    expect(reasonText('fail_safe')).toBe('Fail-safe (clock untrusted)')
+    expect(reasonText('fail_safe')).toBe('Safe position (clock not set)')
     expect(reasonText('something_new')).toBe('something new')
   })
 })

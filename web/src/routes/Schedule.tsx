@@ -19,7 +19,7 @@ export function Schedule() {
   const care = useQuery({ queryKey: ['care', id], queryFn: () => api.care(id) })
   const save = useMutation({
     mutationFn: (doc: ConfigDoc) => api.saveConfig(id, doc),
-    onSuccess: (r) => { if (r.state === 'applied') toast.success('Saved. The device is using the new settings.'); else toast.info('Saved. Waiting for the device to apply it.') },
+    onSuccess: (r) => { if (r.state === 'applied') toast.success('Saved. The device is using the new settings.'); else toast.info(r.reason ?? 'Saved. It is sent to the tank as soon as it can take it.', { duration: 10_000 }) },
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['config', id] }); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
   })
 
@@ -31,8 +31,8 @@ export function Schedule() {
   const tryPin = useMutation({ mutationFn: (b: PinTest) => api.pinTest(id, b), onSuccess: () => toast.info('Testing now. Watch the tank.'), onError: (e) => toast.error(e.message) })
   if (tanks.isPending || config.isPending) return <Loading />
   const t = tanks.data?.[id], intent = config.data?.intent
-  const blocked = t?.status !== 'online' && t?.status !== 'degraded' ? 'The tank is offline, so changes cannot be saved.'
-    : config.data?.drift === 'device_ahead' ? 'The device has newer settings. Resolve that on the tank page first.' : null
+  const blocked = t?.status !== 'online' && t?.status !== 'degraded' ? 'The tank is offline, so changes cannot be saved. Check its power and Wi-Fi.'
+    : config.data?.drift === 'device_ahead' ? 'The tank is running different settings from the ones here. Choose which to keep on the tank page first.' : null
   const error = save.error as ApiError | null
   return (
     <div className="flex flex-col gap-4">

@@ -138,13 +138,13 @@ def register(app, hub, B, conn_or_404, err):
         n = {"kind": "firing", "tank_id": t["id"], "tank_name": t["name"] or t["id"], "message": message, "ts": int(time.time()),
              "rule": {"id": 0, "name": name, "type": type, "severity": "info", "notify_targets": None}}
         task = asyncio.create_task(hub.notifier.dispatch(n)); hub.tasks.add(task); task.add_done_callback(hub.tasks.discard)
-    def missed(t, reason): tell(t, "feed_missed", "Feeding missed", f"A feeding was missed: {reason}.", {"reason": reason})
+    def missed(t, reason, at): tell(t, "feed_missed", "Feeding missed", f"The {at} feeding was missed: {reason}.", {"reason": reason})
 
-    async def auto_feed(c, t):
+    async def auto_feed(c, t, at):
         failed = await run(c, t["id"], "feed", "hub", again=True)
         a = load(t["id"])["active"]
-        if failed: missed(t, "the tank did not answer" if failed.status_code == 503 else "the tank refused")
-        elif not a or a.get("fed") is not True: missed(t, "the feeder did not respond")
+        if failed: missed(t, "the tank did not answer" if failed.status_code == 503 else "the tank refused", at)
+        elif not a or a.get("fed") is not True: missed(t, "the feeder did not respond", at)
 
     def feed_times(t, d, now):
         a = d["active"]; marks = d.get("fed_slots", {})
@@ -154,12 +154,13 @@ def register(app, hub, B, conn_or_404, err):
             c = hub.conns.get(t["id"]); late = now - slot >= FEED_GRACE_S
             if not late and not (a and a["until"] > now) and not (c and c.status in ("online", "degraded")): continue      # may still come back in time
             d["fed_slots"] = marks = {**marks, hhmm: slot}; st.set_care(t["id"], d)                                      # marked before trying: never twice
+            hhmm_local = time.strftime("%H:%M", time.gmtime(slot + d["feed"].get("utc_offset_min", 0) * 60))
             running = a["kind"] if a and a["until"] > now else None
             if running == "feed" and not a.get("auto"): continue                                                         # someone just fed by hand
-            if late: missed(t, "the tank or the hub was not reachable in time")
-            elif running == "maintenance": missed(t, "maintenance was running")
+            if late: missed(t, "the tank or the hub was not reachable in time", hhmm_local)
+            elif running == "maintenance": missed(t, "maintenance was running", hhmm_local)
             else:
-                task = asyncio.create_task(auto_feed(c, t)); hub.tasks.add(task); task.add_done_callback(hub.tasks.discard)
+                task = asyncio.create_task(auto_feed(c, t, hhmm_local)); hub.tasks.add(task); task.add_done_callback(hub.tasks.discard)
 
     @app.post(B + "/tanks/{id}/care/stop")
     async def stop(id: str):

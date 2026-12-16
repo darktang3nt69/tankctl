@@ -39,6 +39,8 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     def evaluate(c):
         if c.pub_status != c.status:
             c.pub_status = c.status; hub.bus.publish(c.id, "tank_status", {"status": c.status})
+        if c.pub_drift != c.drift:
+            c.pub_drift = c.drift; hub.bus.publish(c.id, "drift", {"drift": c.drift})
         notices = hub.engine.evaluate(c.id, {"status": c.status, "state": c.state}, time.time())
         for n in hub.engine.ui: hub.bus.publish(n["tank_id"], "alert_firing" if n["kind"] == "firing" else "alert_resolved", {k: n[k] for k in ("rule", "subject", "message")})
         hub.engine.ui.clear()
@@ -57,13 +59,20 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         if days: hub.store.prune_samples(time.time() - days * 86400)
     hub.daily = daily
 
+    async def retry_saves():                                    # settings the tank would not take yet (asleep, or its hourly limit)
+        for c in list(hub.conns.values()):
+            i = hub.store.intent(c.id)
+            if c.streaming and not c.fault and i and i["state"] == "pending":
+                async with c.lock: await c.reconcile()
+    hub.retry_saves = retry_saves
+
     async def tick():                                           # time-based transitions (for_s, offline), 06 §7.2
         day = time.strftime("%Y%m%d")
         while True:
             await asyncio.sleep(tick_s)
             try:
                 if day != (day := time.strftime("%Y%m%d")): daily()
-                hub.care_tick(); hub.ota_tick()
+                hub.care_tick(); hub.ota_tick(); await retry_saves()
                 for c in list(hub.conns.values()): evaluate(c)
             except Exception: logging.getLogger("hub").exception("tick failed")       # one bad rule or tank must not stop offline detection for all
 
@@ -216,7 +225,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
                 rev = max(hub.store.max_rev(id), c.dev_rev) + 1; state = "pending"
                 hub.store.add_rev(id, rev, doc, canonical_hash(doc), "user", body.get("note", "")); hub.store.set_intent(id, rev)
         errors = (hub.store.rev(id, rev) or {}).get("errors")
-        return JSONResponse({"rev": rev, "state": state, **({"errors": errors} if errors else {})}, status_code={"applied": 200, "pending": 202, "rejected": 422}[state])
+        return JSONResponse({"rev": rev, "state": state, **({"errors": errors} if errors else {}), **({"reason": c.why_pending} if state == "pending" and c.why_pending else {})}, status_code={"applied": 200, "pending": 202, "rejected": 422}[state])
 
     @app.post(B + "/tanks/{id}/config/adopt")
     async def adopt(id: str):

@@ -63,7 +63,7 @@ export const api = {
   addTank: (b: { id: string; name: string; address: string; token: string }) => call<TankView>('POST', '/tanks', b),
   state: (id: string) => call<TankView & { state: DeviceState | null }>('GET', `/tanks/${id}/state`),
   config: (id: string) => call<Config>('GET', `/tanks/${id}/config`),
-  saveConfig: (id: string, doc: ConfigDoc) => call<{ rev: number; state: 'applied' | 'pending' }>('PUT', `/tanks/${id}/config`, { doc }),
+  saveConfig: (id: string, doc: ConfigDoc) => call<{ rev: number; state: 'applied' | 'pending'; reason?: string }>('PUT', `/tanks/${id}/config`, { doc }),
   adopt: (id: string) => call('POST', `/tanks/${id}/config/adopt`),
   overwrite: (id: string) => call('POST', `/tanks/${id}/config/overwrite`),
   history: (id: string, from: number, step = 60, to?: number) => call<{ samples: Sample[] }>('GET', `/tanks/${id}/history?frm=${from}&step=${step}&limit=5000${to ? `&to=${to}` : ''}`),

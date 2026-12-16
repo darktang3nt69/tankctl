@@ -7,7 +7,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_'
 
 const REASON: Record<string, string> = {
   schedule: 'Following schedule', override: 'Switched manually', default: 'Normal setting', manual_hold: 'Held manually',
-  fail_safe: 'Fail-safe (clock untrusted)', cutoff_latched: 'Switched off for safety', config_invalid: 'Safe mode (bad settings)',
+  fail_safe: 'Safe position (clock not set)', cutoff_latched: 'Switched off for safety', config_invalid: 'Safe mode (settings problem)',
 }
 export const reasonText = (r: string) => REASON[r] ?? r.replaceAll('_', ' ')
 
@@ -34,8 +34,8 @@ export function describeEvent({ type, data }: { type: string; data: Record<strin
     case 'cutoff_tripped': return out(`${relay} switched off for safety`, 'It reached its auto-off time', 'critical')
     case 'cutoff_rearmed': return out(`${relay} re-enabled`)
     case 'config_applied': return out('Settings applied', data.rev ? `Revision ${data.rev}` : '')
-    case 'time_trusted': return out('Clock is trusted again')
-    case 'time_untrusted': return out('Clock is not trusted', 'Schedules are paused', 'warning')
+    case 'time_trusted': return out('Tank clock is set')
+    case 'time_untrusted': return out('Tank clock not set', 'Timers are paused', 'warning')
     case 'wifi_connected': return out('Wi-Fi connected')
     case 'wifi_lost': return data.restarted ? out('Restarted itself after losing Wi-Fi', `Offline for ${Math.round(Number(data.down_s) / 60)} min (reason ${data.reason})`, 'warning') : out('Wi-Fi lost', data.reason ? `Reason ${data.reason}` : '', 'warning')
     case 'device_online': return out('Device came online')

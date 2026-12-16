@@ -12,7 +12,7 @@ describe('connectivity vocabulary (07 §1.3)', () => {
     const t = base({ status: 'degraded', drift: 'device_ahead', state: { time: { trusted: false }, config: { rev: 2, valid: false }, relays: { light: { on: false, reason: 'cutoff_latched', latched: true } } } })
     const c = connectivity(t, 1010)
     expect(c.label).toBe('Degraded')
-    expect(c.reasons).toEqual(expect.arrayContaining(['time untrusted', 'config invalid', 'light latched', 'config drift']))
+    expect(c.reasons).toEqual(expect.arrayContaining(['clock not set', 'settings problem', 'light switched off for safety', 'tank and app settings differ']))
   })
   it('drift alone degrades an otherwise online tank', () => expect(connectivity(base({ drift: 'device_ahead' }), 1010).label).toBe('Degraded'))
   it('offline shows last seen', () => expect(connectivity(base({ status: 'offline', last_seen: 1000 }), 1000 + 125)).toMatchObject({ label: 'Offline', detail: 'last seen 2 min ago' }))

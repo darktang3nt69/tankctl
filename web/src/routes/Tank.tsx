@@ -68,7 +68,7 @@ export function Tank() {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="min-w-0 break-words text-4xl font-semibold">{t.name}</h1>
           <span className="rounded-full bg-card text-card-foreground"><StatusBadge conn={c} /></span>
-          {t.config && <span className={cn('rounded-full bg-card px-2.5 py-1 text-sm', t.config.phase === 'rejected' ? 'text-destructive' : 'text-muted-foreground')}>{t.config.phase === 'rejected' ? 'Device rejected the settings' : `Settings ${t.config.phase}`}</span>}
+          {t.config && <span className={cn('rounded-full bg-card px-2.5 py-1 text-sm', t.config.phase === 'rejected' ? 'text-destructive' : 'text-muted-foreground')}>{t.config.phase === 'rejected' ? 'The tank refused the settings' : t.config.phase === 'pending' ? 'Settings waiting to be sent' : 'Settings saved on the tank'}</span>}
           <div className="flex w-full flex-wrap gap-2 text-foreground sm:ml-auto sm:w-auto *:bg-card! *:shadow-md">
             <Button asChild variant="outline"><Link to={`/tanks/${id}/history`}><LineChart aria-hidden />History</Link></Button>
             {config.data && <Button asChild variant="outline"><Link to={`/tanks/${id}/schedule`}><CalendarClock aria-hidden />{config.data.intent ? 'Schedule and pins' : 'Set up this tank'}</Link></Button>}
@@ -82,10 +82,10 @@ export function Tank() {
       ))}
       {t.drift === 'device_ahead' && (
         <div role="alert" className="flex flex-col gap-3 rounded-2xl bg-warning/15 p-4 text-sm">
-          <p className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />The device has newer settings (revision {config.data?.device_rev}) than the hub. Nothing is overwritten until you choose.</p>
+          <p className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />The settings on the tank are not the ones saved in this app (tank revision {config.data?.device_rev}). This happens when the board was set up or changed from somewhere else. Nothing changes until you choose: keep what the tank is running now, or send this app's settings to it.</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={resolve.isPending} onClick={() => resolve.mutate('adopt')}>Keep the device's settings</Button>
-            <Button variant="destructive" disabled={resolve.isPending} onClick={() => setConfirming(true)}>Use the hub's settings</Button>
+            <Button variant="outline" disabled={resolve.isPending} onClick={() => resolve.mutate('adopt')}>Keep what the tank has</Button>
+            <Button variant="destructive" disabled={resolve.isPending} onClick={() => setConfirming(true)}>Send the app's settings</Button>
           </div>
         </div>
       )}

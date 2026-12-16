@@ -50,3 +50,11 @@ describe('applyMessage', () => {
     applyMessage(s, msg('tank_status', { status: 'offline' })); expect(JSON.stringify(s)).toBe(before)
   })
 })
+
+it('takes a re-read device state and a changed settings mismatch', () => {
+  let r = applyMessage(init(), msg('state', { time: { trusted: true }, config: { rev: 2, valid: true }, relays: { light: { on: true, reason: 'default', latched: false, ceiling_s: null } } }))
+  expect(r.tank1.state!.relays.light.ceiling_s).toBeNull()
+  r = applyMessage(r, msg('drift', { drift: 'device_ahead' }))
+  expect(r.tank1.drift).toBe('device_ahead')
+  expect(applyMessage(r, msg('drift', { drift: null })).tank1.drift).toBeNull()
+})
