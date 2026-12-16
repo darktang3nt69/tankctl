@@ -7,10 +7,8 @@ Written 2026-12-15. Items are things we chose to leave for later, with why.
 
 ## Ops
 - **Hub NetworkPolicy: live since 2026-12-15 (networkpolicy.yaml + ciliumpolicy.yaml).** Kubelet probes reach the pod as Cilium identity "world" (not host), so `ciliumpolicy.yaml` opens 8080 to host/remote-node/world; pod IPs are not routable from outside the cluster. Tighter option: find why the probe is labelled world and allow only the host entity. Egress is locked to DNS, devices (192.168.2.0/24:80) and internet :443 (not private ranges): update it if devices move subnet or a self-hosted ntfy on the LAN is added.
-- **`git push` of `re-arch`.** About 25 commits exist only on this machine.
 
 ## Firmware
-- **Real ESP32 firmware for v2.** Flash only after the soak test ends (about 2026-12-17 19:17 IST) so it is not interrupted.
 
 ## Skill evaluation (2026-12-15)
 Source: https://snyk.io/articles/top-claude-skills-ui-ux-engineers/
