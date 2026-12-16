@@ -1,9 +1,9 @@
 # TankCtl v2 Architecture
 
-Status: **proposed** (design spec, nothing implemented). Authored 2026-12-14 against repo state `main` @ `ce49cd0`.
-Supersedes, if adopted: the MQTT + shadow + reconciler architecture documented in [`docs/kb/`](../kb/README.md).
+Status: **built** (this was the design spec). Authored 2026-12-14 against repo state `main` @ `ce49cd0`.
+Replaced the MQTT + shadow + reconciler architecture (v1), now only in git history.
 
-TankCtl v2 is a rebuild of the *control architecture* for the same problem (see [`docs/kb/01-overview-and-problem.md`](../kb/01-overview-and-problem.md)), keeping every user-visible feature of v1 (parity matrix in [10](10-migration-and-roadmap.md)). It supports **ESP32 only**.
+TankCtl v2 is a rebuild of the *control architecture* for the same problem, keeping every user-visible feature of v1 (parity matrix in [10](10-migration-and-roadmap.md)). It supports **ESP32 only**.
 
 ## One-paragraph summary
 
