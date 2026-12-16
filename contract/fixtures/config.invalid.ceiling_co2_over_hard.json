@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "rev": 1,
+  "device": { "id": "tank1", "tz": "IST-5:30" },
+  "relays": [
+    {
+      "name": "co2", "kind": "co2", "gpio": 25, "coil_active": "LOW", "contact": "NO",
+      "default_state": "off", "fail_safe": "off", "ceiling_s": 30000, "mode": "auto",
+      "schedule": { "windows": [ { "on": "13:00", "off": "19:00", "days": 127 } ] }
+    }
+  ],
+  "sensors": []
+}

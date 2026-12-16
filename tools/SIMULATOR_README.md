@@ -6,7 +6,7 @@ permalink: tankctl/tools/simulator-readme
 
 # TankCtl Device Simulator
 
-The device simulator emulates multiple Arduino IoT devices communicating with the TankCtl backend via MQTT. It's used for testing, development, and load testing the backend system.
+The device simulator emulates multiple ESP32 IoT devices communicating with the TankCtl backend via MQTT. It's used for testing, development, and load testing the backend system.
 
 ## Overview
 

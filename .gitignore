@@ -133,3 +133,7 @@ whatsapp-bot/session/
 google-services.json
 tankctl_app/lib/app/google-services.json
 *firebase-adminsdk*.json
+
+# spike output
+firmware-v2/spike/.pio/
+firmware-v2/spike/spike.csv

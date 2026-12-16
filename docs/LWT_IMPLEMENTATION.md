@@ -1,8 +1,9 @@
 # MQTT Last Will and Testament (LWT) Implementation
 
 ## Overview
+> **Status:** documentation only. Neither the ESP32 firmware (`setWill`) nor the backend implements LWT as of 2026-12-14; presence comes from heartbeat age.
 
-TankCtl now supports MQTT Last Will and Testament (LWT) for **fast offline detection** of Arduino devices. When a device disconnects ungracefully (power loss, network failure), the MQTT broker automatically publishes an offline status message to the backend.
+TankCtl now supports MQTT Last Will and Testament (LWT) for **fast offline detection** of ESP32 devices. When a device disconnects ungracefully (power loss, network failure), the MQTT broker automatically publishes an offline status message to the backend.
 
 ## Architecture
 
@@ -54,7 +55,7 @@ Device power loss (ungraceful disconnect):
 
 ## Implementation Details
 
-### Arduino Changes (`firmware/tankctl_device/tankctl_device.ino`)
+
 
 1. **LWT Configuration** in `connectMQTT()`:
    - Call `mqttClient.setWill()` before `mqttClient.connect()`
@@ -115,7 +116,7 @@ class DeviceStatusHandler(MessageHandler):
 
 ## Testing Checklist
 
-- [ ] Arduino device builds and flashes successfully
+- [ ] ESP32 device builds and flashes successfully
 - [ ] Device connects to MQTT and publishes online status
 - [ ] Backend receives online message and marks device online
 - [ ] Unplug device (power loss)
@@ -144,7 +145,7 @@ All status messages use:
 ## Configuration
 
 No configuration needed. LWT is:
-- Automatically set on Arduino connect
+- Automatically set on ESP32 connect
 - Automatically handled by backend via DeviceStatusHandler
 - Already subscribed via `SUBSCRIBE_STATUS = "tankctl/+/status"`
 
@@ -162,7 +163,7 @@ No configuration needed. LWT is:
 
 ## Compatibility
 
-- **Arduino:** Uses PubSubClient library (already included)
+- **ESP32:** Uses PubSubClient library (already included)
 - **Mosquitto:** Supports LWT (MQTT 3.1.1+)
 - **Backend:** paho-mqtt client (already supports LWT handling)
 - **Devices:** No changes needed to existing devices (graceful but faster shutdown)

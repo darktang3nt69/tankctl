@@ -17,7 +17,7 @@ import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
-import { generateFirmware, downloadTextFile, type DeviceType } from '../lib/firmwareTemplate'
+import { generateFirmware, downloadTextFile } from '../lib/firmwareTemplate'
 
 interface RelayRow {
   relay_name: string
@@ -33,12 +33,10 @@ function emptyRelayRow(): RelayRow {
 
 export function RegisterTankModal() {
   const [open, setOpen] = useState(false)
-  const [deviceType, setDeviceType] = useState<DeviceType>('esp32')
   const [deviceId, setDeviceId] = useState('')
   const [tankName, setTankName] = useState('')
   const [wifiSsid, setWifiSsid] = useState('')
   const [wifiPassword, setWifiPassword] = useState('')
-  const [relayPin, setRelayPin] = useState('4')
   const [relayRows, setRelayRows] = useState<RelayRow[]>([emptyRelayRow()])
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -54,12 +52,10 @@ export function RegisterTankModal() {
   const { data: relayPresets } = useRelayPresets()
 
   function reset() {
-    setDeviceType('esp32')
     setDeviceId('')
     setTankName('')
     setWifiSsid('')
     setWifiPassword('')
-    setRelayPin('4')
     setRelayRows([emptyRelayRow()])
     setError(null)
     setResult(null)
@@ -104,49 +100,43 @@ export function RegisterTankModal() {
       return
     }
     const namedRelayRows = relayRows.filter((r) => r.relay_name.trim())
-    if (deviceType === 'esp32') {
-      const dup = findRelayDuplicate(namedRelayRows)
-      if (dup) {
-        setError(dup)
+    const dup = findRelayDuplicate(namedRelayRows)
+    if (dup) {
+      setError(dup)
+      return
+    }
+    for (const row of namedRelayRows) {
+      if (!row.gpio_pin.trim() || Number.isNaN(Number(row.gpio_pin))) {
+        setError(`Relay "${row.relay_name}" needs a valid GPIO pin`)
         return
-      }
-      for (const row of namedRelayRows) {
-        if (!row.gpio_pin.trim() || Number.isNaN(Number(row.gpio_pin))) {
-          setError(`Relay "${row.relay_name}" needs a valid GPIO pin`)
-          return
-        }
       }
     }
 
     setSubmitting(true)
     try {
-      const registered = await registerDevice.mutateAsync({ device_id: deviceId, board_type: deviceType })
+      const registered = await registerDevice.mutateAsync({ device_id: deviceId })
 
       if (tankName.trim()) {
         await updateMetadata.mutateAsync({ device_name: tankName.trim() })
       }
 
-      if (deviceType === 'esp32') {
-        for (const row of namedRelayRows) {
-          await createRelay.mutateAsync({
-            relay_name: row.relay_name.trim(),
-            relay_type: row.relay_type,
-            gpio_pin: Number(row.gpio_pin),
-            active_level: 'LOW',
-            default_state: 'off',
-            fail_safe_default: 'off',
-            cutoff_ceiling_seconds: null,
-          })
-        }
+      for (const row of namedRelayRows) {
+        await createRelay.mutateAsync({
+          relay_name: row.relay_name.trim(),
+          relay_type: row.relay_type,
+          gpio_pin: Number(row.gpio_pin),
+          active_level: 'LOW',
+          default_state: 'off',
+          fail_safe_default: 'off',
+          cutoff_ceiling_seconds: null,
+        })
       }
 
       const firmware = await generateFirmware({
-        deviceType,
         deviceId,
         wifiSsid: wifiSsid.trim(),
         wifiPassword: wifiPassword.trim(),
         mqttPassword: registered.mqtt_password,
-        relayPin: deviceType === 'arduino_uno_r4' ? Number(relayPin) || 4 : undefined,
       })
 
       setResult({ deviceId, mqttPassword: registered.mqtt_password, firmware })
@@ -212,19 +202,6 @@ export function RegisterTankModal() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Device type</Label>
-              <Select value={deviceType} onValueChange={(v) => setDeviceType(v as DeviceType)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="esp32">ESP32</SelectItem>
-                  <SelectItem value="arduino_uno_r4">Arduino Uno R4 WiFi</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="rt-wifi-ssid">WiFi SSID</Label>
@@ -236,8 +213,7 @@ export function RegisterTankModal() {
               </div>
             </div>
 
-            {deviceType === 'esp32' ? (
-              <div className="space-y-2">
+            <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label>Relays</Label>
                   <Button type="button" variant="outline" size="sm" onClick={addRelayRow}>
@@ -296,26 +272,6 @@ export function RegisterTankModal() {
                   ))}
                 </div>
               </div>
-            ) : (
-              <div className="space-y-1.5">
-                <Label htmlFor="rt-relay-pin">Relay pin</Label>
-                <Select value={relayPin} onValueChange={setRelayPin}>
-                  <SelectTrigger id="rt-relay-pin">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {relayPresets && relayPresets.safe_pins.arduino_uno_r4.map((pin) => (
-                      <SelectItem key={pin} value={String(pin)}>
-                        {pin}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  This firmware only supports one fixed relay, baked into the download.
-                </p>
-              </div>
-            )}
 
             {error && <p className="text-sm text-destructive">{error}</p>}
           </div>

@@ -4,16 +4,14 @@ type: reference
 permalink: tankctl/firmware/device-firmware-guidelines
 tags:
 - firmware
-- arduino
 - esp32
 - mqtt
 ---
 
-## Arduino & ESP32 Firmware
+## ESP32 Firmware
 
-### Device Types
-- **Arduino UNO R4 WiFi** - Original platform
-- **ESP32** - Upgrade path with more memory/features
+### Device Type
+- **ESP32** - the only supported platform
 
 ### MQTT Requirements
 Devices MUST:

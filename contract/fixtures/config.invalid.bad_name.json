@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "rev": 1,
+  "device": {
+    "id": "tank1",
+    "tz": "IST-5:30"
+  },
+  "relays": [
+    {
+      "name": "Pump 1",
+      "kind": "pump",
+      "gpio": 27,
+      "coil_active": "LOW",
+      "contact": "NC",
+      "default_state": "on",
+      "fail_safe": "on",
+      "ceiling_s": null,
+      "mode": "auto",
+      "schedule": null
+    }
+  ],
+  "sensors": []
+}

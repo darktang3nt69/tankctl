@@ -1,0 +1,52 @@
+import { CalendarClock } from 'lucide-react'
+import { PageHeader } from '@/components/PageHeader'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useParams } from 'react-router-dom'
+import { toast } from 'sonner'
+import { Loading } from '@/components/bits'
+import { CareSettings } from '@/components/CareSettings'
+import { FirstSetup } from '@/components/FirstSetup'
+import { ScheduleEditor } from '@/components/ScheduleEditor'
+import { api, ApiError } from '@/lib/api'
+import { posixTz, type ConfigDoc, type PinTest } from '@/lib/edit'
+import { useTanks } from '@/lib/live-provider'
+
+export function Schedule() {
+  const { id = '' } = useParams()
+  const qc = useQueryClient()
+  const tanks = useTanks()
+  const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
+  const care = useQuery({ queryKey: ['care', id], queryFn: () => api.care(id) })
+  const save = useMutation({
+    mutationFn: (doc: ConfigDoc) => api.saveConfig(id, doc),
+    onSuccess: (r) => { if (r.state === 'applied') toast.success('Saved. The device is using the new settings.'); else toast.info(r.reason ?? 'Saved. It is sent to the tank as soon as it can take it.', { duration: 10_000 }) },
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['config', id] }); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
+  })
+
+  const test = useMutation({
+    mutationFn: ({ name, to }: { name: string; to: 'on' | 'off' }) => api.override(id, name, to, 3),
+    onSuccess: (_d, { name, to }) => toast.info(`${name} is ${to} for 3 seconds. Watch the tank.`),
+    onError: (e) => toast.error(e.message),
+  })
+  const tryPin = useMutation({ mutationFn: (b: PinTest) => api.pinTest(id, b), onSuccess: () => toast.info('Testing now. Watch the tank.'), onError: (e) => toast.error(e.message) })
+  if (tanks.isPending || config.isPending) return <Loading />
+  const t = tanks.data?.[id], intent = config.data?.intent
+  const blocked = t?.status !== 'online' && t?.status !== 'degraded' ? 'The tank is offline, so changes cannot be saved. Check its power and Wi-Fi.'
+    : config.data?.drift === 'device_ahead' ? 'The tank is running different settings from the ones here. Choose which to keep on the tank page first.' : null
+  const error = save.error as ApiError | null
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader Icon={CalendarClock} title="Schedule and pins">{intent && `Times are in the tank's own time zone (${intent.doc.device.tz}). Settings revision ${intent.rev}.`}</PageHeader>
+      {error && (
+        <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+          <p>{error.message}</p>
+          <ul>{error.errors?.map((e, i) => <li key={i}>{[e.pointer, e.message ?? e.code].filter(Boolean).join(': ')}</li>)}</ul>
+        </div>
+      )}
+      {intent ? <ScheduleEditor doc={intent.doc} blocked={blocked} saving={save.isPending} onSave={(doc) => save.mutate(doc)} relays={t?.state?.relays} onTest={(name, to) => test.mutate({ name, to })} testing={test.isPending ? test.variables.name : undefined} onTry={(b) => tryPin.mutate(b)} trying={tryPin.isPending ? tryPin.variables.gpio : undefined} />
+        : !config.error && !blocked && !config.data?.device_rev ? <FirstSetup id={id} tz={posixTz(new Date().getTimezoneOffset())} saving={save.isPending} onSave={(doc) => save.mutate(doc)} onTry={(b) => tryPin.mutate(b)} trying={tryPin.isPending ? tryPin.variables.gpio : undefined} />
+        : <p className="text-sm text-muted-foreground">{config.error ? `Could not load settings: ${config.error.message}` : blocked ?? 'This tank has no settings on the hub yet. Check the tank page.'}</p>}
+      {care.data && <CareSettings id={id} care={care.data} relays={Object.keys(t?.state?.relays ?? {})} feeder={!!config.data?.intent?.doc.feeder} />}
+    </div>
+  )
+}

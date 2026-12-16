@@ -1,0 +1,118 @@
+/* Design tokens: see DESIGN.md. Components use these semantic names only, never raw hex. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: #f4f7f8; --foreground: #0d161d;
+  --card: #ffffff; --card-foreground: #0d161d;
+  --popover: #ffffff; --popover-foreground: #0d161d;
+  --primary: #0b6e65; --primary-foreground: #ffffff;
+  --secondary: #e6edef; --secondary-foreground: #0d161d;
+  --muted: #e6edef; --muted-foreground: #4b5a65;
+  --accent: #e6edef; --accent-foreground: #0d161d;
+  --destructive: #b4232c; --warning: #8a5208; --info: #1d5f99;
+  --success: #12663f; --success-foreground: #ffffff;
+  --chart: #1a6d99;
+  --sidebar-bg: #ffffff;
+  --border: #dbe4e8; --input: #bccbd2; --ring: #0b6e65;
+  --radius: 0.625rem;
+  --shadow-card: 0 1px 2px rgb(10 15 20 / 6%), 0 10px 24px -16px rgb(10 15 20 / 18%);
+  --glow: rgb(11 110 101 / 5%);
+}
+.dark {
+  --background: #0a0f14; --foreground: #f1f5f7;
+  --card: #151f28; --card-foreground: #f1f5f7;
+  --popover: #151f28; --popover-foreground: #f1f5f7;
+  --primary: #36d6c3; --primary-foreground: #06201d;
+  --secondary: #1c2933; --secondary-foreground: #f1f5f7;
+  --muted: #1c2933; --muted-foreground: #a1adb7;
+  --accent: #1c2933; --accent-foreground: #f1f5f7;
+  --destructive: #f16d75; --warning: #f0b45a; --info: #66a9e8;
+  --success: #36c98f; --success-foreground: #05211a;
+  --chart: #55b8e8;
+  --sidebar-bg: #101820;
+  --border: #22313c; --input: #33495a; --ring: #9ae6d3;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 3%), 0 14px 30px -20px rgb(0 0 0 / 70%);
+  --glow: rgb(54 214 195 / 6%);
+}
+
+@theme inline {
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive); --color-warning: var(--warning);
+  --color-success: var(--success); --color-success-foreground: var(--success-foreground);
+  --color-info: var(--info); --color-chart: var(--chart); --color-sidebar: var(--sidebar-bg);
+  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --shadow-surface: var(--shadow-card);
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  body { margin: 0; min-height: 100dvh; background: radial-gradient(120% 60% at 50% -10%, var(--glow), transparent 70%) fixed, var(--background); color: var(--foreground); font-family: var(--font-sans); line-height: 1.5; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }                       /* native scrollbars and time pickers follow the theme */
+  a, button, input, summary, label { touch-action: manipulation; }
+  h1, h2, h3 { text-wrap: balance; }
+  h1 { letter-spacing: -0.015em; }
+  select { cursor: pointer; }
+  body { cursor: default; user-select: none; }             /* page text behaves like an app: no text cursor, no accidental highlight */
+  input, textarea, code, pre { user-select: text; }        /* still selectable: things you type or copy */
+  select option { background: var(--popover); color: var(--popover-foreground); }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
+  [role="dialog"] { overscroll-behavior: contain; }
+  button:not(:disabled), summary, label[for], [role="button"] { cursor: pointer; }
+}
+
+@keyframes flake { from { transform: translateY(0); opacity: 1; } to { transform: translateY(4.5rem) rotate(200deg); opacity: 0; } }
+.flake { position: absolute; width: 0.4rem; height: 0.3rem; border-radius: 9999px; background: var(--warning); opacity: 0; animation: flake 1.1s ease-in forwards; }
+
+.calm *, .calm *::before, .calm *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
+}
+
+/* masks a secret without being a password field, so the browser does not offer saved logins in it */
+.text-security { -webkit-text-security: disc; }
+
+/* The tank header (components/Water.tsx): deep water in both themes, so white text on it always reads */
+.water { background: linear-gradient(165deg, #0f5c63 0%, #0b3a48 45%, #08202b 100%); }
+.water[data-still="true"] { background: linear-gradient(165deg, #3f5468, #1d2b3a); }
+.water > :not(.water-rays, .water-bubble, .water-wave, .water-photo) { position: relative; z-index: 1; }
+.water-rays { position: absolute; inset: -40% -10% 0; z-index: 0; opacity: 0; transition: opacity 0.8s; pointer-events: none;
+  background: repeating-conic-gradient(from 160deg at 70% 0%, rgb(186 230 253 / 16%) 0deg 6deg, transparent 6deg 16deg); mask-image: linear-gradient(#000, transparent 85%); }
+.water[data-lit="true"] .water-rays { opacity: 1; animation: rays 9s ease-in-out infinite alternate; }
+.water-wave { position: absolute; bottom: -1px; left: 0; width: 200%; height: 2.75rem; z-index: 0; pointer-events: none; animation: drift 16s linear infinite; }
+.water-wave-back { color: rgb(56 189 248 / 16%); animation-duration: 23s; animation-direction: reverse; bottom: 0.4rem; }
+.water-wave-front { color: rgb(125 211 252 / 14%); }
+.water[data-pumping="true"] .water-wave-front { animation-duration: 6s; }
+.water[data-pumping="true"] .water-wave-back { animation-duration: 9s; }
+.water[data-still="true"] .water-wave { animation: none; }
+.water-bubble { position: absolute; bottom: -12px; z-index: 0; border-radius: 9999px; border: 1px solid rgb(224 242 254 / 60%); background: rgb(224 242 254 / 18%); animation: rise 4.5s ease-in infinite; opacity: 0; }
+
+@keyframes drift { to { transform: translateX(-50%); } }
+@keyframes rays { from { transform: translateX(-3%) rotate(-2deg); } to { transform: translateX(3%) rotate(2deg); } }
+@keyframes rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(8px, -11rem); opacity: 0; } }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes sway { 50% { transform: translateX(3px); } }
+
+.enter { animation: enter 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.enter-list > * { animation: enter 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.enter-list > :nth-child(2) { animation-delay: 70ms; }
+.enter-list > :nth-child(3) { animation-delay: 140ms; }
+.enter-list > :nth-child(n+4) { animation-delay: 210ms; }
+.sway { animation: sway 1.8s ease-in-out infinite; }

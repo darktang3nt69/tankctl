@@ -24,10 +24,9 @@ Commercial options are cloud-locked. TankCtl is **self-hosted**: one Docker Comp
 |------|------|-------|
 | `src/` | FastAPI + MQTT + APScheduler backend (Python, SQLAlchemy 2, paho-mqtt 1.x) | Working, ~9.9k LOC |
 | `firmware/esp32/tankctl_esp32.ino` | ESP32 firmware v2.0.0 multi-relay, RTC, fail-safe layers (~2000 lines) | Current target. RTC/DS3231 layers written but **not yet verified on hardware** |
-| `firmware/Arduino Uno EK R4 Wifi/tankctl_device.ino` | Older single-light Arduino UNO R4 firmware (~1170 lines) | Legacy; no multi-relay/fail-safe |
 | `tankctl-web/` | React 19 + Vite + Tailwind 4 + shadcn/Radix dashboard | Built (shadcn migration merged in PR #16) |
 | `migrations/` | 5 hand-run `.sql` files | Mostly documentation; see [04](04-data-model.md) |
-| `tools/` | Device simulator, MQTT ACL verifier, WS monitor, firmware build/upload scripts, FCM cred validator | Dev tooling |
+| `tools/` | Device simulator, MQTT ACL verifier, WS monitor, FCM cred validator | Dev tooling |
 | `grafana/` | Provisioned Grafana + TimescaleDB datasource + telemetry dashboard | Optional |
 | `docs/` | Older guides + `superpowers/` specs/plans + this KB | Mixed freshness |
 | `tests/` | 9 pytest/unittest files | Not run by author of KB |

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-TankCtl is a self-hosted IoT controller for water-tank devices (pump, light, relays, sensors): a FastAPI + MQTT Python backend, Arduino/ESP32 firmware, and (not yet built) a Next.js web UI. Devices talk to the backend exclusively over MQTT using a device-shadow (desired vs. reported state) pattern with versioned, idempotent commands.
+TankCtl is a self-hosted IoT controller for water-tank devices (pump, light, relays, sensors): a FastAPI + MQTT Python backend, ESP32 firmware, and (not yet built) a Next.js web UI. Devices talk to the backend exclusively over MQTT using a device-shadow (desired vs. reported state) pattern with versioned, idempotent commands.
 
 ## Commands
 
@@ -36,7 +36,7 @@ Strict layering, enforced by convention (no framework boundary): `API (FastAPI r
 - **MQTT** (`infrastructure/mqtt/`): topics are `tankctl/{device_id}/{command,reported,telemetry,heartbeat,status}`. `handlers.py` has one handler class per inbound topic, registered in `src/api/main.py`'s lifespan.
 - **Event system** (`infrastructure/events/`) — not mentioned in README.md/agents.md: an internal `event_publisher` pub/sub bus feeds both `event_store` (persists to the `events` table) and `websocket_manager` (pushes live updates to web/UI clients over the `live` route). Alert rules (`AlertService`) subscribe to this bus rather than polling telemetry.
 - **Scheduler** (`infrastructure/scheduler/`, APScheduler): shadow reconciliation, offline detection, light-schedule on/off firing, water-schedule reminders — all periodic jobs, configured via `SchedulerSettings`.
-- **Firmware**: two device targets exist side by side — `firmware/Arduino Uno EK R4 Wifi/` and `firmware/esp32/` (see its own `MQTT_PROTOCOL_v2.0.md` and `PINOUT.md`). Don't assume they share firmware code; check which board a task targets.
+- **Firmware**: ESP32 only (`firmware/esp32/`, see its own `MQTT_PROTOCOL_v2.0.md` and `PINOUT.md`). The Arduino UNO R4 WiFi target was dropped.
 - **Web frontend**: `agents.md` and `.github/agents/*.agent.md` describe a Next.js app (`tankctl-web/`) in detail, but it does not exist in this repo yet (the old Flutter/Android app was removed per git history; the web UI is a fresh rebuild not yet started). Treat those docs as a target design, not current code.
 
 ## Known divergences from the docs

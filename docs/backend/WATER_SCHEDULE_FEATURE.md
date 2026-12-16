@@ -21,7 +21,7 @@ The **Water Schedule System** enables users to schedule regular (or one-time) wa
 - **Backend-Driven:** Schedules exist only in the backend database (not synced to device)
 - **Timezone-Aware:** Times evaluated in app timezone (default: Asia/Kolkata / IST)
 - **FCM-Based Delivery:** Reminders sent via Firebase Cloud Messaging, not MQTT
-- **No Device Firmware Needed:** Works with all existing device hardware (ESP32, Arduino UNO R4 WiFi)
+- **No Device Firmware Needed:** Works with all existing device hardware (ESP32)
 - **Flexible Scheduling:** Weekly recurring or one-time custom dates
 - **User-Controlled Reminders:** Individual notification preference flags per schedule
 

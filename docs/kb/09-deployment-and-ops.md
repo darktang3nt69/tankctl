@@ -38,7 +38,7 @@ Settings are read once at import.
 
 ## Firmware build/flash
 
-`tools/build_firmware.sh`, `tools/upload_firmware.sh` (arduino-cli). ESP32 needs `firmware/esp32/secrets.h` (WiFi, MQTT user=device_id/password, server). Alternatively generate a pre-filled sketch from the web UI's Register Tank modal. ESP32 libraries: PubSubClient, ArduinoJson, OneWire, DallasTemperature, RTClib (+ built-in WiFi, Preferences, Wire). `#define WIFI_SSID/WIFI_PASSWORD/MQTT_SERVER/REGISTRATION_SERVER` sit in the `.ino` as placeholders; `secrets.h` (gitignored) holds MQTT credentials. Pinout and wiring: `firmware/esp32/PINOUT.md` (relay GPIO 4 / 12, DS18B20 GPIO 23, TDS GPIO 34, DS3231 SDA21/SCL22, status LED GPIO 2).
+ESP32 firmware is built and flashed with the Arduino IDE/arduino-cli or PlatformIO (the old UNO R4 build/upload scripts were removed). It needs `firmware/esp32/secrets.h` (WiFi, MQTT user=device_id/password, server). Alternatively generate a pre-filled sketch from the web UI's Register Tank modal. ESP32 libraries: PubSubClient, ArduinoJson, OneWire, DallasTemperature, RTClib (+ built-in WiFi, Preferences, Wire). `#define WIFI_SSID/WIFI_PASSWORD/MQTT_SERVER/REGISTRATION_SERVER` sit in the `.ino` as placeholders; `secrets.h` (gitignored) holds MQTT credentials. Pinout and wiring: `firmware/esp32/PINOUT.md` (relay GPIO 4 / 12, DS18B20 GPIO 23, TDS GPIO 34, DS3231 SDA21/SCL22, status LED GPIO 2).
 
 ## Tools (`tools/`)
 

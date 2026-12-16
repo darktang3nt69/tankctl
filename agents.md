@@ -14,7 +14,6 @@ TankCtl is a self-hosted IoT controller for managing water tank devices built wi
 
 * Python backend
 * MQTT (Mosquitto broker)
-* Arduino UNO R4 WiFi devices
 * Device Shadow state model
 
 The backend manages device state, commands, and telemetry while devices execute actions and report their status.

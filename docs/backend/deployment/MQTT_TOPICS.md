@@ -131,7 +131,7 @@ ESP32 with sensor reading:
 {"temperature": 23.8}
 ```
 
-Arduino with sensor reading:
+Device with sensor reading:
 ```json
 {"temperature": 25.2}
 ```
@@ -192,23 +192,13 @@ Light off:
 }
 ```
 
-**Example Payload (Arduino):**
-```json
-{
-  "status": "online",
-  "uptime_ms": 3600000,
-  "rssi": -72,
-  "firmware_version": "1.0.0",
-  "chip": "Arduino"
-}
-```
 
 **Fields:**
 - `status` (string): "online"
 - `uptime_ms` (integer): Milliseconds since device boot
 - `rssi` (integer): WiFi signal strength (dBm, negative value)
 - `firmware_version` (string): Current firmware version
-- `chip` (string): Device chip name (ESP32, Arduino)
+- `chip` (string): Device chip name (ESP32)
 - `free_heap` (integer): Available heap memory (ESP32 only)
 
 **Frequency:** 30 seconds (HEARTBEAT_INTERVAL_MS in firmware)

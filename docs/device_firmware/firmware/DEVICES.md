@@ -6,27 +6,27 @@ permalink: tankctl/docs/device-firmware/firmware/devices
 
 # TankCtl Device Firmware Specification
 
-All device information extracted directly from firmware source files in `firmware/esp32/tankctl_esp32.ino` and `firmware/Arduino Uno EK R4 Wifi/tankctl_device.ino`.
+All device information extracted directly from firmware source files in `firmware/esp32/tankctl_esp32.ino`.
 
 ---
 
 ## Device Specifications
 
-| Aspect | ESP32 | Arduino UNO R4 WiFi |
-|--------|-------|---|
-| **File** | `firmware/esp32/tankctl_esp32.ino` | `firmware/Arduino Uno EK R4 Wifi/tankctl_device.ino` |
-| **Board** | ESP32-WROOM-32 | Renesas RA4M1 |
-| **RAM** | 520 KB | 32 KB |
-| **Flash** | 4 MB | 256 KB |
-| **WiFi** | Native (0-20 dBm) | Built-in (0-20 dBm) |
-| **MQTT** | PubSubClient + WiFi.h | PubSubClient + WiFiS3.h |
-| **Temperature Sensor** | DS18B20 (OneWire) | DS18B20 (OneWire) |
-| **LED/Output** | GPIO 2 (status LED) | 8x12 LED Matrix display |
-| **Serial** | 9600 baud | 9600 baud |
-| **NTP** | configTime() (ESP32 built-in) | NTPClient library |
-| **Storage** | Preferences (NVS) | EEPROM |
-| **Firmware Version** | 1.0.0-esp32 | 1.0.0 |
-| **Status** | Primary | Secondary |
+| Aspect | ESP32 |
+|--------|-------|
+| **File** | `firmware/esp32/tankctl_esp32.ino` |
+| **Board** | ESP32-WROOM-32 |
+| **RAM** | 520 KB |
+| **Flash** | 4 MB |
+| **WiFi** | Native (0-20 dBm) |
+| **MQTT** | PubSubClient + WiFi.h |
+| **Temperature Sensor** | DS18B20 (OneWire) |
+| **LED/Output** | GPIO 2 (status LED) |
+| **Serial** | 9600 baud |
+| **NTP** | configTime() (ESP32 built-in) |
+| **Storage** | Preferences (NVS) |
+| **Status** | Supported |
+| **Status** | Primary |
 
 ---
 
@@ -63,64 +63,6 @@ sensors.setResolution(TEMP_SENSOR_RESOLUTION_BITS);  // 10-bit resolution
 
 ---
 
-# Arduino UNO R4 WiFi Firmware
-
-## GPIO Pinout
-
-| Pin | Function | Type | Purpose | Notes |
-|-----|----------|------|---------|-------|
-| 4 | Relay (Light/Pump) | Output | Control relay | Active-low |
-| 6 | DS18B20 Data | 1-Wire | Temperature sensor | OneWire library |
-| Built-in | LED Matrix | Output | Display light state | 8x12 pixel matrix |
-
-## Pin Configuration (from code)
-
-```cpp
-#define RELAY_PIN 4 // Using pin 4 for the relay
-#define ONE_WIRE_PIN 6  // OneWire temperature sensor
-```
-
-## EEPROM Memory Map
-
-| Address | Size | Purpose |
-|---------|------|---------|
-| 0 | 32 B | Tank ID |
-| 32 | 2 B | Schedule on hour |
-| 34 | 2 B | Schedule on minute |
-| 36 | 2 B | Schedule off hour |
-| 38 | 2 B | Schedule off minute |
-| 40 | 1 B | Schedule enabled flag |
-| 41 | 1 B | Init flag (0xA5) |
-| 100 | 64 B | Device secret |
-| 164 | 1 B | Device registered flag |
-
-## LED Matrix Display
-
-Shows device light state via LED matrix (8x12 pixels):
-
-**Light ON:** Display "ON" pattern
-```
-  ┌─────────────┐
-  │ ● ● ●ø● ● ● │
-  │ ● øøøø● ● ● │
-  │ ●øø ●øø● ● ● │
-  │ ● ø●●ø● ● ● │
-  │ ● ● ●ø● ● ● │
-  └─────────────┘
-```
-
-**Light OFF:** Display "OFF" pattern
-```
-  ┌─────────────┐
-  │ ● ● ●ø● ● ● │
-  │ ● øø ø● ø ø  │
-  │ ● ø● ø● ● ø  │
-  │ ● øø ø● ø ø  │
-  │ ● ● ●ø● ø ø  │
-  └─────────────┘
-```
-
----
 
 # Supported Commands
 
@@ -178,7 +120,7 @@ void handleCommand(JsonDocument& doc) {
 
 ## Overview
 
-Water schedules are a **backend-only feature** that require **no firmware changes**. All device types (ESP32, Arduino UNO R4 WiFi) support water schedules automatically.
+Water schedules are a **backend-only feature** that require **no firmware changes**. All device types (ESP32) support water schedules automatically.
 
 **Key Characteristics:**
 - Schedules stored entirely in backend database
@@ -338,17 +280,6 @@ void publishReportedState() {
 }
 ```
 
-**Payload (Arduino):**
-```json
-{
-  "status": "online",
-  "uptime_ms": 3600000,
-  "rssi": -72,
-  "firmware_version": "1.0.0",
-  "chip": "Arduino"
-}
-```
-
 **Code (ESP32):**
 ```cpp
 #define HEARTBEAT_INTERVAL_MS 30000UL
@@ -386,18 +317,6 @@ Extracted from firmware source:
 | Telemetry Buffer | 128 B | Telemetry JSON | Local stack |
 | Global State | ~100 B | lastseen times, flags | Global variables |
 | **Total Static** | ~580 B | Core allocations | Heap: 520 KB available |
-
-## Arduino Allocations
-
-| Allocation | Size | Purpose | Constraint |
-|-----------|------|---------|---|
-| tankId (char[]) | 32 B | Device ID | EEPROM |
-| deviceSecret (char[]) | 64 B | Auth secret | EEPROM |
-| JSON Document | 256 B | Command parsing | StaticJsonDocument<256> |
-| LED Matrix Buffer | 96 B | Display state | Built-in |
-| **Total Static** | ~448 B | Core allocations | EEPROM: 1 KB available, RAM: 32 KB |
-
-**Key Constraint:** Arduino has limited RAM. Use only `StaticJsonDocument` (no dynamic String class).
 
 ---
 
@@ -498,7 +417,7 @@ if (tempReading != DEVICE_DISCONNECTED_C &&
 
 **At Startup:**
 
-1. Load device_id and device_secret from storage (Preferences/EEPROM)
+1. Load device_id and device_secret from storage (Preferences (NVS))
 2. If not registered:
    ```cpp
    GET /devices (registration_server)
@@ -527,13 +446,6 @@ if (tempReading != DEVICE_DISCONNECTED_C &&
 #define TIMEZONE_NAME "Asia/Kolkata"
 
 configTime(TIMEZONE_OFFSET_SECONDS, 0, "pool.ntp.org", "time.nist.gov");
-```
-
-**Arduino:**
-```cpp
-NTPClient timeClient(ntpUDP, "pool.ntp.org", TIMEZONE_OFFSET_SECONDS, 60000);
-timeClient.begin();
-timeClient.update();  // Call in loop
 ```
 
 **Local Schedule Execution:**
@@ -582,19 +494,6 @@ Configuration header:
 #define FIRMWARE_VERSION "1.0.0-esp32"
 ```
 
-## For Arduino UNO R4 WiFi
-
-Required libraries:
-- WiFiS3.h (built-in)
-- PubSubClient.h (mqtt)
-- ArduinoJson.h (json)
-- OneWire.h (1-Wire)
-- DallasTemperature.h (DS18B20)
-- EEPROM.h (built-in)
-- NTPClient.h (time)
-- WiFiUdp.h (built-in)
-- Arduino_LED_Matrix.h (LED display)
-
 ---
 
 # Debugging & Diagnostics
@@ -642,12 +541,6 @@ event=warning code=sensor_unavailable
 - Sleep mode: ~10 mA (if implemented)
 - **Typical 24h:** ~900 mAh (with periodic WiFi/MQTT use)
 
-## Arduino UNO R4 WiFi
-- Idle (WiFi on): ~45 mA
-- Transmit: ~120 mA
-- LED Matrix display: ~5 mA (minimal impact)
-- **Typical 24h:** ~800 mAh
-
 ---
 
 # LED Indicators
@@ -656,11 +549,6 @@ event=warning code=sensor_unavailable
 - Solid ON: WiFi + MQTT connected
 - Blinking: WiFi connected, MQTT disconnected
 - OFF: WiFi disconnected
-
-**Arduino LED Matrix:**
-- Shows "ON" pattern: Light is ON
-- Shows "OFF" pattern: Light is OFF
-- Updates on state change or command received
 
 ---
 
@@ -674,7 +562,7 @@ event=warning code=sensor_unavailable
 
 **Temperature Sensor:** DS18B20 OneWire only (currently)
 
-**Relay:** Any active-low relay (GPIO voltage ~3.3V for ESP32, 3.3V for Arduino)
+**Relay:** Any active-low relay (GPIO voltage ~3.3V for ESP32)
 
 ---
 

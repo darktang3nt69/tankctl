@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "rev": 1,
+  "device": {
+    "id": "tank1",
+    "tz": "IST-5:30"
+  },
+  "relays": [
+    {
+      "name": "pump",
+      "kind": "pump",
+      "gpio": 27,
+      "coil_active": "LOW",
+      "contact": "NC",
+      "default_state": "on",
+      "fail_safe": "on",
+      "ceiling_s": null,
+      "mode": "auto",
+      "schedule": null
+    },
+    {
+      "name": "light",
+      "kind": "light",
+      "gpio": 27,
+      "coil_active": "LOW",
+      "contact": "NO",
+      "default_state": "off",
+      "fail_safe": "off",
+      "ceiling_s": 23400,
+      "mode": "auto",
+      "schedule": {
+        "windows": [
+          {
+            "on": "14:00",
+            "off": "20:00",
+            "days": 127
+          }
+        ]
+      }
+    }
+  ],
+  "sensors": []
+}

@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "rev": 12,
+  "device": {
+    "id": "tank1",
+    "tz": "IST-5:30"
+  },
+  "relays": [
+    {
+      "name": "light",
+      "kind": "light",
+      "gpio": 26,
+      "coil_active": "LOW",
+      "contact": "NO",
+      "default_state": "off",
+      "fail_safe": "off",
+      "ceiling_s": 23400,
+      "mode": "auto",
+      "schedule": {
+        "windows": [
+          {
+            "on": "14:00",
+            "off": "20:00",
+            "days": 127
+          }
+        ]
+      }
+    },
+    {
+      "name": "pump",
+      "kind": "pump",
+      "gpio": 27,
+      "coil_active": "LOW",
+      "contact": "NC",
+      "default_state": "on",
+      "fail_safe": "on",
+      "ceiling_s": null,
+      "mode": "auto",
+      "schedule": null
+    },
+    {
+      "name": "co2",
+      "kind": "co2",
+      "gpio": 25,
+      "coil_active": "LOW",
+      "contact": "NO",
+      "default_state": "off",
+      "fail_safe": "off",
+      "ceiling_s": 25200,
+      "mode": "auto",
+      "schedule": {
+        "windows": [
+          {
+            "on": "13:00",
+            "off": "19:00",
+            "days": 127
+          }
+        ]
+      }
+    },
+    {
+      "name": "heater",
+      "kind": "heater",
+      "gpio": 33,
+      "coil_active": "LOW",
+      "contact": "NO",
+      "default_state": "off",
+      "fail_safe": "off",
+      "ceiling_s": 14400,
+      "mode": "auto",
+      "schedule": null
+    }
+  ],
+  "sensors": [
+    {
+      "id": "water_temp",
+      "kind": "ds18b20",
+      "gpio": 23,
+      "offset_c": 0
+    },
+    {
+      "id": "tds",
+      "kind": "tds_adc",
+      "gpio": 34,
+      "k": 0.5,
+      "temp_from": "water_temp"
+    }
+  ],
+  "limits": {
+    "temp_valid_min_c": 1,
+    "temp_valid_max_c": 45
+  },
+  "ack": {
+    "heater_backstop": true
+  }
+}
