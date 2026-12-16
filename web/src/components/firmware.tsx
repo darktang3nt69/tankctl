@@ -51,7 +51,8 @@ export function FirmwareCard() {
     onSuccess: () => { toast.success('Firmware uploaded'); setFile(null); setVersion(''); setSig(''); setKey((k) => k + 1); refresh() },
     onError: (e) => toast.error(e.message),
   })
-  const remove = useMutation({ mutationFn: api.delFirmware, onSettled: refresh, onError: (e) => toast.error(e.message) })
+  const [doomed, setDoomed] = useState<Firmware | null>(null)
+  const remove = useMutation({ mutationFn: (f: Firmware) => api.delFirmware(f.version, !!f.kept), onSettled: () => { setDoomed(null); refresh() }, onError: (e) => toast.error(e.message) })
   const list = images.data?.firmware ?? []
   const submit = (e: FormEvent) => { e.preventDefault(); if (file && version && sig && !upload.isPending) upload.mutate() }
   return (
@@ -61,12 +62,14 @@ export function FirmwareCard() {
         <ul className="flex flex-col gap-1">
           {list.map((f) => (
             <li key={f.version} className="flex items-center justify-between gap-3 text-sm">
-              <span><span className="font-mono">{f.version}</span> · {Math.round(f.size / 1024)} KB</span>
-              <Button variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate(f.version)}>Delete {f.version}</Button>
+              <span><span className="font-mono">{f.version}</span> · {Math.round(f.size / 1024)} KB{f.kept && <span className="text-muted-foreground"> · kept for rollback</span>}</span>
+              <Button variant="ghost" disabled={remove.isPending} onClick={() => (f.kept ? setDoomed(f) : remove.mutate(f))}>Delete {f.version}</Button>
             </li>
           ))}
         </ul>
       ) : <p className="text-sm text-muted-foreground">{images.isPending ? 'Loading…' : images.isError ? 'Could not load the firmware list.' : 'No firmware uploaded yet.'}</p>}
+      <Confirm open={!!doomed} title={`Delete ${doomed?.version}?`} description="This version is kept so a tank can be rolled back to it. Once deleted you cannot roll back to it from here." confirm="Delete anyway" danger typed={doomed?.version}
+        busy={remove.isPending} onClose={() => setDoomed(null)} onConfirm={() => remove.mutate(doomed!)} />
       <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
         <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">Firmware file (.bin)
           <Input key={key} type="file" accept=".bin" className="h-11 text-foreground" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />

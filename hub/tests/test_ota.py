@@ -31,7 +31,7 @@ class Ota(unittest.TestCase):
         self.assertEqual((item["version"], item["size"], item["sha256"]), ("3.0.1", len(IMAGE), hashlib.sha256(IMAGE).hexdigest()))
         self.assertNotIn("token", item)
         self.assertEqual(self.upload().status_code, 409)
-        self.assertEqual(self.hub.delete("/api/v1/firmware/3.0.1", headers=self.h).status_code, 200)
+        self.assertEqual(self.hub.delete("/api/v1/firmware/3.0.1?force=true", headers=self.h).status_code, 200)
         self.assertEqual((self.hub.get("/api/v1/firmware").json()["firmware"], list(self.dir.iterdir())), ([], []))
     def test_refuses_what_is_not_a_signed_esp32_image(self):
         for kw in (dict(data=b"MZ not firmware"), dict(data=b""), dict(sig=""), dict(sig="abcd"), dict(version=".."), dict(version="latest"), dict(data=b"\xe9" + bytes(4 * 2**20))):
@@ -51,6 +51,15 @@ class Ota(unittest.TestCase):
         go = lambda v: self.hub.post("/api/v1/tanks/t1/ota", json={"version": v}, headers=self.h)
         go("3.0.10"); self.assertFalse(self.headers)                                  # newer: 10 > 2 as numbers
         for v in ("3.0.1", "2.9.0"): go(v); self.assertEqual(self.headers, {"X-Force": "1"}, v)
+    def test_newest_three_and_running_versions_are_kept_unless_forced(self):
+        for v in ("2.0.0", "3.0.10", "3.0.2", "3.0.1", "1.0.0"): self.upload(v)
+        kept = lambda: {f["version"] for f in self.hub.get("/api/v1/firmware").json()["firmware"] if f["kept"]}
+        self.assertEqual(kept(), {"3.0.10", "3.0.2", "3.0.1"})
+        self.hub.app.state.hub.conns["t1"].state = {"fw": "1.0.0"}
+        self.assertIn("1.0.0", kept())
+        rm = lambda v, q="": self.hub.delete(f"/api/v1/firmware/{v}{q}", headers=self.h).status_code
+        self.assertEqual((rm("3.0.1"), rm("1.0.0"), rm("2.0.0")), (409, 409, 200))
+        self.assertEqual(rm("3.0.1", "?force=true"), 200)                             # a bad upload must still be removable
     def test_unknown_version(self):
         self.assertEqual(self.hub.post("/api/v1/tanks/t1/ota", json={"version": "9.9.9"}, headers=self.h).status_code, 404)
 

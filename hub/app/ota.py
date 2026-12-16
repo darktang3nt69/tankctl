@@ -10,17 +10,27 @@ from fastapi.responses import FileResponse
 CAP = 4 * 2**20                                               # an ESP32 app partition is under 2 MB
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:[-+][\w.]{1,16})?")
 
+def number(v): return tuple(map(int, re.match(r"(\d+)\.(\d+)\.(\d+)", v).groups()))       # 3.0.10 is after 3.0.2
+
 def older(target, current):
     """True if installing `target` over `current` goes backwards (or sideways), which the device refuses unless forced."""
-    num = lambda v: tuple(map(int, re.match(r"(\d+)\.(\d+)\.(\d+)", v).groups()))
-    return bool(current and VERSION.fullmatch(current)) and target != current and num(target) <= num(current)
+    return bool(current and VERSION.fullmatch(current)) and target != current and number(target) <= number(current)
+
+KEEP = 3                                                      # the newest three (n, n-1, n-2) stay, so there is something to roll back to
 
 def register(app, hub, B, folder, public_url, conn_or_404, proxy, err):
     st = hub.store
     path = lambda version: folder / f"{version}.bin"
 
+    def kept():
+        """Versions a delete must not take by accident: the newest KEEP by number, and whatever a tank is running."""
+        newest = sorted((f["version"] for f in st.firmware()), key=number, reverse=True)[:KEEP]
+        return set(newest) | {(c.state or {}).get("fw") for c in hub.conns.values()}
+
     @app.get(B + "/firmware")
-    def images(): return {"firmware": [{k: v for k, v in f.items() if k not in ("token", "sig")} for f in st.firmware()]}
+    def images():
+        keep = kept()
+        return {"firmware": [{**{k: v for k, v in f.items() if k not in ("token", "sig")}, "kept": f["version"] in keep} for f in st.firmware()]}
 
     @app.post(B + "/firmware", status_code=201)
     async def upload(request: Request, version: str = ""):
@@ -41,8 +51,9 @@ def register(app, hub, B, folder, public_url, conn_or_404, proxy, err):
         return {"version": version}
 
     @app.delete(B + "/firmware/{version}")
-    def delete(version: str):
+    def delete(version: str, force: bool = False):
         if not st.firmware(version): return err(404, "unknown_firmware", "no such version")
+        if not force and version in kept(): return err(409, "kept", f"{version} is kept for rollback")
         st.del_firmware(version)
         if folder: path(version).unlink(missing_ok=True)
         return {"deleted": version}

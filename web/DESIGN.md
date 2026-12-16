@@ -74,4 +74,4 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 - During maintenance, warnings for that tank are held. Critical alerts still go out.
 - **Firmware** (Settings): upload a `.bin` with its signature, then update one tank at a time after a confirm. The device checks the signature; the ESP32 firmware that does this is not written yet.
 - Firmware files live in the hub's data volume and are not part of the database backup.
-- **Rollback:** picking an older uploaded version turns the button into **Roll back**; the confirm says so, and only then does the hub send `X-Force: 1`. A new image that fails its self-check is rolled back by the device itself and shows in Activity. Keep the last good image uploaded.
+- **Rollback:** picking an older uploaded version turns the button into **Roll back**; the confirm says so, and only then does the hub send `X-Force: 1`. A new image that fails its self-check is rolled back by the device itself and shows in Activity. The newest three versions, and any a tank is running, are marked **kept**: deleting one needs its number typed.
