@@ -6,7 +6,7 @@
 |-------|--------|------------|
 | Livestock | Malicious/buggy config or override | Device clamps to compiled hard limits; ceilings independent task; overrides TTL; hub never trusted for safety |
 | Device API | LAN attacker with token theft | 256-bit bearer, constant-time compare, rate-limit auth failures, no CORS, token rotation; put IoT on its own VLAN/SSID |
-| Device firmware | Malicious OTA | Ed25519 signature verification on device with compiled public key; hub verifies too; anti-rollback via monotonically increasing `fw_build` number (device rejects lower unless `X-Force`) |
+| Device firmware | Malicious OTA | ECDSA P-256 signature verification on device with compiled public key; hub verifies too; anti-rollback via monotonically increasing `fw_build` number (device rejects lower unless `X-Force`) |
 | Hub | Credential stuffing | argon2id, 5/min/IP login limit, session cookies HttpOnly/SameSite, CSRF header, optional reverse proxy SSO |
 | Hub secrets at rest | DB file theft | Tokens + notify targets AES-GCM with `TANKCTL_SECRET_KEY` from env/secret file (not in DB or backup) |
 | Notifications | Leak of tank data via ntfy.sh | Use a long random topic or self-host ntfy; payload contains no tokens |

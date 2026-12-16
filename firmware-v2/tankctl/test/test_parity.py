@@ -28,11 +28,17 @@ class Signing(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             key, header, image = pathlib.Path(d, "k.pem"), pathlib.Path(d, "pub.h"), pathlib.Path(d, "fw.bin")
             sign.keygen(key, header)
-            self.assertIn("OTA_PUBKEY[32]", header.read_text())
+            self.assertIn("OTA_PUBKEY[65] = {0x04, ", header.read_text())      # uncompressed P-256 point
             image.write_bytes(b"\xe9" + bytes(range(256)) * 16)
             sig = base64.b64decode(sign.sign(key, image), validate=True)
             self.assertEqual(len(sig), 64)
             self.assertTrue(sign.verify(key, image, sig))
+            for _ in range(20):                      # r and s vary in length in DER; the device wants exactly 32 + 32
+                again = base64.b64decode(sign.sign(key, image))
+                self.assertEqual(len(again), 64); self.assertTrue(sign.verify(key, image, again))
+            pub, der = pathlib.Path(d, "pub.pem"), pathlib.Path(d, "sig.der")      # openssl agrees it signs sha256(image)
+            sign.checked("pkey", "-in", key, "-pubout", "-out", pub); der.write_bytes(sign.to_der(sig))
+            self.assertEqual(sign.openssl("dgst", "-sha256", "-verify", pub, "-signature", der, image).returncode, 0)
             image.write_bytes(b"\xe9tampered")
             self.assertFalse(sign.verify(key, image, sig))
             with self.assertRaises(SystemExit): sign.keygen(key, header)          # never overwrite a key

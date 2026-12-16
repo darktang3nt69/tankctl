@@ -1,4 +1,4 @@
-// Firmware update (04 §12, 03 §15): Ed25519 over the image's SHA-256, then a self-test before the image is kept.
+// Firmware update (04 §12, 03 §15): ECDSA P-256 over the image's SHA-256, then a self-test before the image is kept.
 #include "app.h"
 #include <Preferences.h>
 #include <WiFi.h>
@@ -6,17 +6,31 @@
 #include <esp_http_client.h>
 #include <esp_ota_ops.h>
 #include <mbedtls/base64.h>
+#include <mbedtls/ecdsa.h>
 #include <mbedtls/sha256.h>
-#include <sodium.h>
 #include "logic/util.h"
 
 #if __has_include("../ota_pubkey.h")
 #include "../ota_pubkey.h"            // written by tools/sign.py keygen
 #define HAVE_KEY 1
 #else
-static const uint8_t OTA_PUBKEY[32] = {0};
+static const uint8_t OTA_PUBKEY[65] = {0};
 #define HAVE_KEY 0
 #endif
+
+static_assert(sizeof OTA_PUBKEY == 65, "ota_pubkey.h is from an older tools/sign.py; run keygen again");
+
+// sig is r || s. mbedTLS is already linked for HTTPS, so this adds almost nothing to the image.
+static bool signed_by_release_key(const uint8_t digest[32], const uint8_t sig[64]) {
+  mbedtls_ecp_group grp; mbedtls_ecp_point q; mbedtls_mpi r, s;
+  mbedtls_ecp_group_init(&grp); mbedtls_ecp_point_init(&q); mbedtls_mpi_init(&r); mbedtls_mpi_init(&s);
+  const bool ok = !mbedtls_ecp_group_load(&grp, MBEDTLS_ECP_DP_SECP256R1) &&
+                  !mbedtls_ecp_point_read_binary(&grp, &q, OTA_PUBKEY, sizeof OTA_PUBKEY) &&
+                  !mbedtls_mpi_read_binary(&r, sig, 32) && !mbedtls_mpi_read_binary(&s, sig + 32, 32) &&
+                  !mbedtls_ecdsa_verify(&grp, digest, 32, &q, &r, &s);
+  mbedtls_mpi_free(&s); mbedtls_mpi_free(&r); mbedtls_ecp_point_free(&q); mbedtls_ecp_group_free(&grp);
+  return ok;
+}
 
 // Arduino would mark a new image good at once; we do it ourselves after the self-test.
 extern "C" bool verifyRollbackLater() { return true; }
@@ -116,7 +130,7 @@ int ota_request(JsonObjectConst b, bool force, std::string& code, std::string& m
   if (!part || size <= 0 || (uint32_t)size > part->size) return no(413, "payload_too_large", "image does not fit");
   if (!force && !tc::newer(version, TANKCTL_FW)) return no(409, "not_newer", "not newer than the running firmware");
   if (!HAVE_KEY) return no(422, "no_release_key", "this firmware was built without a release key");
-  if (sodium_init() < 0 || crypto_sign_verify_detached(signature, digest, 32, OTA_PUBKEY))
+  if (!signed_by_release_key(digest, signature))
     return no(422, "bad_signature", "signature does not match this firmware's release key");
   job.url = url; job.version = version; job.size = size;
   memcpy(job.sha, digest, 32);

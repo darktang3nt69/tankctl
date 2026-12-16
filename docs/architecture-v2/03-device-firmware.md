@@ -215,7 +215,7 @@ Schema reserves `relay.control = { "type": "thermostat", "sensor": "water_temp",
 
 ```
 IDLE → DOWNLOADING (HTTP GET with Range support, 4 KB chunks, SHA-256 streaming)
-     → VERIFYING (size, sha256 matches request; Ed25519 signature over sha256 verified with compiled public key)
+     → VERIFYING (size, sha256 matches request; ECDSA P-256 signature over sha256 verified with compiled public key)
      → WRITTEN (esp_ota_end) → set_boot_partition → REBOOT
      → PENDING_VERIFY (new image running)
          self-test OK within 180 s → esp_ota_mark_app_valid_cancel_rollback() → event ota_applied

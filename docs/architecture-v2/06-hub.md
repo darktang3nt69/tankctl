@@ -382,7 +382,7 @@ When a relay's schedule changes through the hub UI, the hub proposes `ceiling_s 
 ## 8. Fleet operations
 
 ### 8.1 Firmware image store
-Admin uploads a signed image (`.bin` + `.sig`) or CI pushes via API token. Hub verifies the Ed25519 signature with the release public key *before* storing (never distribute unverified images), stores under `/data/firmware/<version>/`, serves via `GET /fw/<version>/tankctl-esp32.bin` (HTTP, Range supported, no auth but unguessable path + the device's signature check; optional per-rollout token query param).
+Admin uploads a signed image (`.bin` + `.sig`) or CI pushes via API token. Hub verifies the ECDSA P-256 signature with the release public key *before* storing (never distribute unverified images), stores under `/data/firmware/<version>/`, serves via `GET /fw/<version>/tankctl-esp32.bin` (HTTP, Range supported, no auth but unguessable path + the device's signature check; optional per-rollout token query param).
 
 ### 8.2 Rollout state machine
 ```
@@ -465,7 +465,7 @@ All jobs are plain asyncio tasks created in lifespan with jittered intervals; ea
 | `TANKCTL_ADMIN_PASSWORD` | — | one-time bootstrap; stored as argon2id hash then ignored |
 | `TANKCTL_TZ` | `Asia/Kolkata` | Water reminders, default for new tanks |
 | `TANKCTL_HUB_URL` | autodetect | Advertised for enrollment/OTA URLs |
-| `TANKCTL_PUBLIC_KEY` | built in | Ed25519 release public key for image verification |
+| `TANKCTL_PUBLIC_KEY` | built in | ECDSA P-256 release public key for image verification |
 | `TANKCTL_NTFY_URL` | `https://ntfy.sh` | Default for new ntfy targets |
 | `TANKCTL_MQTT_URL` | — | Enables HA bridge |
 | `TANKCTL_LOG_LEVEL` | `INFO` | JSON logs |

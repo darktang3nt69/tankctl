@@ -263,12 +263,12 @@ POST {hub}/api/v1/hello
 
 ```json
 { "version": "3.0.1", "url": "http://hub.local:8080/fw/3.0.1/tankctl-esp32.bin",
-  "size": 1148928, "sha256": "…64 hex…", "sig": "…base64 Ed25519 over the raw 32-byte sha256…" }
+  "size": 1148928, "sha256": "…64 hex…", "sig": "…base64 ECDSA P-256 signature (r || s, 64 bytes) over the sha256…" }
 ```
 
 - `202 {state:"downloading"}`; progress via `GET /ota` (`{state, bytes, total, error}`) and `ota_*` events.
 - Device refuses if `size` > partition size, `version` not newer unless `force` (`force` requires an extra header `X-Force: 1` set only by the hub on explicit admin action), or another OTA runs (`409`).
-- The device streams the download, hashes as it writes; at the end compares the sha256, verifies the Ed25519 signature with the compiled public key (Monocypher), then `esp_ota_set_boot_partition`, sends `bye{reason:"ota"}`, reboots.
+- The device streams the download, hashes as it writes; at the end compares the sha256, verifies the ECDSA P-256 signature with the compiled public key (mbedTLS), then `esp_ota_set_boot_partition`, sends `bye{reason:"ota"}`, reboots.
 - The hub serves images over plain HTTP on the LAN (signature, not transport, provides integrity/authenticity).
 - Signing: release key held offline; CI signs. Public key rotation requires a transitional image carrying two keys (documented in 08).
 

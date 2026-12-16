@@ -48,7 +48,7 @@ Full rationale lives in the section noted. IDs are stable; reference them in cod
 | D14 | Alerts evaluated in hub; delivered via ntfy (default) / webhook; no Firebase | 06 |
 | D15 | Water-change schedules, test log, reminders live in hub (no device involvement) | 06 |
 | D16 | Single JSON Schema contract generates device validators, hub models, TS types | 05 |
-| D17 | OTA images are Ed25519-signed; device verifies before boot-partition switch; app rollback enabled; hub stages rollouts | 04, 06 |
+| D17 | OTA images are ECDSA P-256 signed; device verifies before boot-partition switch; app rollback enabled; hub stages rollouts | 04, 06 |
 | D18 | Provisioning by SoftAP captive portal + one-time enrollment code; no credentials baked into firmware | 04 |
 | D19 | Auth: per-device bearer token (device), single admin login (hub); no TLS on device in v1, LAN/VPN-only exposure | 08 |
 | D20 | Optional MQTT/Home Assistant bridge in hub, off the control path | 06 |
