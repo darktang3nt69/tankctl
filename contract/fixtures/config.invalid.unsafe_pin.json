@@ -9,7 +9,7 @@
     {
       "name": "pump",
       "kind": "pump",
-      "gpio": 12,
+      "gpio": 6,
       "coil_active": "LOW",
       "contact": "NC",
       "default_state": "on",

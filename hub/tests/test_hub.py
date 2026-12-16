@@ -133,7 +133,7 @@ class Hub(unittest.TestCase):
         self.assertEqual(r.json()["errors"][0]["pointer"], "/relays/1/gpio")
         c = self.cfg(); self.assertEqual(c["intent"]["rev"], 1)
         self.assertEqual([(x["rev"], x["state"]) for x in self.hub.get("/api/v1/tanks/tank1/config/revs").json()["revs"]], [(2, "rejected"), (1, "applied")])
-        worse = doc(); worse["relays"][0]["gpio"] = 12                          # hub-side schema rejection: no rev burned
+        worse = doc(); worse["relays"][0]["gpio"] = 6                          # hub-side schema rejection: no rev burned
         self.assertEqual(self.put(worse).status_code, 422); self.assertEqual(len(self.hub.get("/api/v1/tanks/tank1/config/revs").json()["revs"]), 2)
 
     def test_drift_device_ahead_adopt(self):

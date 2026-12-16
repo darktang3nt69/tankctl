@@ -42,7 +42,7 @@ class Sim(unittest.TestCase):
         self.assertEqual(self.put(cfg(1)).status_code, 200)                                     # idempotent
         changed = cfg(1); changed["relays"][0]["ceiling_s"] = 3600
         r = self.put(changed); self.assertEqual((r.status_code, r.json()["error"]["code"], r.json()["error"]["details"]["current_rev"]), (409, "stale_rev", 1))
-        bad = cfg(2); bad["relays"][0]["gpio"] = 12
+        bad = cfg(2); bad["relays"][0]["gpio"] = 6
         r = self.put(bad); self.assertEqual(r.status_code, 422)
         self.assertEqual(r.json()["error"]["details"]["errors"][0]["pointer"], "/relays/0/gpio")
         dup = cfg(2); dup["relays"][1]["gpio"] = 26

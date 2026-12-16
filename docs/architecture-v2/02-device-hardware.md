@@ -27,9 +27,10 @@
 | TDS analog in | 34 | ADC1 only; input-only pin |
 | I²C SDA / SCL (DS3231) | 21 / 22 | Default I²C pins |
 | Status LED | 2 | Strapping pin but only drives LED; boot-safe |
-| Reserved / never use | 0, 2(as relay), 5, 12, 15 (strapping); 6–11 (SPI flash); 34–39 (input-only, as outputs) | |
+| Usable with care | 2, 5, 12 (strapping: a relay board pulling 12 high stops the boot; 5 pulses at boot; 2 can block flashing) | The app warns |
+| Reserved / never use | 0 (BOOT button), 1 and 3 (USB serial), 15; 6–11 (SPI flash); 34–39 (input-only, as outputs) | |
 
-Allowed relay output pins compiled into firmware: `{13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33}`. `PUT /config` rejects other pins (`422 pin_not_allowed`). A build flag `TANKCTL_ALLOW_UNSAFE_PINS` exists for bench work only and sets a `unsafe_pins` warning flag in state.
+Allowed relay output pins compiled into firmware: `{2, 4, 5, 12, 13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33}`. `PUT /config` rejects other pins (`422 pin_not_allowed`). A build flag `TANKCTL_ALLOW_UNSAFE_PINS` exists for bench work only and sets a `unsafe_pins` warning flag in state.
 
 ADC note: ADC2 shares with WiFi; TDS must be on ADC1 (GPIO 32–39). GPIO 32/33 used as relay outputs are fine (digital).
 

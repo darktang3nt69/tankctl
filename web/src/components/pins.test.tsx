@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { ConfigDoc } from '@/lib/edit'
 import { ScheduleEditor } from './ScheduleEditor'
@@ -29,4 +29,15 @@ it('offers only analog pins for TDS', () => {
   setup()
   const options = [...screen.getByLabelText('TDS sensor pin').querySelectorAll('option')].map((o) => Number(o.value))
   expect(options).toEqual([32, 33, 34, 35, 36, 39])
+})
+it('offers pins 2, 4, 5 and 12, and warns about the ones read at power-up', () => {
+  cleanup()
+  setup()
+  const options = [...screen.getByLabelText('Light output pin').querySelectorAll('option')].map((o) => Number(o.value))
+  expect(options.slice(0, 4)).toEqual([2, 4, 5, 12])
+  expect(options).not.toContain(6)
+  pick('Light output pin', 4)
+  expect(screen.queryByText(/read at power-up|clicks at power-up/)).toBeNull()
+  pick('Light output pin', 12)
+  expect(screen.getByText(/the board may not start/)).toBeInTheDocument()
 })

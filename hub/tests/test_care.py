@@ -46,7 +46,7 @@ class Care(unittest.TestCase):
         self.online()
         relay = {"type": "relay", "gpio": 26, "coil_active": "LOW", "contact": "NO"}
         self.assertEqual(self.hub.post("/api/v1/tanks/tank1/pintest", json=relay).status_code, 200)
-        self.assertEqual(self.hub.post("/api/v1/tanks/tank1/pintest", json={**relay, "gpio": 5}).status_code, 422)
+        self.assertEqual(self.hub.post("/api/v1/tanks/tank1/pintest", json={**relay, "gpio": 6}).status_code, 422)
         self.assertEqual(self.put(T.doc()).json()["state"], "applied")
         used = self.simget("/api/v1/state") and T.doc()["relays"][0]["gpio"]
         self.assertEqual(self.hub.post("/api/v1/tanks/tank1/pintest", json={**relay, "gpio": used}).status_code, 409)

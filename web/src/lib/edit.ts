@@ -44,7 +44,13 @@ export const feederProblems = (f: FeederDoc) => [
 ]
 
 // mirrors contract/config.schema.json; the temperature probe's pin is fixed there
-export const RELAY_PINS = [13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33]
+export const RELAY_PINS = [2, 4, 5, 12, 13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33]
+/** These three are read while the board powers up, so what is wired to them matters. */
+export const PIN_NOTES: Record<number, string> = {
+  2: 'GPIO 2 is read at power-up: a relay that pulls it high can stop firmware being loaded over USB.',
+  5: 'GPIO 5 clicks at power-up: the relay may switch for a moment each time the board starts.',
+  12: 'GPIO 12 is read at power-up: if the relay board pulls it high, the board may not start at all. Test with a power-cycle before relying on it.',
+}
 export const TDS_PINS = [32, 33, 34, 35, 36, 39]
 const title = (s: string) => (s === 'tds' ? 'TDS' : s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_', ' '))
 

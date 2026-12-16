@@ -76,7 +76,7 @@ int main(int argc, char** argv) {
   CHECK(parse(doc("", "")) && cfg.core.n_sensors == 0);
   CHECK(parse(doc("", ",\"feeder\":{\"gpio\":25,\"angle\":90,\"portions\":2}")));
   CHECK(cfg.feeder.gpio == 25 && cfg.feeder.angle == 90 && cfg.feeder.portions == 2);
-  for (const char* bad : {"{\"gpio\":27,\"angle\":90,\"portions\":1}", "{\"gpio\":12,\"angle\":90,\"portions\":1}",
+  for (const char* bad : {"{\"gpio\":27,\"angle\":90,\"portions\":1}", "{\"gpio\":6,\"angle\":90,\"portions\":1}",
                           "{\"gpio\":25,\"angle\":0,\"portions\":1}", "{\"gpio\":25,\"angle\":181,\"portions\":1}",
                           "{\"gpio\":25,\"angle\":90,\"portions\":6}", "{\"gpio\":25,\"angle\":90}",
                           "{\"gpio\":25,\"angle\":90,\"portions\":1,\"x\":1}", "null"})
@@ -171,7 +171,9 @@ int main(int argc, char** argv) {
     CHECK(!tc::pin_in_use(cfg, 25, true) && tc::pin_in_use(cfg, 26, true));        // the feeder's own pin may be tried as a feeder
     s.replace(s.find("\"start\": 20"), 11, "\"start\": 99");
     CHECK(!parse(s));                                                             // 99 + 90 is past the end of the servo
-    CHECK(tc::is_output_pin(26) && !tc::is_output_pin(5) && !tc::is_output_pin(34));
+    CHECK(tc::is_output_pin(26) && !tc::is_output_pin(34));
+    for (int p : {2, 4, 5, 12}) CHECK(tc::is_output_pin(p));
+    for (int p : {0, 1, 3, 6, 7, 8, 9, 10, 11, 15}) CHECK(!tc::is_output_pin(p));   // button, USB serial, flash chip
   }
 
   // ---- canonical JSON ----

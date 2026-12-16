@@ -41,7 +41,7 @@ fail-safe are never delayed.
 
 ## Wiring
 
-Relay pins come from the config (13, 14, 16-19, 25-27, 32, 33). DS18B20 data on GPIO 23, TDS on an ADC1 pin,
+Relay pins come from the config (2, 4, 5, 12-14, 16-19, 25-27, 32, 33; 2, 5 and 12 are read at power-up, so test a power-cycle). DS18B20 data on GPIO 23, TDS on an ADC1 pin,
 DS3231 on SDA 21 / SCL 22. The DS3231 is optional: without it, schedules wait in fail-safe until NTP answers.
 
 Sensors and the feeder are optional too. A sensor that is not in the config is left out of state, samples and

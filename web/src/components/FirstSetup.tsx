@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { feederProblems, RELAY_PINS, type ConfigDoc, type FeederDoc, type PinTest, type RelayDoc } from '@/lib/edit'
+import { feederProblems, PIN_NOTES, RELAY_PINS, type ConfigDoc, type FeederDoc, type PinTest, type RelayDoc } from '@/lib/edit'
 import { FeederFields } from './FeederFields'
 
 type Wiring = { name: 'light' | 'pump'; label: string; gpio: number; rest: 'on' | 'off'; ceiling_s: number | null }
@@ -52,6 +52,7 @@ export function FirstSetup({ id, tz, saving, onSave, onTry, trying }: { id: stri
                 </label>
               </div>
             )}
+            {r.on && PIN_NOTES[r.pin] && <p className="rounded-lg bg-warning/15 p-3 text-sm text-warning">{PIN_NOTES[r.pin]}</p>}
             {r.on && onTry && <Button type="button" variant="outline" size="lg" className="w-fit" loading={trying === r.pin} onClick={() => onTry({ type: 'relay', gpio: r.pin, coil_active: coil, contact: r.contact })}>Test {r.label.toLowerCase()}</Button>}
           </fieldset>
         ))}

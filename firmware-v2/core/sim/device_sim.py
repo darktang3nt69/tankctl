@@ -123,7 +123,7 @@ class SimDevice:
 
     def pintest(self, body):
         kind, gpio = body.get("type"), body.get("gpio")
-        if kind not in ("relay", "feeder") or gpio not in (13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33):
+        if kind not in ("relay", "feeder") or gpio not in (2, 4, 5, 12, 13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33):
             raise ApiError(422, "validation_failed", "type must be relay or feeder, on an output pin")
         doc = (self.nvs or {}).get("doc", {})
         used = [x["gpio"] for x in doc.get("relays", []) + doc.get("sensors", [])]

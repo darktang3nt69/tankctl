@@ -4,7 +4,7 @@ import { RELAY_ICON } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { daySegments, feederProblems, maxLimitHours, pinChanges, pinProblems, relayProblems, RELAY_PINS, TDS_PINS, type ConfigDoc, type PinTest, type RelayDoc } from '@/lib/edit'
+import { daySegments, feederProblems, maxLimitHours, pinChanges, PIN_NOTES, pinProblems, relayProblems, RELAY_PINS, TDS_PINS, type ConfigDoc, type PinTest, type RelayDoc } from '@/lib/edit'
 import { FeederFields } from './FeederFields'
 import { Confirm } from '@/components/settings'
 import { hhmm, usePrefs } from '@/lib/prefs'
@@ -56,6 +56,7 @@ function RelayEditor({ relay, problems, test, onChange }: { relay: RelayDoc; pro
       <CardContent className="flex flex-col gap-4 p-4">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><Icon className="size-5 text-muted-foreground" aria-hidden />{name}</h2>
         {relay.gpio != null && <PinSelect label={`${name} output pin`} value={relay.gpio} pins={RELAY_PINS} onChange={(gpio) => onChange({ ...relay, gpio })} />}
+        {PIN_NOTES[relay.gpio ?? -1] && <p className="rounded-lg bg-warning/15 p-3 text-sm text-warning">{PIN_NOTES[relay.gpio!]}</p>}
         {test && <Button variant="outline" size="lg" className="w-fit" loading={test.busy} disabled={test.off} onClick={test.run}>Test: turn {name} {test.to} for 3 s</Button>}
         {relay.mode === 'manual' && <p className="rounded-lg bg-warning/15 p-3 text-sm text-warning">Held manually on the device, so the schedule is not being used.</p>}
 
@@ -135,7 +136,7 @@ export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest, o
   const moved = pinChanges(doc, shown)
   const feeder = shown.feeder, feederBad = feeder ? [...pinProblems(shown, 'feeder'), ...feederProblems(feeder)] : []
   const edit = (next: ConfigDoc) => setDraft({ base: draft?.base ?? current, doc: next })
-  const freePin = () => RELAY_PINS.find((p) => ![...shown.relays, ...(shown.sensors ?? [])].some((x) => x.gpio === p)) ?? RELAY_PINS[0]
+  const freePin = () => RELAY_PINS.find((p) => !PIN_NOTES[p] && p !== 4 && ![...shown.relays, ...(shown.sensors ?? [])].some((x) => x.gpio === p)) ?? RELAY_PINS[0]
   const why = stale ? 'Settings changed elsewhere while you were editing. Discard to load them.' : blocked
   useEffect(() => {
     if (!dirty) return

@@ -69,7 +69,7 @@ const char* const ONOFF[] = {"off", "on"};
 const char* const LEVELS[] = {"LOW", "HIGH"};
 const char* const CONTACTS[] = {"NO", "NC"};
 const char* const MODES[] = {"auto", "manual"};
-const uint8_t OUTPUT_PINS[] = {13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33};
+const uint8_t OUTPUT_PINS[] = {2, 4, 5, 12, 13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33};
 
 bool output_pin(JsonVariantConst gpio);
 
