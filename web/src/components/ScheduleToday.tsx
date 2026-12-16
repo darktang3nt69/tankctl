@@ -1,12 +1,13 @@
-/** Today on one time line, a group per tank, so several schedules can be compared at a glance. */
+/** What switches by itself today, per tank: said in words first, then drawn on a midnight-to-midnight line. */
 import { useQueries } from '@tanstack/react-query'
 import { CalendarClock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { RELAY_ICON } from '@/components/icons'
 import { api } from '@/lib/api'
 import { daySegments } from '@/lib/edit'
-import { usePrefs } from '@/lib/prefs'
-import { nextChangeText } from '@/lib/present'
+import { hhmm, usePrefs } from '@/lib/prefs'
+import { nextChangeText, relayKind } from '@/lib/present'
 import { tankNow } from '@/lib/schedule'
 import type { TankView } from '@/lib/status'
 
@@ -15,48 +16,66 @@ const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:$
 
 export function ScheduleToday({ tanks }: { tanks: TankView[] }) {
   const [prefs] = usePrefs()
+  const at = (m: number) => hhmm(hm(m), prefs.clock)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(i) }, [])
   const configs = useQueries({ queries: tanks.map((t) => ({ queryKey: ['config', t.id], queryFn: () => api.config(t.id) })) })
   return (
     <section aria-labelledby="today" className="rounded-2xl bg-card p-4 shadow-surface ring-1 ring-foreground/6">
-      <h2 id="today" className="flex items-center gap-2 text-xs font-semibold tracking-wider text-primary uppercase"><CalendarClock className="size-4" aria-hidden />Today's schedule</h2>
-      <div className="divide-y">
+      <h2 id="today" className="flex items-center gap-2 text-base font-semibold"><CalendarClock className="size-5 text-primary" aria-hidden />Today's timers</h2>
+      <p className="text-sm text-muted-foreground">When each tank switches things on and off by itself.</p>
+      <div className="mt-3 flex flex-col gap-3">
         {tanks.map((t, i) => {
           const clock = t.state?.time.trusted ? tankNow(t.state.time.local, now) : null
           const rows = (configs[i].data?.intent?.doc.relays ?? []).filter((r) => r.schedule?.windows?.length)
+          const link = 'flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60'
           return (
-            <div key={t.id} role="group" aria-label={t.name} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:gap-4">
-              <div className="flex items-center justify-between gap-3 sm:w-36 sm:shrink-0 sm:flex-col sm:items-start sm:gap-0">
-                <p className="min-w-0 text-sm font-semibold break-words">{t.name}</p>
-                <Link to={`/tanks/${t.id}/schedule`} aria-label={`Edit ${t.name} schedule`} className="rounded text-xs font-medium text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60">Edit</Link>
+            <div key={t.id} role="group" aria-label={t.name} className="rounded-xl bg-muted/50 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <p className="min-w-0 font-semibold break-words">{t.name}</p>
+                {rows.length > 0 && <Link to={`/tanks/${t.id}/schedule`} aria-label={`Change times for ${t.name}`} className={`${link} -my-2 text-primary hover:underline`}>Change times</Link>}
               </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                {!configs[i].isPending && rows.length === 0 && <p className="text-sm text-muted-foreground">Nothing scheduled</p>}
-                {rows.length > 0 && !clock && <p className="text-sm text-warning">The tank's clock is not trusted, so today's times cannot be shown.</p>}
-                {clock && rows.map((r) => {
-                  const segs = daySegments(r.schedule!.windows, clock.dow)
-                  return (
-                    <div key={r.name} className="grid grid-cols-[4rem_1fr] items-center gap-x-3 gap-y-1 md:grid-cols-[4rem_1fr_9rem]">
-                      <span className="truncate text-sm">{cap(r.name)}</span>
-                      <div role="img" aria-label={segs.length ? `${cap(r.name)} on ${segs.map(([a, b]) => `${hm(a)} to ${hm(b)}`).join(', ')}` : `${cap(r.name)} off all day`} className="relative h-3 rounded-full bg-muted">
-                        {segs.map(([a, b]) => <span key={a} className="absolute inset-y-0 rounded-full bg-primary/80" style={{ left: `${a / 14.4}%`, width: `${(b - a) / 14.4}%` }} />)}
-                        <span aria-hidden className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground" style={{ left: `${clock.sod / 864}%` }} />
+              {!configs[i].isPending && rows.length === 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-muted-foreground">No on or off times yet. Nothing switches by itself.</p>
+                  <Link to={`/tanks/${t.id}/schedule`} aria-label={`Set times for ${t.name}`} className={`${link} bg-primary text-primary-foreground hover:bg-primary/90`}>Set times</Link>
+                </div>
+              )}
+              {rows.length > 0 && !clock && <p className="text-sm text-warning">The tank does not know the time yet, so today's timers cannot be shown.</p>}
+              {clock && rows.length > 0 && (
+                <div className="mt-2 flex flex-col gap-3">
+                  {rows.map((r) => {
+                    const segs = daySegments(r.schedule!.windows, clock.dow)
+                    const times = segs.length ? `On from ${segs.map(([a, b]) => `${at(a)} to ${at(b)}`).join(' and ')}` : 'Off all day today'
+                    const next = nextChangeText(r.schedule!.windows, clock.sod, clock.dow, prefs.clock)?.replace('Next: on', 'Turns on').replace('Next: off', 'Turns off')
+                    const Icon = RELAY_ICON[relayKind(r.name)]
+                    return (
+                      <div key={r.name} className="flex flex-col gap-1.5">
+                        <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                          <span className="flex items-center gap-1.5 self-center font-medium"><Icon className="size-4 text-primary" aria-hidden />{cap(r.name)}</span>
+                          <span>{times}</span>
+                          <span className="ml-auto text-muted-foreground">{next}</span>
+                        </div>
+                        <div aria-hidden className="relative h-4 rounded-full bg-background">
+                          {segs.map(([a, b]) => <span key={a} className="absolute inset-y-0 rounded-full bg-primary" style={{ left: `${a / 14.4}%`, width: `${(b - a) / 14.4}%` }} />)}
+                          {[25, 50, 75].map((x) => <span key={x} className="absolute inset-y-0 w-px bg-foreground/15" style={{ left: `${x}%` }} />)}
+                          <span className="absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full bg-foreground ring-2 ring-card" style={{ left: `${clock.sod / 864}%` }} />
+                        </div>
                       </div>
-                      <span className="col-start-2 text-xs text-muted-foreground md:col-start-auto md:text-right">{nextChangeText(r.schedule!.windows, clock.sod, clock.dow, prefs.clock)}</span>
-                    </div>
-                  )
-                })}
-              </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           )
         })}
       </div>
-      {/* the hour marks line up with the bars above: same name and note columns */}
-      <div aria-hidden className="flex gap-4">
-        <span className="hidden w-36 shrink-0 sm:block" />
-        <div className="grid flex-1 grid-cols-[4rem_1fr] gap-x-3 md:grid-cols-[4rem_1fr_9rem]"><span /><span className="flex justify-between font-mono text-xs text-muted-foreground"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></span></div>
-      </div>
+      {tanks.some((t, i) => t.state?.time.trusted && configs[i].data?.intent?.doc.relays.some((r) => r.schedule?.windows?.length)) && (
+        <div aria-hidden className="mt-2 px-3">
+          <div data-testid="hours" className="flex justify-between text-xs text-muted-foreground"><span>Midnight</span><span>{at(360)}</span><span>Noon</span><span>{at(1080)}</span><span>Midnight</span></div>
+          <p className="mt-1 text-xs text-muted-foreground">Coloured means on. The white mark is now.</p>
+        </div>
+      )}
     </section>
   )
 }

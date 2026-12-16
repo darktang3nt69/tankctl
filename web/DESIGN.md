@@ -96,5 +96,5 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 
 - Dark first. Surfaces: page `#0A0F14`, sidebar `#101820`, panel `#151F28`, interactive `#1C2933`. Accent teal `#36D6C3`; charts aqua `#55B8E8`. `#6F7D89` is not used for text: it fails contrast on panels.
 - Geist and Geist Mono, self-hosted, tabular numerals everywhere.
-- Overview is all tanks: a compact card each (readings, switches, alerts, last heard), then one Today's schedule panel with a group per tank on a shared 24 h line. Detail, history and activity live on the tank page. Only what a tank reports.
+- Overview is all tanks: a compact card each (readings, switches, alerts, last heard), then one Today's timers panel: per tank, each timer in words and on a midnight-to-midnight line, or a Set times button when it has none. Detail, history and activity live on the tank page. Only what a tank reports.
 - Stopping a pump, air or heater from a switch asks first.
