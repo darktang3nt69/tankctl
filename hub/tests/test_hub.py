@@ -188,7 +188,7 @@ class Hub(unittest.TestCase):
 
     def test_reconnect_after_device_restart(self):
         self.online(); self.put(doc())
-        self.sim.stop(); wait(lambda: self.status() in ("connecting", "offline"), "drop")
+        self.sim.stop(); wait(lambda: self.status() in ("connecting", "offline"), "drop", 15)     # one request in flight may take the hub 8 s to give up on
         wait(lambda: self.status() == "offline", "offline after grace")
         self.sim.start(); wait(lambda: self.status() == "online", "back online")
         n = [e for e in self.hub.get("/api/v1/tanks/tank1/events").json()["events"] if e["type"] == "device_online"]; self.assertGreaterEqual(len(n), 2)
