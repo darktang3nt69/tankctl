@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { TankTile } from './TankTile'
 import type { TankView } from '@/lib/status'
 
-const api = vi.hoisted(() => ({ config: vi.fn(async (id: string) => ({ intent: { doc: { relays: id === 'a' ? [{ name: 'light', schedule: { windows: [{ on: '09:00', off: '21:00', days: 127 }] } }] : [{ name: 'light', schedule: null }] } } })), override: vi.fn(async () => ({})), cancel: vi.fn(async () => ({})) }))
+const api = vi.hoisted(() => ({ config: vi.fn(async (id: string) => ({ intent: { doc: { relays: id === 'a' ? [{ name: 'light', schedule: { windows: [{ on: '09:00', off: '21:00', days: 127 }] } }] : [{ name: 'light', schedule: null }], feeder: id === 'c' ? { gpio: 25 } : undefined } } })), override: vi.fn(async () => ({})), cancel: vi.fn(async () => ({})), care: vi.fn(async () => ({ feed: { relays: ['pump'], minutes: 10 }, maintenance: { relays: ['pump'], minutes: 60, schedule: null }, active: null })), startCare: vi.fn(async () => ({})), stopCare: vi.fn(async () => ({})) }))
 vi.mock('@/lib/api', () => ({ api }))
 afterEach(cleanup)
 
@@ -27,4 +27,18 @@ it('shows each tank its own timers inside its card', async () => {
   expect(pond.getByRole('link', { name: 'Change times for Pond' })).toHaveAttribute('href', '/tanks/a/schedule')
   expect(await reef.findByRole('link', { name: 'Set times for Reef' })).toBeInTheDocument()
   expect(reef.queryByText(/^On \d/)).toBeNull()
+})
+
+it('feeds from the card only where there is a feeder', async () => {
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{[tank('a', 'Pond', 24), tank('c', 'Tub', 25)].map((t) => <TankTile key={t.id} t={t} />)}</MemoryRouter></QueryClientProvider>)
+  const tub = within(screen.getByRole('article', { name: 'Tub' }))
+  fireEvent.click(await tub.findByRole('button', { name: 'Feed now: pump off 10 min' }))
+  await waitFor(() => expect(api.startCare).toHaveBeenCalledWith('c', 'feed'))
+  expect(within(screen.getByRole('article', { name: 'Pond' })).queryByRole('button', { name: /^Feed/ })).toBeNull()
+})
+it('a manual switch with no timer goes back to normal, not to a schedule', () => {
+  const t = tank('b', 'Reef', 26)
+  t.state!.relays = { light: { on: true, reason: 'override', latched: false, override: { state: 'on', ttl_s: 3600 } as never } }
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><TankTile t={t} /></MemoryRouter></QueryClientProvider>)
+  expect(screen.getByRole('button', { name: 'Light back to normal' })).toHaveTextContent('Back to normal')
 })

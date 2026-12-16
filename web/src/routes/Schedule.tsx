@@ -46,7 +46,7 @@ export function Schedule() {
       {intent ? <ScheduleEditor doc={intent.doc} blocked={blocked} saving={save.isPending} onSave={(doc) => save.mutate(doc)} relays={t?.state?.relays} onTest={(name, to) => test.mutate({ name, to })} testing={test.isPending ? test.variables.name : undefined} onTry={(b) => tryPin.mutate(b)} trying={tryPin.isPending ? tryPin.variables.gpio : undefined} />
         : !config.error && !blocked && !config.data?.device_rev ? <FirstSetup id={id} tz={posixTz(new Date().getTimezoneOffset())} saving={save.isPending} onSave={(doc) => save.mutate(doc)} onTry={(b) => tryPin.mutate(b)} trying={tryPin.isPending ? tryPin.variables.gpio : undefined} />
         : <p className="text-sm text-muted-foreground">{config.error ? `Could not load settings: ${config.error.message}` : blocked ?? 'This tank has no settings on the hub yet. Check the tank page.'}</p>}
-      {care.data && <CareSettings id={id} care={care.data} relays={Object.keys(t?.state?.relays ?? {})} />}
+      {care.data && <CareSettings id={id} care={care.data} relays={Object.keys(t?.state?.relays ?? {})} feeder={!!config.data?.intent?.doc.feeder} />}
     </div>
   )
 }

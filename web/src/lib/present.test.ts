@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeEvent, leftText, nextChangeText, reasonText, relayKind, trend, verdict } from './present'
+import { describeEvent, leftText, nextChangeText, reasonText, relayKind, trend, verdict, usefulRules } from './present'
 import type { TankView } from './status'
 
 const light = [{ on: '14:00', off: '20:00', days: 127 }]
@@ -81,4 +81,16 @@ describe('describeEvent: notes', () => {
 
 describe('describeEvent: address change', () => {
   it('says where the device moved', () => expect(describeEvent({ type: 'address_changed', data: { from: 'http://a', to: 'http://b' } })).toEqual({ title: 'Device moved to a new address', detail: 'http://b', tone: 'normal' }))
+})
+
+describe('alert rules worth showing', () => {
+  const rules = [{ type: 'temp_range' }, { type: 'tds_range' }, { type: 'sensor_invalid' }, { type: 'device_offline' }]
+  it('drops the ones no tank has a sensor for', () => {
+    expect(usefulRules(rules, [{ state: { sensors: {} } }]).map((r) => r.type)).toEqual(['device_offline'])
+    expect(usefulRules(rules, [{ state: { sensors: {} } }, { state: { sensors: { water_temp: {} } } }]).map((r) => r.type)).toEqual(['temp_range', 'sensor_invalid', 'device_offline'])
+  })
+  it('keeps everything while a tank has not said what it has', () => {
+    expect(usefulRules(rules, [{ state: null }])).toHaveLength(4)
+    expect(usefulRules(rules, [])).toHaveLength(4)
+  })
 })

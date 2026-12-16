@@ -9,6 +9,14 @@ from fastapi.responses import JSONResponse
 LIMITS = {"feed": 60, "maintenance": 240}                      # longest window, minutes
 DEFAULTS = {"feed": {"relays": ["pump"], "minutes": 10}, "maintenance": {"relays": ["pump"], "minutes": 60, "schedule": None}}
 LATE_S = 6 * 3600
+FEED_GRACE_S = 600                                             # a feeding later than this is skipped: better hungry than fed twice
+HHMM = r"([01]\d|2[0-3]):[0-5]\d"
+
+def slot_before(hhmm, utc_offset_min, now):
+    """When this time of day last came round (epoch seconds)."""
+    h, m = map(int, hhmm.split(":"))
+    want = h * 3600 + m * 60 - utc_offset_min * 60
+    return int((now - want) // 86400 * 86400 + want)
 
 def due(s, now, reminded):
     """The local date (YYYY-MM-DD) to remind for, or None. Weeks are counted from the week the schedule was saved.
@@ -29,11 +37,16 @@ def check(kind, c):
     if not (isinstance(relays, list) and relays and all(isinstance(r, str) and re.fullmatch(r"\w{1,32}", r) for r in relays)): return f"{kind}: choose at least one relay"
     if type(minutes) is not int or not 1 <= minutes <= LIMITS[kind]: return f"{kind}: minutes must be 1 to {LIMITS[kind]}"
     out = {"relays": list(dict.fromkeys(relays)), "minutes": minutes}
+    if kind == "feed" and "times" in c:
+        times, off = c["times"], c.get("utc_offset_min", 0)
+        if not (isinstance(times, list) and len(times) <= 6 and all(isinstance(t, str) and re.fullmatch(HHMM, t) for t in times)): return "give at most 6 feeding times as HH:MM"
+        if type(off) is not int or not -840 <= off <= 840: return "bad time zone offset"
+        out["times"], out["utc_offset_min"] = sorted(set(times)), off
     if kind == "maintenance":
         s = c.get("schedule")
         if s is not None:
             if not (isinstance(s, dict) and type(s.get("days")) is int and 1 <= s["days"] <= 127): return "choose at least one day"
-            if not (isinstance(s.get("time"), str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", s["time"])): return "time must be HH:MM"
+            if not (isinstance(s.get("time"), str) and re.fullmatch(HHMM, s["time"])): return "time must be HH:MM"
             if type(s.get("every_weeks")) is not int or not 1 <= s["every_weeks"] <= 12: return "weeks must be 1 to 12"
             if type(s.get("utc_offset_min")) is not int or not -840 <= s["utc_offset_min"] <= 840: return "bad time zone offset"
             s = {k: s[k] for k in ("days", "time", "every_weeks", "utc_offset_min")}
@@ -82,19 +95,19 @@ def register(app, hub, B, conn_or_404, err):
         if s := clean["maintenance"]["schedule"]:
             old = d["maintenance"].get("schedule")
             s["since"] = old["since"] if old and old["every_weeks"] == s["every_weeks"] else time.time()      # editing the time keeps which week is "on"
+        feeding = lambda f: (f.get("times", []), f.get("utc_offset_min", 0))
+        if feeding(clean["feed"]) != feeding(d["feed"]): d["feed_since"] = time.time()                           # a time set just now never fires for earlier today
         st.set_care(id, {**d, **clean}); return view(id)
 
-    @app.post(B + "/tanks/{id}/care/start")
-    async def start(id: str, request: Request):
-        kind = (await request.json()).get("kind"); c = conn_or_404(id)
-        if kind not in LIMITS: return err(422, "validation_failed", "kind must be feed or maintenance")
+    async def run(c, id, kind, source):
+        """Start a window. Returns the error response, or None when it is running."""
         async with c.lock:
             d = load(id); a = d["active"]
             if a and a["until"] > time.time() and a["kind"] != kind: return err(409, "busy", f"{a['kind']} is still running; finish it first")
-            cfg, run = d[kind], uuid.uuid4().hex[:8]
+            cfg, run_id = d[kind], uuid.uuid4().hex[:8]
             done = []
             for r in cfg["relays"]:
-                try: res = await c.call("POST", f"/relays/{r}/override", json={"state": "off", "ttl_s": cfg["minutes"] * 60, "id": f"{kind}-{run}-{r}"})
+                try: res = await c.call("POST", f"/relays/{r}/override", json={"state": "off", "ttl_s": cfg["minutes"] * 60, "id": f"{kind}-{run_id}-{r}"})
                 except Exception: await cancel(c, done); return err(503, "device_unreachable", f"{id} is {c.status}")
                 if res.status_code >= 400:
                     await cancel(c, done); return JSONResponse(res.json(), status_code=res.status_code)
@@ -107,9 +120,41 @@ def register(app, hub, B, conn_or_404, err):
                 except Exception: fed = False
             d["active"] = {"kind": kind, "until": int(time.time()) + cfg["minutes"] * 60, "relays": done, "fed": fed}; st.set_care(id, d)
             if kind == "maintenance": hub.engine.maint.add(id)                    # water changes upset the readings; do not page anyone for that
-            st.add_event(id, 0, None, now_iso(), "care_started", {"kind": kind, "relays": done, "minutes": cfg["minutes"]}, "user")
+            st.add_event(id, 0, None, now_iso(), "care_started", {"kind": kind, "relays": done, "minutes": cfg["minutes"]}, source)
         hub.bus.publish(id, "care", {"active": d["active"]})
-        return view(id)
+
+    @app.post(B + "/tanks/{id}/care/start")
+    async def start(id: str, request: Request):
+        kind = (await request.json()).get("kind"); c = conn_or_404(id)
+        if kind not in LIMITS: return err(422, "validation_failed", "kind must be feed or maintenance")
+        return await run(c, id, kind, "user") or view(id)
+
+    def tell(t, type, name, message, data):
+        st.add_event(t["id"], 0, None, now_iso(), type, data, "hub")
+        n = {"kind": "firing", "tank_id": t["id"], "tank_name": t["name"] or t["id"], "message": message, "ts": int(time.time()),
+             "rule": {"id": 0, "name": name, "type": type, "severity": "info", "notify_targets": None}}
+        task = asyncio.create_task(hub.notifier.dispatch(n)); hub.tasks.add(task); task.add_done_callback(hub.tasks.discard)
+    def missed(t, reason): tell(t, "feed_missed", "Feeding missed", f"A feeding was missed: {reason}.", {"reason": reason})
+
+    async def auto_feed(c, t):
+        failed = await run(c, t["id"], "feed", "hub")
+        a = load(t["id"])["active"]
+        if failed: missed(t, "the tank did not answer" if failed.status_code == 503 else "the tank refused")
+        elif not a or a.get("fed") is not True: missed(t, "the feeder did not respond")
+
+    def feed_times(t, d, now):
+        a = d["active"]; marks = d.get("fed_slots", {})
+        for hhmm in d["feed"].get("times", []):
+            slot = slot_before(hhmm, d["feed"].get("utc_offset_min", 0), now)
+            if marks.get(hhmm) == slot or slot < d.get("feed_since", 0) or now - slot >= LATE_S: continue
+            c = hub.conns.get(t["id"]); late = now - slot >= FEED_GRACE_S
+            if not late and not (a and a["until"] > now) and not (c and c.status in ("online", "degraded")): continue      # may still come back in time
+            d["fed_slots"] = marks = {**marks, hhmm: slot}; st.set_care(t["id"], d)                                      # marked before trying: never twice
+            if a and a["until"] > now and a["kind"] == "feed": continue                                                  # someone is feeding right now
+            if a and a["until"] > now: missed(t, "maintenance was running")
+            elif late: missed(t, "the tank or the hub was not reachable in time")
+            else:
+                task = asyncio.create_task(auto_feed(c, t)); hub.tasks.add(task); task.add_done_callback(hub.tasks.discard)
 
     @app.post(B + "/tanks/{id}/care/stop")
     async def stop(id: str):
@@ -131,10 +176,8 @@ def register(app, hub, B, conn_or_404, err):
             s = d["maintenance"].get("schedule")
             if s and (day := due(s, now, d["reminded"])):
                 d["reminded"] = day; st.set_care(t["id"], d)
-                st.add_event(t["id"], 0, None, now_iso(), "maintenance_due", {}, "hub")
-                n = {"kind": "firing", "tank_id": t["id"], "tank_name": t["name"] or t["id"], "message": "Maintenance is due today.", "ts": int(now),
-                     "rule": {"id": 0, "name": "Maintenance due", "type": "maintenance", "severity": "info", "notify_targets": None}}
-                task = asyncio.create_task(hub.notifier.dispatch(n)); hub.tasks.add(task); task.add_done_callback(hub.tasks.discard)
+                tell(t, "maintenance_due", "Maintenance due", "Maintenance is due today.", {})
+            feed_times(t, d, now)
     hub.care_tick = tick
 
 def now_iso(): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())

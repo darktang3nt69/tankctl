@@ -14,7 +14,7 @@ CONFIG = {"schema": 1, "rev": 1, "device": {"id": "tank1", "tz": "IST-5:30"},
                       "ceiling_s": 57600, "mode": "auto", "schedule": {"windows": [{"on": "09:00", "off": "21:00", "days": 127}]}},
                      {"name": "pump", "kind": "pump", "gpio": 27, "coil_active": "LOW", "contact": "NC", "default_state": "on", "fail_safe": "on",
                       "ceiling_s": None, "mode": "auto", "schedule": None}],
-          "sensors": [{"id": "water_temp", "kind": "ds18b20", "gpio": 23}]}
+          "sensors": [{"id": "water_temp", "kind": "ds18b20", "gpio": 23}], "feeder": {"gpio": 25, "angle": 60, "portions": 1}}
 
 def serve(app, port):
     s = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))

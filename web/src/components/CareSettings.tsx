@@ -8,20 +8,21 @@ import { api, type Care, type CareKind } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']                    // bit0 = Monday, as in light schedules
-const WINDOWS = [['feed', 'Feed button', 60], ['maintenance', 'Maintenance', 240]] as const
+const WINDOWS = [['feed', 'Feeding', 60], ['maintenance', 'Maintenance', 240]] as const
 
-export function CareSettings({ id, care, relays }: { id: string; care: Care; relays: string[] }) {
+export function CareSettings({ id, care, relays, feeder }: { id: string; care: Care; relays: string[]; feeder?: boolean }) {
   const qc = useQueryClient()
   const [draft, setDraft] = useState<Pick<Care, 'feed' | 'maintenance'>>({ feed: care.feed, maintenance: care.maintenance })
   const [dirty, setDirty] = useState(false)
   const change = (kind: CareKind, patch: object) => { setDraft((d) => ({ ...d, [kind]: { ...d[kind], ...patch } })); setDirty(true) }
   const sched = draft.maintenance.schedule
   const save = useMutation({
-    mutationFn: () => api.saveCare(id, { ...draft, maintenance: { ...draft.maintenance, schedule: sched && { ...sched, utc_offset_min: -new Date().getTimezoneOffset() } } }),
+    mutationFn: () => api.saveCare(id, { feed: { ...draft.feed, ...(draft.feed.times && { utc_offset_min: -new Date().getTimezoneOffset() }) }, maintenance: { ...draft.maintenance, schedule: sched && { ...sched, utc_offset_min: -new Date().getTimezoneOffset() } } }),
     onSuccess: () => { setDirty(false); toast.success('Saved'); void qc.invalidateQueries({ queryKey: ['care', id] }) },
     onError: (e) => toast.error(e.message),
   })
-  const bad = WINDOWS.some(([k, , max]) => !draft[k].relays.length || !(draft[k].minutes >= 1 && draft[k].minutes <= max)) || (!!sched && (!sched.days || !sched.time))
+  const times = draft.feed.times ?? []
+  const bad = times.includes('') || WINDOWS.some(([k, , max]) => !draft[k].relays.length || !(draft[k].minutes >= 1 && draft[k].minutes <= max)) || (!!sched && (!sched.days || !sched.time))
   const submit = (e: FormEvent) => { e.preventDefault(); if (!bad && !save.isPending) save.mutate() }
   const check = 'flex min-h-11 cursor-pointer items-center gap-2 text-sm'
   return (
@@ -39,6 +40,19 @@ export function CareSettings({ id, care, relays }: { id: string; care: Care; rel
           <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">{title}: minutes (up to {max})
             <Input type="number" min={1} max={max} className="h-11 w-32 font-mono text-foreground" value={draft[kind].minutes || ''} onChange={(e) => change(kind, { minutes: Math.trunc(Number(e.target.value)) })} />
           </label>
+          {kind === 'feed' && feeder && (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium">Feed automatically, every day</p>
+              {times.map((v, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <Input type="time" aria-label={`Feeding time ${i + 1}`} className="h-11 w-36 font-mono" value={v} onChange={(e) => change('feed', { times: times.map((x, j) => (j === i ? e.target.value : x)) })} />
+                  <Button type="button" variant="ghost" size="lg" aria-label={`Remove feeding time ${i + 1}`} onClick={() => change('feed', { times: times.filter((_, j) => j !== i) })}>Remove</Button>
+                </div>
+              ))}
+              {times.length < 6 && <Button type="button" variant="outline" className="w-fit" onClick={() => change('feed', { times: [...times, ''] })}>Add a feeding time</Button>}
+              <p className="text-sm text-muted-foreground">Works like pressing Feed. The hub has to be running and able to reach the tank; a time more than 10 minutes late is skipped, and you get a message.</p>
+            </div>
+          )}
           {kind === 'maintenance' && (
             <>
               <label className={check}><input type="checkbox" className="size-4 accent-primary" checked={!!sched}

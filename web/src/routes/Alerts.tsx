@@ -8,6 +8,7 @@ import { TempLimits, type Params } from '@/components/alerts'
 import { Loading } from '@/components/bits'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
+import { usefulRules } from '@/lib/present'
 import { api } from '@/lib/api'
 import { usePrefs } from '@/lib/prefs'
 import { cn } from '@/lib/utils'
@@ -23,6 +24,7 @@ export function Alerts() {
   const active = useQuery({ queryKey: ['alerts'], queryFn: api.alerts, refetchInterval: 15_000 })
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const targets = useQuery({ queryKey: ['targets'], queryFn: api.targets })
+  const tanks = useQuery({ queryKey: ['tanks'], queryFn: api.tanks })
   const refresh = (key: string) => () => void qc.invalidateQueries({ queryKey: [key] })
   const fail = (e: Error) => toast.error(e.message)
   const ack = useMutation({ mutationFn: api.ack, onSuccess: () => toast.success('Acknowledged'), onSettled: refresh('alerts'), onError: fail })
@@ -41,6 +43,7 @@ export function Alerts() {
   if (active.isPending || rules.isPending || targets.isPending) return <Loading />
   const error = active.error ?? rules.error ?? targets.error
   if (error && !(active.data && rules.data && targets.data)) return <p role="alert" className="text-destructive">Could not load alerts: {error.message}</p>
+  const shown = usefulRules(rules.data!.rules, tanks.data?.tanks ?? [])
   const firing = active.data!.active.filter((a) => a.state === 'firing')
   return (
     <div className="flex flex-col gap-8">
@@ -67,7 +70,7 @@ export function Alerts() {
       <section aria-labelledby="rules">
         <h2 id="rules" className="mb-3 flex items-center gap-2 text-lg font-semibold"><AlertTriangle className="size-5 text-muted-foreground" aria-hidden />What to watch</h2>
         <ul className="divide-y rounded-2xl bg-card ring-1 ring-foreground/10">
-          {rules.data!.rules.map((r) => (
+          {shown.map((r) => (
             <li key={r.id} className="flex flex-col gap-3 px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <div><p className={cn('text-sm font-medium', !r.enabled && 'text-muted-foreground')}>{r.name}</p><p className="text-xs capitalize text-muted-foreground">{r.severity}</p></div>
@@ -78,6 +81,8 @@ export function Alerts() {
           ))}
         </ul>
       </section>
+
+      {shown.length < rules.data!.rules.length && <p className="-mt-6 text-sm text-muted-foreground">Water sensor alerts are hidden: no tank has that sensor fitted.</p>}
 
       {changed > 0 && (
         <div className="sticky bottom-14 flex flex-wrap items-center justify-end gap-3 border-t bg-background py-3 lg:bottom-0">

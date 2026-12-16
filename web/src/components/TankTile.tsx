@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { readings } from '@/components/bits'
 import { Equipment } from '@/components/Equipment'
 import { StaleNote, StatusBadge } from '@/components/StatusBadge'
+import { CareBar } from '@/components/CareBar'
 import { Water } from '@/components/Water'
 import { api } from '@/lib/api'
 import { daySegments } from '@/lib/edit'
@@ -63,7 +64,8 @@ export function TankTile({ t }: { t: TankView }) {
       <div className="flex flex-1 flex-col gap-2 p-3">
         {t.alerts?.map((a) => <p key={`${a.rule.id}/${a.subject}`} className="flex gap-2 rounded-lg bg-destructive/10 p-2 text-sm text-destructive"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{a.message}</p>)}
         <StaleNote conn={c} lastSeen={t.last_seen} />
-        <Equipment t={t} under={(name) => (clock && windows(name).length > 0 ? <DayBar windows={windows(name)} sod={clock.sod} dow={clock.dow} clock={prefs.clock} /> : null)} />
+        {!!config.data?.intent?.doc.feeder && <CareBar id={t.id} disabled={c.stale} compact />}
+        <Equipment t={t} timed={(name) => windows(name).length > 0} under={(name) => (clock && windows(name).length > 0 ? <DayBar windows={windows(name)} sod={clock.sod} dow={clock.dow} clock={prefs.clock} /> : null)} />
         {names.length > 0 && !config.isPending && (
           <Link to={`/tanks/${t.id}/schedule`} aria-label={`${timed ? 'Change' : 'Set'} times for ${t.name}`} className="flex min-h-9 w-fit items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60">
             <CalendarClock className="size-4" aria-hidden />{timed ? 'Change times' : 'No timers yet. Set times'}

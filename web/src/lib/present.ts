@@ -51,6 +51,7 @@ export function describeEvent({ type, data }: { type: string; data: Record<strin
     case 'ota_failed': return out('Update failed', `${data.version ?? ''}: ${data.reason ?? ''}`, 'critical')
     case 'ota_applied': return out('Firmware installed', String(data.version ?? ''))
     case 'ota_rolled_back': return out('Firmware rolled back by itself', 'The new version failed its self-check', 'critical')
+    case 'feed_missed': return out('Feeding missed', String(data.reason ?? ''), 'warning')
     case 'maintenance_due': return out('Maintenance is due', '', 'warning')
     case 'note': return out(NOTE_KINDS[String(data.kind)] ?? 'Note', String(data.text ?? ''))
     default: return out(cap(type))
@@ -90,4 +91,10 @@ export function trend(samples: Sample[], key: 'water_temp' | 'tds', conv: (n: nu
   const t0 = s[0].ts, span = s[s.length - 1].ts - t0 || 1, round = (n: number) => Math.round(n * 10) / 10
   const points = s.map((p) => `${round(((p.ts - t0) / span) * 100)},${round(high === low ? 12 : 23 - ((p.v - low) / (high - low)) * 22)}`).join(' ')
   return { points, low, high }
+}
+
+const NEEDS: Record<string, string[]> = { temp_range: ['water_temp'], tds_range: ['tds'], sensor_invalid: ['water_temp', 'tds'] }
+/** Alert rules some tank can actually trigger. A tank that has not reported yet counts as able to. */
+export function usefulRules<R extends { type: string }>(rules: R[], tanks: { state?: { sensors?: object } | null }[]) {
+  return rules.filter((r) => !NEEDS[r.type] || !tanks.length || tanks.some((t) => !t.state?.sensors || NEEDS[r.type].some((k) => k in t.state!.sensors!)))
 }

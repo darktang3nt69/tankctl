@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { CareBar } from './CareBar'
@@ -29,4 +29,25 @@ it('saves the chosen relays and a weekly reminder', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Sat' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save feed and maintenance' }))
   await waitFor(() => expect(api.saveCare).toHaveBeenCalledWith('t1', expect.objectContaining({ maintenance: expect.objectContaining({ schedule: expect.objectContaining({ days: 96, time: '10:00', every_weeks: 1 }) }) })))
+})
+it('sets the times the tank is fed by itself', async () => {
+  cleanup()
+  show(<CareSettings id="t1" care={base} relays={['pump']} feeder />)
+  fireEvent.click(screen.getByRole('button', { name: 'Add a feeding time' }))
+  fireEvent.change(screen.getByLabelText('Feeding time 1'), { target: { value: '18:30' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save feed and maintenance' }))
+  await waitFor(() => expect(api.saveCare).toHaveBeenLastCalledWith('t1', expect.objectContaining({ feed: expect.objectContaining({ times: ['18:30'], utc_offset_min: -new Date().getTimezoneOffset() }) })))
+})
+it('offers no feeding times on a tank without a feeder', () => {
+  cleanup()
+  show(<CareSettings id="t1" care={base} relays={['pump']} />)
+  expect(screen.queryByRole('button', { name: 'Add a feeding time' })).toBeNull()
+})
+it('on a card shows only Feed, and when the tank is fed by itself', async () => {
+  cleanup()
+  api.care.mockResolvedValue({ ...base, feed: { ...base.feed, times: ['09:00', '18:00'] } })
+  show(<CareBar id="t1" disabled={false} compact />)
+  expect(await screen.findByRole('button', { name: 'Feed now: pump off 10 min' })).toBeInTheDocument()
+  expect(screen.getByText('Fed automatically at 09:00 and 18:00')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /maintenance/i })).toBeNull()
 })

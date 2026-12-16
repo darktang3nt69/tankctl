@@ -74,7 +74,7 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
           ) : (
             <Button size="lg" className="flex-1" variant={relay.on ? 'outline' : 'default'} loading={busy} disabled={disabled} onClick={() => setDialog('override')}>{verb}</Button>
           )}
-          {relay.override && <Button size="lg" variant="secondary" disabled={disabled || busy} onClick={onCancel}>Back to schedule</Button>}
+          {relay.override && <Button size="lg" variant="secondary" disabled={disabled || busy} onClick={onCancel}>{plan.windows?.length ? 'Back to schedule' : 'Back to normal'}</Button>}
         </div>
       </CardContent>
 

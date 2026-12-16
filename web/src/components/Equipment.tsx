@@ -14,7 +14,7 @@ const HOUR = 3600
 const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).replaceAll('_', ' ')
 const DISRUPTIVE = ['pump', 'air', 'heater']                              // stopping these affects the animals, so ask first
 
-export function Equipment({ t, under }: { t: TankView; under?: (relay: string) => ReactNode }) {
+export function Equipment({ t, under, timed }: { t: TankView; under?: (relay: string) => ReactNode; timed?: (relay: string) => boolean }) {
   const command = useCommand(t.id)
   const [asking, setAsking] = useState<string | null>(null)
   const usable = t.status === 'online' || t.status === 'degraded'
@@ -28,14 +28,14 @@ export function Equipment({ t, under }: { t: TankView; under?: (relay: string) =
       {relays.length === 0 && <p className="text-sm text-muted-foreground">No equipment is set up on this tank yet.</p>}
       <ul className="flex flex-col gap-1.5">
         {relays.map(([name, r]) => {
-          const Icon = RELAY_ICON[relayKind(name)], busy = !!t.pending?.[name]
+          const Icon = RELAY_ICON[relayKind(name)], busy = !!t.pending?.[name], back = timed && !timed(name) ? 'back to normal' : 'back to schedule'
           return (
             <li key={name} className="flex flex-wrap items-center gap-x-2.5 rounded-lg bg-muted/60 px-2.5">
               <span className={cn('grid size-7 shrink-0 place-items-center rounded-lg transition-colors', r.on ? 'bg-primary/15 text-primary' : 'bg-background text-muted-foreground')}><Icon className="size-4" aria-hidden /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{cap(name)}</p>
                 <p className={cn('text-xs', r.latched ? 'text-destructive' : 'text-muted-foreground')} aria-live="polite">{busy ? 'Waiting for the tank…' : reasonText(r.reason)}</p>
-                {r.override && <button type="button" className="min-h-6 rounded text-xs font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60 disabled:opacity-50" disabled={!usable || busy} aria-label={`${cap(name)} back to schedule`} onClick={() => command.mutate({ relay: name, done: `${cap(name)}: back to schedule`, run: () => api.cancel(t.id, name) })}>Back to schedule</button>}
+                {r.override && <button type="button" className="min-h-6 rounded text-xs font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60 disabled:opacity-50" disabled={!usable || busy} aria-label={`${cap(name)} ${back}`} onClick={() => command.mutate({ relay: name, done: `${cap(name)}: ${back}`, run: () => api.cancel(t.id, name) })}>{cap(back)}</button>}
               </div>
               <Switch label={cap(name)} checked={r.on} disabled={!usable || busy || r.latched}
                 onChange={(on) => (!on && DISRUPTIVE.includes(relayKind(name)) ? setAsking(name) : send(name, on))} />
@@ -48,7 +48,7 @@ export function Equipment({ t, under }: { t: TankView; under?: (relay: string) =
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Turn {asking?.replaceAll('_', ' ')} off?</DialogTitle>
-            <DialogDescription>It stays off for 1 hour, then goes back to its schedule by itself.</DialogDescription>
+            <DialogDescription>It stays off for 1 hour, then goes back to {asking && timed && !timed(asking) ? 'its usual setting' : 'its schedule'} by itself.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button size="lg" variant="outline" onClick={() => setAsking(null)}>Cancel</Button>
