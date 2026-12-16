@@ -135,6 +135,14 @@ class Conn:
         self.hub.bus.publish(self.id, "config_pending", {"rev": rev})
         return rev, await self.push(rev)
 
+    async def refresh_state(self):
+        try: r = await self.call("GET", "/state")
+        except (httpx.HTTPError, OSError): return                    # the next hello brings it
+        if r.status_code != 200: return
+        s = r.json()
+        for v in s.get("relays", {}).values(): stamp_override(v, time.time())
+        self.state = {**s, "uptime_at": time.time()}
+
     # -- ingest (06 §4) -------------------------------------------------------------------------------------------
     async def on_frame(self, m):
         t, d, st = m["type"], m.get("data", {}), self.hub.store
@@ -144,7 +152,9 @@ class Conn:
         if t in ("relay", "sample", "event"): self.hub.bus.publish(self.id, t, d)
         if t == "hello": self.state = {**d["state"], "uptime_at": time.time()}          # so a page can keep counting from here
         elif t == "relay" and self.state: self.state.setdefault("relays", {})[d["name"]] = {k: v for k, v in d.items() if k != "name"}
-        elif t == "event": st.add_event(self.id, m["boot_id"], d["seq"], d["t"], d["type"], d["data"], "device")
+        elif t == "event":
+            st.add_event(self.id, m["boot_id"], d["seq"], d["t"], d["type"], d["data"], "device")
+            if d["type"] in ("time_trusted", "time_untrusted"): await self.refresh_state()      # no delta message carries the clock
         elif t == "sample":
             got = {k: d[k] for k in ("water_temp", "tds") if d.get(k)}             # a sensor that is not fitted is simply not there
             if got:

@@ -56,6 +56,14 @@ class Hub(unittest.TestCase):
     def put(self, d, id="tank1"): return self.hub.put(f"/api/v1/tanks/{id}/config", json={"doc": d, "note": "t"})
     def cfg(self): return self.hub.get("/api/v1/tanks/tank1/config").json()
 
+    def test_the_clock_becoming_good_is_noticed_without_a_reconnect(self):
+        self.online()
+        c = self.hub.app.state.hub.conns["tank1"]
+        wait(lambda: c.streaming, "live socket"); time.sleep(0.2)
+        c.state["time"] = {"trusted": False}                        # what the hub holds when it connected before the first time sync
+        self.hub.portal.call(c.on_frame, {"type": "event", "boot_id": 1, "data": {"seq": 999, "t": "2026-12-16T10:17:56Z", "type": "time_trusted", "data": {}}})
+        self.assertTrue(c.state["time"]["trusted"])
+
     def test_a_long_backlog_is_fetched_in_full(self):
         from datetime import datetime, timezone
         dev = self.sim.app.state.device

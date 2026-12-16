@@ -64,6 +64,13 @@ class Engine_(unittest.TestCase):
         self.ev(0, off); self.assertEqual(self.ev(60, off), [("firing", "")])
         self.assertEqual(self.ev(70, snap()), [("resolved", "")])                              # no "online" card still saying offline
 
+    def test_a_wait_does_not_count_time_the_tank_was_away(self):
+        self.st.add_rule("t", "time_untrusted", None, {"for_s": 300}, "warning", 600)
+        bad = snap(time={"trusted": False})
+        self.ev(0, bad); self.ev(100, {"status": "offline", "state": None})
+        self.assertEqual(self.ev(400, bad), [])                                                  # a restart starts the five minutes again
+        self.assertEqual(self.ev(700, bad), [("firing", "")])
+
     def test_tank_rule_overrides_global(self):
         self.rule(); self.rule(name="t1", tank_id="tank1", params={"min_c": 10, "max_c": 40})
         self.ev(0, snap(35)); self.assertEqual(self.ev(30, snap(35)), [])

@@ -20,7 +20,10 @@ class Engine:
             if r["tank_id"] is None and r["type"] in own: continue            # per-tank rule overrides the global one of the same type
             p = {"resolve_s": 30, **DEFAULT_PARAMS[r["type"]], **r["params"]}
             res = active(r["type"], p, snap)
-            if res is None: continue
+            if res is None:                                                  # unknown: firing stays, but a wait starts again
+                for x in self.st.alert_rows(r["id"], tank):
+                    if x["state"] == "pending": self.st.del_alert(r["id"], tank, x["subject"])
+                continue
             cur = dict(res); rows = {x["subject"]: x for x in self.st.alert_rows(r["id"], tank)}
             for sub, msg in cur.items(): self._true(r, p, tank, sub, msg, rows.get(sub), now, out)
             for sub, row in rows.items():
