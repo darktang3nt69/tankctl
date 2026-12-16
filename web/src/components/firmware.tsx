@@ -87,7 +87,7 @@ export function FirmwareCard() {
         busy={remove.isPending} onClose={() => setDoomed(null)} onConfirm={() => remove.mutate(doomed!)} />
       <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
         <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">Firmware file (.bin)
-          <Input key={key} type="file" accept=".bin" className="h-11 text-foreground" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <Input key={key} type="file" accept=".bin" className="h-11" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
         <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">Version
           <Input value={version} onChange={(e) => setVersion(e.target.value)} placeholder="3.0.1" autoComplete="off" className="h-11 w-40 font-mono text-foreground" />
