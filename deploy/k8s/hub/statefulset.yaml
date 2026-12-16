@@ -20,6 +20,7 @@ spec:
           env:
             - { name: TZ, value: Asia/Kolkata }
             - { name: TANKCTL_SECURE_COOKIE, value: "1" }          # served over HTTPS by the gateway
+            - { name: TANKCTL_HUB_URL, value: "https://tankctl.k8s.darktang3nt.cloud" }   # where devices fetch firmware from
             - name: TANKCTL_ADMIN_PASSWORD                         # only used to create the admin on first start
               valueFrom: { secretKeyRef: { name: tankctl-hub, key: admin_password, optional: true } }
           volumeMounts:

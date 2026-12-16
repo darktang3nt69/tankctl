@@ -8,6 +8,7 @@ from starlette.background import BackgroundTask
 from .store import Store
 from .conn import Conn
 from .alerts.engine import Engine
+from . import care, ota
 from .alerts.rules import TYPES, DEFAULT_PARAMS
 from .notify import Notifier
 from .bus import Bus
@@ -19,7 +20,7 @@ def err(status, code, msg, **details): return JSONResponse({"error": {"code": co
 
 DISCORD_URL = re.compile(r"https://(?:discord|discordapp)\.com/api/webhooks/\d+/[\w-]+")
 
-def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_after_s=30.0, dead_after_s=45.0, tick_s=15.0, notify_retry=(1, 2, 4), admin_password=None, secure_cookie=False, session_ttl_s=7 * 86400, static_dir=None, backup_dir=None):
+def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_after_s=30.0, dead_after_s=45.0, tick_s=15.0, notify_retry=(1, 2, 4), admin_password=None, secure_cookie=False, session_ttl_s=7 * 86400, static_dir=None, backup_dir=None, firmware_dir=None, public_url=None):
     """Auth is enforced when an admin password is given or users already exist; otherwise the API is OPEN (logged loudly)."""
     hub = type("Hub", (), dict(store=Store(db_path), backoff=backoff, offline_after_s=offline_after_s, dead_after_s=dead_after_s, conns={}, tasks=set(), bus=Bus()))()
     if admin_password and hub.store.user_pw("admin") is None: hub.store.set_user("admin", hash_pw(admin_password))
@@ -61,12 +62,14 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             await asyncio.sleep(tick_s)
             try:
                 if day != (day := time.strftime("%Y%m%d")): daily()
+                hub.care_tick()
                 for c in list(hub.conns.values()): evaluate(c)
             except Exception: logging.getLogger("hub").exception("tick failed")       # one bad rule or tank must not stop offline detection for all
 
     @contextlib.asynccontextmanager
     async def lifespan(app):
         for t in hub.store.tanks(): hub.conns[t["id"]] = c = Conn(hub, t); c.start()
+        hub.care_tick()                                     # a maintenance window that was open before a restart
         daily()
         ticker = asyncio.create_task(tick())
         yield
@@ -226,12 +229,14 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         async with c.lock: rev, state = await c.push_new(i["doc"], "user", "overwrite device")
         return JSONResponse({"rev": rev, "state": state}, status_code=200 if state == "applied" else 202)
 
+    care.register(app, hub, B, conn_or_404, err)
+
     # -- device commands (proxied through the tank's lock) ----------------------------------------------------------
     async def proxy(c, method, path, **kw):
         async with c.lock:
-            try: r = await c.call(method, path, **kw)
-            except Exception: return err(503, "device_unreachable", f"{c.id} is {c.status}")
-        return JSONResponse(r.json(), status_code=r.status_code)
+            try: r = await c.call(method, path, **kw); body = r.json()
+            except Exception: return err(503, "device_unreachable", f"{c.id} is {c.status}")           # also a firmware too old to know the route (no JSON)
+        return JSONResponse(body, status_code=r.status_code)
     @app.post(B + "/tanks/{id}/relays/{name}/override")
     async def override(id: str, name: str, request: Request): return await proxy(conn_or_404(id), "POST", f"/relays/{name}/override", json=await request.json())
     @app.delete(B + "/tanks/{id}/relays/{name}/override")
@@ -240,6 +245,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     async def rearm(id: str, name: str): return await proxy(conn_or_404(id), "POST", f"/relays/{name}/rearm")
     @app.post(B + "/tanks/{id}/reboot")
     async def reboot(id: str): return await proxy(conn_or_404(id), "POST", "/reboot")
+    ota.register(app, hub, B, pathlib.Path(firmware_dir) if firmware_dir else None, public_url, conn_or_404, proxy, err)
 
     @app.patch(B + "/tanks/{id}")
     async def edit_tank(id: str, request: Request):
@@ -283,7 +289,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         hub.bus.publish(t["id"], "tank_address", {"address": address})
         return {"address": address, "changed": True}
 
-    NOTE_KINDS = ("water_change", "feeding", "filter_clean", "dosing", "other")
+    NOTE_KINDS = ("water_change", "feeding", "filter_clean", "dosing", "maintenance", "other")
     @app.post(B + "/tanks/{id}/notes", status_code=201)
     async def add_note(id: str, request: Request):
         b = await request.json(); conn_or_404(id); text = b.get("text", "")

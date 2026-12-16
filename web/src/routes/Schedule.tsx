@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Loading } from '@/components/bits'
+import { CareSettings } from '@/components/CareSettings'
 import { ScheduleEditor } from '@/components/ScheduleEditor'
 import { api, ApiError } from '@/lib/api'
 import type { ConfigDoc } from '@/lib/edit'
@@ -12,6 +13,7 @@ export function Schedule() {
   const qc = useQueryClient()
   const tanks = useTanks()
   const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
+  const care = useQuery({ queryKey: ['care', id], queryFn: () => api.care(id) })
   const save = useMutation({
     mutationFn: (doc: ConfigDoc) => api.saveConfig(id, doc),
     onSuccess: (r) => { if (r.state === 'applied') toast.success('Saved. The device is using the new settings.'); else toast.info('Saved. Waiting for the device to apply it.') },
@@ -37,6 +39,7 @@ export function Schedule() {
       )}
       {intent ? <ScheduleEditor doc={intent.doc} blocked={blocked} saving={save.isPending} onSave={(doc) => save.mutate(doc)} />
         : <p className="text-sm text-muted-foreground">{config.error ? `Could not load settings: ${config.error.message}` : 'This tank has no settings on the hub yet.'}</p>}
+      {care.data && <CareSettings id={id} care={care.data} relays={Object.keys(t?.state?.relays ?? {})} />}
     </div>
   )
 }

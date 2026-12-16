@@ -8,10 +8,10 @@ export class ApiError extends Error {
 }
 let csrf = ''
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
   const r = await fetch(`/api/v1${path}`, {
     method,
-    headers: { ...(body !== undefined && { 'Content-Type': body instanceof Blob ? 'application/octet-stream' : 'application/json' }), ...(method !== 'GET' && csrf && { 'X-TankCtl-CSRF': csrf }) },
+    headers: { ...extra, ...(body !== undefined && { 'Content-Type': body instanceof Blob ? 'application/octet-stream' : 'application/json' }), ...(method !== 'GET' && csrf && { 'X-TankCtl-CSRF': csrf }) },
     body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
   })
   const j = await r.json().catch(() => ({}))
@@ -22,6 +22,10 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export type ConfigError = { pointer?: string; code?: string; message?: string }
 export type Config = { intent: { rev: number; doc: ConfigDoc } | null; device_rev: number; drift: string | null }
 export type ActiveAlert = { rule_id: number; rule: string; severity: string; tank_id: string; subject: string; detail: string; state: string; acked: number }
+export type Firmware = { version: string; size: number; sha256?: string; created?: number }
+export type CareKind = 'feed' | 'maintenance'
+export type CareSchedule = { days: number; time: string; every_weeks: number; utc_offset_min: number }
+export type Care = { feed: { relays: string[]; minutes: number }; maintenance: { relays: string[]; minutes: number; schedule: CareSchedule | null }; active: { kind: CareKind; until: number; relays: string[] } | null }
 export type Rule = { id: number; name: string; type: string; severity: string; enabled: boolean; params: Record<string, number | null> }
 export type Target = { id: number; name: string; kind: string; config: { topic?: string } }   // webhook URLs stay out of the UI on purpose
 export type EventRow = { id: number; t: string; type: string; data: Record<string, unknown>; source: string }
@@ -56,6 +60,15 @@ export const api = {
   adopt: (id: string) => call('POST', `/tanks/${id}/config/adopt`),
   overwrite: (id: string) => call('POST', `/tanks/${id}/config/overwrite`),
   history: (id: string, from: number, step = 60, to?: number) => call<{ samples: Sample[] }>('GET', `/tanks/${id}/history?frm=${from}&step=${step}&limit=5000${to ? `&to=${to}` : ''}`),
+  care: (id: string) => call<Care>('GET', `/tanks/${id}/care`),
+  saveCare: (id: string, b: Pick<Care, 'feed' | 'maintenance'>) => call<Care>('PUT', `/tanks/${id}/care`, b),
+  startCare: (id: string, kind: CareKind) => call<Care>('POST', `/tanks/${id}/care/start`, { kind }),
+  stopCare: (id: string) => call<Care>('POST', `/tanks/${id}/care/stop`),
+  firmware: () => call<{ firmware: Firmware[] }>('GET', '/firmware'),
+  uploadFirmware: (file: Blob, version: string, sig: string) => call('POST', `/firmware?version=${encodeURIComponent(version)}`, file, { 'X-Firmware-Signature': sig }),
+  delFirmware: (version: string) => call('DELETE', `/firmware/${version}`),
+  startOta: (id: string, version: string) => call('POST', `/tanks/${id}/ota`, { version }),
+  otaProgress: (id: string) => call<{ state: string; bytes: number; total: number; error?: string | null }>('GET', `/tanks/${id}/ota`),
   addNote: (id: string, b: { kind: string; text: string }) => call('POST', `/tanks/${id}/notes`, b),
   delNote: (id: string, note: number) => call('DELETE', `/tanks/${id}/notes/${note}`),
   editTank: (id: string, b: { name?: string; address?: string; token?: string }) => call<TankView>('PATCH', `/tanks/${id}`, b),

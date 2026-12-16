@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   prune: vi.fn(async () => ({ deleted: 5 })),
   backups: vi.fn(async () => ({ backups: [{ name: 'hub-20261215.db', at: 1, bytes: 2048 }, { name: 'hub-20261214.db', at: 0, bytes: 2048 }] })),
   restoreNamed: vi.fn(async () => ({ tanks: 1 })), restoreFile: vi.fn(async () => ({ tanks: 1 })),
+  firmware: vi.fn(async () => ({ firmware: [] })),
   logoutAll: vi.fn(async () => ({})), delTank: vi.fn(async () => ({})), reboot: vi.fn(async () => ({})), addTank: vi.fn(),
 }))
 vi.mock('@/lib/api', () => ({ api }))
@@ -112,7 +113,7 @@ it('lists sections with Data and backup second to last, and Backup before Restor
   page()
   await screen.findByRole('heading', { name: 'Display' })
   const h2 = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-  expect(h2).toEqual(['Display', 'Tanks', 'Alert timing', 'Account', 'Data and backup', 'About this hub'])
+  expect(h2).toEqual(['Display', 'Tanks', 'Firmware', 'Alert timing', 'Account', 'Data and backup', 'About this hub'])
   const h3 = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
   expect(h3.indexOf('Backup')).toBeGreaterThan(-1); expect(h3.indexOf('Backup')).toBeLessThan(h3.indexOf('Restore'))
 })
@@ -145,5 +146,5 @@ it('makes you type the tank name before deleting its history', async () => {
 
 it('has a jump bar to every section', async () => {
   page(); const nav = await screen.findByRole('navigation', { name: 'Sections' })
-  expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#display', '#tanks', '#alerts', '#account', '#data', '#about'])
+  expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#display', '#tanks', '#firmware', '#alerts', '#account', '#data', '#about'])
 })

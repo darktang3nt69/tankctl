@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS notify_targets(id INTEGER PRIMARY KEY AUTOINCREMENT, 
 CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY, pw TEXT);
 CREATE TABLE IF NOT EXISTS sessions(sid TEXT PRIMARY KEY, user TEXT, csrf TEXT, expires REAL);
 CREATE TABLE IF NOT EXISTS api_tokens(name TEXT PRIMARY KEY, sid TEXT, created REAL);
+CREATE TABLE IF NOT EXISTS firmware(version TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, sig TEXT, token TEXT, created REAL);
+CREATE TABLE IF NOT EXISTS tank_care(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS samples(tank_id TEXT, ts INTEGER, water_temp REAL, tds REAL, flags INTEGER, PRIMARY KEY(tank_id, ts));
 """
@@ -81,7 +83,16 @@ class Store:
     def del_note(self, id, event_id): self.q("DELETE FROM events WHERE tank_id=? AND id=? AND type='note'", (id, event_id))    # only notes: the log itself is not editable
     def tanks(self): return self.q("SELECT * FROM tanks ORDER BY id")
     def tank(self, id): return (self.q("SELECT * FROM tanks WHERE id=?", (id,)) or [None])[0]
+    def firmware(self, version=None): return self.q("SELECT * FROM firmware WHERE ?1 IS NULL OR version=?1 ORDER BY created DESC", (version,))
+    def add_firmware(self, *row): self.q("INSERT INTO firmware VALUES(?,?,?,?,?,?)", row)
+    def del_firmware(self, version): self.q("DELETE FROM firmware WHERE version=?", (version,))
+
+    def care(self, id):
+        r = self.q("SELECT data FROM tank_care WHERE tank_id=?", (id,)); return json.loads(r[0]["data"]) if r else {}
+    def set_care(self, id, data): self.q("INSERT OR REPLACE INTO tank_care VALUES(?,?)", (id, json.dumps(data)))
+
     def del_tank(self, id, purge=False):
+        self.q("DELETE FROM tank_care WHERE tank_id=?", (id,))
         self.q("DELETE FROM tanks WHERE id=?", (id,)); self.q("DELETE FROM alert_state WHERE tank_id=?", (id,))    # a removed tank must not leave alerts nobody can clear
         if purge:
             for t in ("config_revs", "tank_intent", "events", "samples"): self.q(f"DELETE FROM {t} WHERE tank_id=?", (id,))

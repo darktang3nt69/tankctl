@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AddNote } from '@/components/AddNote'
 import { Loading, readings, Trend } from '@/components/bits'
+import { CareBar } from '@/components/CareBar'
 import { TempBand } from '@/components/TempBand'
 import { tempLimits } from '@/lib/band'
 import { RelayCard, type RelayPlan } from '@/components/RelayCard'
@@ -133,6 +134,7 @@ export function Tank() {
       </section>
 
       <section aria-labelledby="controls">
+          <div className="mb-4"><CareBar id={id} disabled={!usable} /></div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h2 id="controls" className="flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
           <div className="flex flex-wrap gap-2">

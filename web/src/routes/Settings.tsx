@@ -1,12 +1,13 @@
+import { FirmwareCard } from '@/components/firmware'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { BellRing, Database, Info, KeyRound, Monitor, Server } from 'lucide-react'
+import { BellRing, Database, Info, KeyRound, Monitor, Server, Cpu } from 'lucide-react'
 import { Loading } from '@/components/bits'
 import { AboutCard, DataCard, DisplayCard, PasswordForm, Section, SignOutAll, TanksCard, TimingForm, TokensCard } from '@/components/settings'
 import { api } from '@/lib/api'
 
-const SECTIONS = [['display', 'Display'], ['tanks', 'Tanks'], ['alerts', 'Alert timing'], ['account', 'Account'], ['data', 'Data and backup'], ['about', 'About']] as const
+const SECTIONS = [['display', 'Display'], ['tanks', 'Tanks'], ['firmware', 'Firmware'], ['alerts', 'Alert timing'], ['account', 'Account'], ['data', 'Data and backup'], ['about', 'About']] as const
 
 export function Settings() {
   const s = useQuery({ queryKey: ['settings'], queryFn: api.settings })
@@ -24,6 +25,7 @@ export function Settings() {
       </nav>
       <Section id="display" title="Display" Icon={Monitor}><DisplayCard /></Section>
       <Section id="tanks" title="Tanks" Icon={Server}><TanksCard /></Section>
+      <Section id="firmware" title="Firmware" Icon={Cpu}><FirmwareCard /></Section>
       <Section id="alerts" title="Alert timing" Icon={BellRing}><TimingForm key={JSON.stringify([data.quiet, data.remind_after_min])} s={data} /></Section>
       <Section id="account" title="Account" Icon={KeyRound}><PasswordForm /><TokensCard /><SignOutAll /></Section>
       <Section id="data" title="Data and backup" Icon={Database}><DataCard s={data} about={about.data} /></Section>

@@ -1,0 +1,51 @@
+"""Firmware images: upload, serve to the device, start an update and read its progress (04 §12)."""
+import base64, hashlib, pathlib, sys, tempfile, unittest
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1])]
+from fastapi.testclient import TestClient
+from app.main import create_app
+
+PW = "unit-test-only-pw"
+IMAGE = b"\xe9" + b"firmware" * 512
+SIG = base64.b64encode(bytes(64)).decode()
+
+class Reply:
+    def __init__(self, status, body): self.status_code, self.body = status, body
+    def json(self): return self.body
+
+class Ota(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.dir = pathlib.Path(d.name)
+        self.hub = TestClient(create_app(":memory:", admin_password=PW, tick_s=3600, firmware_dir=self.dir)); self.hub.__enter__(); self.addCleanup(self.hub.__exit__, None, None, None)
+        csrf = self.hub.post("/api/v1/auth/login", json={"name": "admin", "password": PW}).json()["csrf"]
+        self.h = {"X-TankCtl-CSRF": csrf}
+        self.hub.post("/api/v1/tanks", json={"id": "t1", "name": "One", "address": "http://127.0.0.1:1", "token": "x"}, headers=self.h)
+        self.sent = []
+        async def call(method, path, **kw):
+            self.sent.append((method, path, kw.get("json"))); return Reply(202, {"state": "downloading"})
+        self.hub.app.state.hub.conns["t1"].call = call
+    def upload(self, version="3.0.1", data=IMAGE, sig=SIG):
+        return self.hub.post(f"/api/v1/firmware?version={version}", content=data, headers={**self.h, "X-Firmware-Signature": sig})
+    def test_upload_list_delete(self):
+        r = self.upload(); self.assertEqual(r.status_code, 201, r.text)
+        item = self.hub.get("/api/v1/firmware").json()["firmware"][0]
+        self.assertEqual((item["version"], item["size"], item["sha256"]), ("3.0.1", len(IMAGE), hashlib.sha256(IMAGE).hexdigest()))
+        self.assertNotIn("token", item)
+        self.assertEqual(self.upload().status_code, 409)
+        self.assertEqual(self.hub.delete("/api/v1/firmware/3.0.1", headers=self.h).status_code, 200)
+        self.assertEqual((self.hub.get("/api/v1/firmware").json()["firmware"], list(self.dir.iterdir())), ([], []))
+    def test_refuses_what_is_not_a_signed_esp32_image(self):
+        for kw in (dict(data=b"MZ not firmware"), dict(data=b""), dict(sig=""), dict(sig="abcd"), dict(version=".."), dict(version="latest"), dict(data=b"\xe9" + bytes(4 * 2**20))):
+            self.assertGreaterEqual(self.upload(**kw).status_code, 400, list(kw))
+        self.assertEqual(list(self.dir.iterdir()), [])
+    def test_update_sends_a_url_the_device_can_fetch_without_logging_in(self):
+        self.upload()
+        r = self.hub.post("/api/v1/tanks/t1/ota", json={"version": "3.0.1"}, headers=self.h); self.assertEqual(r.status_code, 202, r.text)
+        method, path, body = self.sent[-1]
+        self.assertEqual((method, path, body["version"], body["size"], body["sig"]), ("POST", "/ota", "3.0.1", len(IMAGE), SIG))
+        self.hub.cookies.clear()
+        got = self.hub.get(body["url"]); self.assertEqual((got.status_code, got.content), (200, IMAGE))
+        self.assertEqual(self.hub.get(body["url"].replace("/fw/3.0.1/", "/fw/3.0.1/wrong")).status_code, 404)
+    def test_unknown_version(self):
+        self.assertEqual(self.hub.post("/api/v1/tanks/t1/ota", json={"version": "9.9.9"}, headers=self.h).status_code, 404)
+
+if __name__ == "__main__": unittest.main()

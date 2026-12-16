@@ -6,7 +6,7 @@ from ..settings import in_quiet
 def iso(t): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 class Engine:
-    def __init__(self, store): self.st, self.ui = store, []          # ui: firing/resolved notices for the browser, regardless of notify flags
+    def __init__(self, store): self.st, self.ui, self.maint, self.quiet, self.remind = store, [], set(), False, 0          # ui: firing/resolved notices for the browser, regardless of notify flags
 
     def evaluate(self, tank, snap, now):
         s = self.st.get_settings(); self.quiet, self.remind = in_quiet(s["quiet"], now), s["remind_after_min"]
@@ -27,7 +27,7 @@ class Engine:
                 if sub not in cur: self._false(r, p, tank, sub, row, now, out)
         return out
 
-    def _held(self, r): return self.quiet and r["severity"] != "critical"
+    def _held(self, r, tank): return (self.quiet or tank in self.maint) and r["severity"] != "critical"
 
     def _notice(self, kind, r, tank, sub, msg, now):
         t = self.st.tank(tank) or {}
@@ -39,7 +39,7 @@ class Engine:
         if row is None or row["state"] == "pending":
             since = row["since"] if row else now
             if now - since >= p.get("for_s", 0):
-                held = self._held(r)                                          # quiet hours: warnings wait (last_notified stays empty so one goes out when the window ends)
+                held = self._held(r, tank)                                          # quiet hours: warnings wait (last_notified stays empty so one goes out when the window ends)
                 self.st.set_alert({**base, "state": "firing", "since": now, "last_notified": None if held else now, "acked": 0}); n = self._notice("firing", r, tank, sub, msg, now); self.ui.append(n)
                 if not held: out.append(n)
                 self.st.add_event(tank, 0, None, iso(now), "alert_fired", {"rule": r["name"], "subject": sub, "message": msg}, "hub")
@@ -47,7 +47,7 @@ class Engine:
             return
         keep = {**row, "false_since": None, "detail": msg}                   # firing; a flap inside resolve_s cancels the pending resolve
         due = row["last_notified"] is None or (self.remind > 0 and now - row["last_notified"] >= self.remind * 60)
-        if not row["acked"] and not self._held(r) and due:
+        if not row["acked"] and not self._held(r, tank) and due:
             keep["last_notified"] = now; out.append(self._notice("renotify", r, tank, sub, msg, now))
         self.st.set_alert(keep)
 

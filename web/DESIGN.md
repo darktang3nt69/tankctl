@@ -65,3 +65,12 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 - **Wide screens** (1024 px up) get a sidebar with the pages and tanks.
 - Chart times use the browser's locale.
 
+
+## Feed, maintenance and firmware (2026-12-16)
+
+- **Feed** and **Start maintenance** sit above the controls on the tank page; the label says what goes off and for how long. While one runs, a banner shows the countdown and a Done button.
+- The "off" is a device override with a time limit, so the device switches back even if the hub or network dies.
+- Relays, minutes and the maintenance reminder (days, time, every N weeks) are set on the tank's Schedule page. A reminder only sends a message; nothing switches off until someone presses the button.
+- During maintenance, warnings for that tank are held. Critical alerts still go out.
+- **Firmware** (Settings): upload a `.bin` with its signature, then update one tank at a time after a confirm. The device checks the signature; the ESP32 firmware that does this is not written yet.
+- Firmware files live in the hub's data volume and are not part of the database backup.

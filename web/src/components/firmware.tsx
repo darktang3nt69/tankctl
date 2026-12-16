@@ -1,0 +1,81 @@
+/** Upload a signed firmware image and install it on a tank, one tank at a time. */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Upload } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { toast } from 'sonner'
+import { Confirm } from '@/components/settings'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { api, type Firmware } from '@/lib/api'
+import { useTanks } from '@/lib/live-provider'
+import type { TankView } from '@/lib/status'
+
+function TankUpdate({ tank, images }: { tank: TankView; images: Firmware[] }) {
+  const [picked, setPicked] = useState(''), [confirm, setConfirm] = useState(false), [started, setStarted] = useState(false)
+  const version = picked || images[0]?.version || '', current = tank.state?.fw
+  const progress = useQuery({ queryKey: ['ota', tank.id], queryFn: () => api.otaProgress(tank.id), enabled: started, refetchInterval: 2000, retry: false })
+  const start = useMutation({
+    mutationFn: () => api.startOta(tank.id, version),
+    onSuccess: () => { setStarted(true); toast.success(`${tank.name} is downloading ${version}`) },
+    onError: (e) => toast.error(e.message),
+    onSettled: () => setConfirm(false),
+  })
+  const p = progress.data, done = started && current === version
+  const state = done ? `Now running ${version}.` : !started ? null : p?.error ? `Update failed: ${p.error}` : p?.total ? `${p.state}: ${Math.round((p.bytes / p.total) * 100)}%` : progress.isError ? 'Restarting…' : 'Starting…'
+  const reachable = tank.status === 'online' || tank.status === 'degraded'
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div><p className="text-sm font-medium">{tank.name}</p><p className="text-sm text-muted-foreground">{current ? `Running ${current}` : 'Version unknown'}{state && ` · ${state}`}</p></div>
+      <div className="flex gap-2">
+        <select aria-label={`Version for ${tank.name}`} value={version} onChange={(e) => setPicked(e.target.value)} className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30">
+          {images.map((f) => <option key={f.version} value={f.version}>{f.version}</option>)}
+        </select>
+        <Button size="lg" disabled={!reachable || !version || version === current || start.isPending} onClick={() => setConfirm(true)}>Update</Button>
+      </div>
+      <Confirm open={confirm} title={`Update ${tank.name} to ${version}?`} description="The tank restarts when the download finishes. Its relays go to their safe settings for a few seconds." confirm="Update" busy={start.isPending} onClose={() => setConfirm(false)} onConfirm={() => start.mutate()} />
+    </li>
+  )
+}
+
+export function FirmwareCard() {
+  const qc = useQueryClient()
+  const tanks = Object.values(useTanks().data ?? {})
+  const images = useQuery({ queryKey: ['firmware'], queryFn: api.firmware })
+  const [file, setFile] = useState<File | null>(null), [version, setVersion] = useState(''), [sig, setSig] = useState(''), [key, setKey] = useState(0)
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['firmware'] })
+  const upload = useMutation({
+    mutationFn: () => api.uploadFirmware(file!, version.trim(), sig.trim()),
+    onSuccess: () => { toast.success('Firmware uploaded'); setFile(null); setVersion(''); setSig(''); setKey((k) => k + 1); refresh() },
+    onError: (e) => toast.error(e.message),
+  })
+  const remove = useMutation({ mutationFn: api.delFirmware, onSettled: refresh, onError: (e) => toast.error(e.message) })
+  const list = images.data?.firmware ?? []
+  const submit = (e: FormEvent) => { e.preventDefault(); if (file && version && sig && !upload.isPending) upload.mutate() }
+  return (
+    <div className="flex flex-col gap-4">
+      {list.length > 0 && tanks.length > 0 && <ul className="divide-y rounded-xl bg-card ring-1 ring-foreground/10">{tanks.map((t) => <TankUpdate key={t.id} tank={t} images={list} />)}</ul>}
+      {list.length > 0 ? (
+        <ul className="flex flex-col gap-1">
+          {list.map((f) => (
+            <li key={f.version} className="flex items-center justify-between gap-3 text-sm">
+              <span><span className="font-mono">{f.version}</span> · {Math.round(f.size / 1024)} KB</span>
+              <Button variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate(f.version)}>Delete {f.version}</Button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm text-muted-foreground">{images.isPending ? 'Loading…' : images.isError ? 'Could not load the firmware list.' : 'No firmware uploaded yet.'}</p>}
+      <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+        <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">Firmware file (.bin)
+          <Input key={key} type="file" accept=".bin" className="h-11 text-foreground" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">Version
+          <Input value={version} onChange={(e) => setVersion(e.target.value)} placeholder="3.0.1" autoComplete="off" className="h-11 w-40 font-mono text-foreground" />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">Signature (from the build)
+          <Input value={sig} onChange={(e) => setSig(e.target.value)} autoComplete="off" spellCheck={false} className="h-11 font-mono text-foreground" />
+        </label>
+        <Button type="submit" size="lg" className="w-fit" disabled={!file || !version.trim() || !sig.trim() || upload.isPending}><Upload aria-hidden />Upload firmware</Button>
+      </form>
+    </div>
+  )
+}
