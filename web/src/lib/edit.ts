@@ -7,7 +7,7 @@ export type RelayDoc = {
 }
 export type SensorDoc = { id: string; kind: string; gpio: number }
 export type FeederDoc = { gpio: number; angle: number; portions: number }
-export type ConfigDoc = { feeder?: FeederDoc; device: { tz: string }; relays: RelayDoc[]; sensors?: SensorDoc[]; ack?: { generic_unbounded?: boolean } }
+export type ConfigDoc = { schema?: number; feeder?: FeederDoc; device: { id?: string; tz: string }; relays: RelayDoc[]; sensors?: SensorDoc[]; ack?: { generic_unbounded?: boolean } }
 
 // mirrors contract/config.schema.json and the core's hard_limit_s
 const MAX_H = { light: 16, co2: 8, heater: 6, pump: 24, generic: 24 }
@@ -56,6 +56,14 @@ export function pinChanges(before: ConfigDoc, after: ConfigDoc): string[] {
   const list = (d: ConfigDoc) => [...d.relays.map((r) => [r.name, r.gpio] as const), ...(d.sensors ?? []).map((s) => [s.id, s.gpio] as const), ...(d.feeder ? [['feeder', d.feeder.gpio] as const] : [])]
   const old = new Map(list(before))
   return list(after).filter(([n, g]) => old.has(n) && old.get(n) !== g).map(([n, g]) => `${title(n)}: GPIO ${old.get(n)} to GPIO ${g}`)
+}
+
+/** Date#getTimezoneOffset() (minutes behind UTC) as the POSIX string the device wants. */
+// ponytail: fixed offset, so no daylight saving; needs a zone picker if a tank ever lives somewhere with DST
+export function posixTz(offsetMin: number): string {
+  if (!offsetMin) return 'UTC0'
+  const a = Math.abs(offsetMin), hh = Math.floor(a / 60), mm = String(a % 60).padStart(2, '0'), east = offsetMin < 0
+  return `<${east ? '+' : '-'}${String(hh).padStart(2, '0')}${mm}>${east ? '-' : ''}${hh}:${mm}`
 }
 
 const h = (min: number) => `${Math.round((min / 60) * 10) / 10} h`

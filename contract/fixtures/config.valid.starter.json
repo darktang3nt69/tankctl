@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "rev": 1,
+  "device": {
+    "id": "tank1",
+    "tz": "<+0530>-5:30"
+  },
+  "relays": [
+    {
+      "name": "light",
+      "kind": "light",
+      "gpio": 26,
+      "coil_active": "LOW",
+      "contact": "NO",
+      "default_state": "off",
+      "fail_safe": "off",
+      "ceiling_s": 57600,
+      "mode": "auto",
+      "schedule": null
+    },
+    {
+      "name": "pump",
+      "kind": "pump",
+      "gpio": 27,
+      "coil_active": "LOW",
+      "contact": "NO",
+      "default_state": "on",
+      "fail_safe": "on",
+      "ceiling_s": null,
+      "mode": "auto",
+      "schedule": null
+    }
+  ],
+  "sensors": [
+    {
+      "id": "water_temp",
+      "kind": "ds18b20",
+      "gpio": 23
+    }
+  ]
+}

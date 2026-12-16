@@ -3,9 +3,10 @@ import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Loading } from '@/components/bits'
 import { CareSettings } from '@/components/CareSettings'
+import { FirstSetup } from '@/components/FirstSetup'
 import { ScheduleEditor } from '@/components/ScheduleEditor'
 import { api, ApiError } from '@/lib/api'
-import type { ConfigDoc } from '@/lib/edit'
+import { posixTz, type ConfigDoc } from '@/lib/edit'
 import { useTanks } from '@/lib/live-provider'
 
 export function Schedule() {
@@ -44,7 +45,8 @@ export function Schedule() {
         </div>
       )}
       {intent ? <ScheduleEditor doc={intent.doc} blocked={blocked} saving={save.isPending} onSave={(doc) => save.mutate(doc)} relays={t?.state?.relays} onTest={(name, to) => test.mutate({ name, to })} onTestFeeder={() => feed.mutate()} />
-        : <p className="text-sm text-muted-foreground">{config.error ? `Could not load settings: ${config.error.message}` : 'This tank has no settings on the hub yet.'}</p>}
+        : !config.error && !blocked && !config.data?.device_rev ? <FirstSetup id={id} tz={posixTz(new Date().getTimezoneOffset())} saving={save.isPending} onSave={(doc) => save.mutate(doc)} />
+        : <p className="text-sm text-muted-foreground">{config.error ? `Could not load settings: ${config.error.message}` : blocked ?? 'This tank has no settings on the hub yet. Check the tank page.'}</p>}
       {care.data && <CareSettings id={id} care={care.data} relays={Object.keys(t?.state?.relays ?? {})} />}
     </div>
   )

@@ -81,4 +81,4 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 - **Acknowledgement:** each push is tracked per tank: sent, acknowledged (the tank accepted it), then installed and confirmed (the tank reports that version), or refused, no acknowledgement, rolled back, or not confirmed in 15 minutes. It survives page reloads and hub restarts, goes into the history, and the end result is sent to the notification targets.
 - **Sensors not fitted** are not shown, charted or alerted on. While a tank is offline both readings show as dashes.
 - **Feeder** (optional, Schedule and pins): servo pin, rotation in degrees, portions, and a test button. When set, the Feed button also dispenses food.
-
+- **First setup:** a tank with no settings shows "Set up this tank": which relays, their pins and NO/NC, the relay board's trigger level, and the temperature probe.

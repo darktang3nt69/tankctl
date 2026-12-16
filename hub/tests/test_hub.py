@@ -64,6 +64,12 @@ class Hub(unittest.TestCase):
         self.online()
         st = self.hub.app.state.hub.store
         wait(lambda: st.q("SELECT COUNT(*) n FROM samples WHERE tank_id='tank1'")[0]["n"] >= 1200, "all samples")
+    def test_a_new_tank_accepts_the_web_apps_first_settings(self):
+        import json, pathlib
+        doc = json.loads((pathlib.Path(__file__).resolve().parents[2] / "contract/fixtures/config.valid.starter.json").read_text())
+        self.online(); r = self.put(doc)
+        self.assertEqual((r.status_code, r.json()["state"]), (200, "applied"), r.text)
+        self.assertEqual(sorted(self.simget("/api/v1/state")["relays"]), ["light", "pump"])
     def test_online_and_events(self):
         self.online()
         s = self.hub.get("/api/v1/tanks/tank1/state").json()

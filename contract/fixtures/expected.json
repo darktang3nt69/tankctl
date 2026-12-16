@@ -1,4 +1,7 @@
 {
+  "config.valid.starter.json": {
+    "schema": true
+  },
   "config.valid.minimal.json": {
     "schema": true
   },
