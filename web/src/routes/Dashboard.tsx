@@ -1,12 +1,13 @@
 import { usePrefs } from '@/lib/prefs'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, Circle, Database, Plus, XOctagon } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Database, Plus, XOctagon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AddTank } from '@/components/AddTank'
 import { Loading, readings } from '@/components/bits'
 import { RELAY_ICON } from '@/components/icons'
 import { StaleNote, StatusBadge } from '@/components/StatusBadge'
+import { Water } from '@/components/Water'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { api } from '@/lib/api'
@@ -50,30 +51,33 @@ function TankCard({ t }: { t: TankView }) {
   const [prefs] = usePrefs()
   const c = connectivity(t, Date.now() / 1000)
   return (
-    <Link to={`/tanks/${t.id}`} className="block h-full rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
-      <Card className={cn('h-full py-0 transition duration-200 hover:ring-primary/60 motion-safe:hover:-translate-y-0.5', !!t.alerts?.length && 'ring-destructive/70')}>
-        <CardContent className="flex h-full flex-col gap-4 p-5">
-          <div className="flex items-start justify-between gap-2"><h2 className="min-w-0 break-words text-lg font-semibold">{t.name}</h2><StatusBadge conn={c} /></div>
-          <dl className="grid grid-cols-2 gap-3">
+    <Link to={`/tanks/${t.id}`} className="group block h-full rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
+      <Card className={cn('sheen h-full gap-0 rounded-2xl py-0 transition duration-300 group-hover:ring-primary/60 motion-safe:group-hover:-translate-y-1', !!t.alerts?.length && 'ring-destructive/70')}>
+        <Water relays={t.state?.relays} still={c.tone !== 'ok'} className="flex min-h-44 flex-col justify-between gap-4 p-5 pb-9">
+          <div className="flex items-start justify-between gap-2"><h2 className="min-w-0 break-words text-2xl font-semibold">{t.name}</h2><span className="rounded-full bg-card text-card-foreground"><StatusBadge conn={c} /></span></div>
+          <dl className="flex flex-wrap gap-8">
             {readings(t.state?.sensors, prefs.unit).map((r) => (
               <div key={r.key}>
-                <dt className="flex items-center gap-1 text-sm text-muted-foreground"><r.Icon className="size-4" aria-hidden />{r.short}</dt>
-                <dd className="font-mono text-4xl font-semibold tabular-nums">{r.value}<span className="ml-1 text-sm font-normal text-muted-foreground">{r.unit}</span></dd>
+                <dt className="flex items-center gap-1 text-sm text-sky-100/80"><r.Icon className="size-4" aria-hidden />{r.short}</dt>
+                <dd className="font-mono text-5xl font-semibold tabular-nums">{r.value}<span className="ml-1 text-base font-normal text-sky-100/80">{r.unit}</span></dd>
               </div>
             ))}
           </dl>
+        </Water>
+        <CardContent className="flex flex-1 flex-col gap-3 p-5">
           <StaleNote conn={c} lastSeen={t.last_seen} />
-          <ul className="mt-auto flex flex-wrap gap-2" aria-label="Relays">
+          <ul className="flex flex-wrap gap-2" aria-label="Relays">
             {Object.entries(t.state?.relays ?? {}).map(([n, r]) => {
               const Icon = RELAY_ICON[relayKind(n)]
               return (
-                <li key={n} className={cn('flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-sm capitalize', r.latched ? 'bg-destructive/10 text-destructive' : r.on ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground')}>
-                  <Icon className="size-4" aria-hidden />{n.replaceAll('_', ' ')} {r.latched ? 'cut off' : r.on ? 'on' : 'off'}{r.override ? ' · manual' : ''}
+                <li key={n} className={cn('flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium capitalize ring-1', r.latched ? 'bg-destructive/10 text-destructive ring-destructive/30' : r.on ? 'bg-success/12 text-success ring-success/30' : 'bg-muted text-muted-foreground ring-transparent')}>
+                  <Icon className={cn('size-4', r.on && relayKind(n) === 'pump' && 'sway')} aria-hidden />{n.replaceAll('_', ' ')} {r.latched ? 'cut off' : r.on ? 'on' : 'off'}{r.override ? ' · manual' : ''}
                 </li>
               )
             })}
           </ul>
           {(c.detail || c.reasons.length > 0) && <p className="text-sm text-muted-foreground first-letter:uppercase">{c.detail ?? c.reasons.join(' · ')}</p>}
+          <p className="mt-auto flex items-center gap-1 text-sm font-medium text-primary" aria-hidden>Open tank<ArrowRight className="size-4 transition-transform group-hover:translate-x-1" /></p>
         </CardContent>
       </Card>
     </Link>
@@ -104,7 +108,7 @@ export function Dashboard() {
       {tanks.length > 0 && v && <Verdict v={v} />}
       {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings#data" className="font-medium underline underline-offset-4">Back up</Link></p>}
       {showSetup && <Setup steps={steps} onAdd={() => setAdding(true)} onSkip={() => { localStorage.setItem(SKIP, '1'); setSkipped(true) }} />}
-      {tanks.length > 0 && <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{tanks.map((t) => <li key={t.id}><TankCard t={t} /></li>)}</ul>}
+      {tanks.length > 0 && <ul className={cn('enter-list grid gap-5', tanks.length > 1 && 'md:grid-cols-2')}>{tanks.map((t) => <li key={t.id}><TankCard t={t} /></li>)}</ul>}
       <AddTank open={adding} onClose={() => setAdding(false)} />
     </div>
   )

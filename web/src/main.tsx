@@ -90,6 +90,7 @@ function Shell() {
       <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 outline-none">
         <PendingTanks />
         {back && <BackLink to={back.to}>{back.label}</BackLink>}
+        <div key={pathname} className="enter">
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/tanks/:id" element={<Tank />} />
@@ -101,6 +102,7 @@ function Shell() {
           <Route path="/tanks/:id/schedule" element={<Schedule />} />
           <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />
         </Routes>
+        </div>
       </main>
       </div>
     </>

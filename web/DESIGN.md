@@ -87,4 +87,5 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 
 - One elevation for everything you can read or press as a unit (`shadow-surface` + a hairline ring) over a faint water-blue glow at the top of the page.
 - A running relay tints its card green, so the state reads across the room; the word On/Off stays.
-- Tank page: name and page links on one line, Feed and maintenance as two large tiles, Activity beside the controls from 1280 px, with an icon per kind of event and the first 8 shown.
+- Tank page: name and page links on one line, Feed and maintenance as two large tiles, Activity beside the controls from 1280 px, with an icon per kind of event, in its own scrolling box with the day pinned.
+- The tank header is water (`components/Water.tsx`): rays while the light is on, faster waves and bubbles while the pump runs, grey and still when the tank is not reachable. Decoration only, state is always written out too. All motion stops under reduced motion.

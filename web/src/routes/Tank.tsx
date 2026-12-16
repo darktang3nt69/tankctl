@@ -11,6 +11,7 @@ import { TempBand } from '@/components/TempBand'
 import { tempLimits } from '@/lib/band'
 import { RelayCard, type RelayPlan } from '@/components/RelayCard'
 import { StaleNote, StatusBadge } from '@/components/StatusBadge'
+import { Water } from '@/components/Water'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/lib/api'
@@ -24,28 +25,26 @@ import { cn } from '@/lib/utils'
 
 const label = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).replaceAll('_', ' ')
 const TONE = { normal: 'bg-primary/12 text-primary', warning: 'bg-warning/15 text-warning', critical: 'bg-destructive/15 text-destructive' }
-const FIRST = 8
 
 function Activity({ id }: { id: string }) {
   const events = useQuery({ queryKey: ['events', id], queryFn: () => api.events(id) })
   const [prefs] = usePrefs()
   const qc = useQueryClient()
   const [noting, setNoting] = useState(false)
-  const [all_, setAll] = useState(false)
   const drop = useMutation({ mutationFn: (note: number) => api.delNote(id, note), onSettled: () => void qc.invalidateQueries({ queryKey: ['events', id] }), onError: (e) => toast.error(e.message) })
   return (
     <section aria-labelledby="activity">
       <div className="mb-3 flex items-center justify-between gap-3"><h2 id="activity" className="flex items-center gap-2 text-lg font-semibold"><HistoryIcon className="size-5 text-muted-foreground" aria-hidden />Activity</h2><Button variant="outline" onClick={() => setNoting(true)}><NotebookPen aria-hidden />Add note</Button></div>
       <AddNote tankId={id} open={noting} onClose={() => setNoting(false)} />
       {events.data?.events.length ? (
-        <div className="flex flex-col gap-2">
-        <ol className="divide-y rounded-xl bg-card shadow-surface ring-1 ring-foreground/10">
-          {events.data.events.slice(0, all_ ? undefined : FIRST).map((e, i, all) => {
+        <div tabIndex={0} role="region" aria-label="Activity list" className="max-h-[32rem] overflow-y-auto overscroll-contain rounded-2xl bg-card shadow-surface ring-1 ring-foreground/10 outline-none [scrollbar-width:thin] focus-visible:ring-3 focus-visible:ring-ring/60">
+        <ol className="enter-list">
+          {events.data.events.map((e, i, all) => {
             const d = describeEvent(e), Icon = d.tone === 'critical' ? XOctagon : eventIcon(e.type, e.data), day = dayLabel(e.t, Date.now()), head = i === 0 || day !== dayLabel(all[i - 1].t, Date.now())
             return (
               <Fragment key={e.id}>
-              {head && <li className="bg-muted/50 px-4 py-1.5 text-xs font-medium text-muted-foreground first:rounded-t-xl">{day}</li>}
-              <li className="flex items-start gap-3 px-4 py-3">
+              {head && <li className="sticky top-0 z-10 bg-muted px-4 py-1.5 text-xs font-medium text-muted-foreground">{day}</li>}
+              <li className="relative flex items-start gap-3 px-4 py-3 transition-colors before:absolute before:top-11 before:-bottom-1 before:left-8 before:w-px before:bg-border last:before:hidden hover:bg-muted/50">
                 <span className={cn('grid size-8 shrink-0 place-items-center rounded-full', TONE[d.tone])}><Icon className="size-4" aria-hidden /></span>
                 <div className="min-w-0 flex-1"><p className="text-sm font-medium">{d.title}</p>{d.detail && <p className="text-sm text-muted-foreground">{d.detail}</p>}</div>
                 <time className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground" dateTime={e.t}>{new Date(e.t).toLocaleTimeString([], { hour: prefs.clock === '12h' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle: prefs.clock === '12h' ? 'h12' : 'h23' }).toLowerCase()}</time>
@@ -55,7 +54,6 @@ function Activity({ id }: { id: string }) {
             )
           })}
         </ol>
-        {events.data.events.length > FIRST && <Button variant="ghost" onClick={() => setAll(!all_)}>{all_ ? 'Show less' : `Show all ${events.data.events.length}`}</Button>}
         </div>
       ) : <p className="text-sm text-muted-foreground">{events.isPending ? 'Loading…' : events.isError ? 'Could not load the activity.' : 'Nothing has happened yet.'}</p>}
     </section>
@@ -103,18 +101,18 @@ export function Tank() {
   const note = [c.detail ?? c.reasons.join(' · '), c.stale && 'readings may be out of date'].filter(Boolean).join(' · ')
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
+      <Water relays={t.state?.relays} still={!usable} className="rounded-2xl p-5 pb-12 shadow-surface sm:p-7 sm:pb-14">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="min-w-0 break-words text-3xl font-semibold">{t.name}</h1>
-          <StatusBadge conn={c} />
-          {t.config && <span className={cn('rounded-full px-2.5 py-1 text-sm', t.config.phase === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground')}>{t.config.phase === 'rejected' ? 'Device rejected the settings' : `Settings ${t.config.phase}`}</span>}
-          <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
+          <h1 className="min-w-0 break-words text-4xl font-semibold">{t.name}</h1>
+          <span className="rounded-full bg-card text-card-foreground"><StatusBadge conn={c} /></span>
+          {t.config && <span className={cn('rounded-full bg-card px-2.5 py-1 text-sm', t.config.phase === 'rejected' ? 'text-destructive' : 'text-muted-foreground')}>{t.config.phase === 'rejected' ? 'Device rejected the settings' : `Settings ${t.config.phase}`}</span>}
+          <div className="flex w-full flex-wrap gap-2 text-foreground sm:ml-auto sm:w-auto *:bg-card! *:shadow-md">
             <Button asChild variant="outline"><Link to={`/tanks/${id}/history`}><LineChart aria-hidden />History</Link></Button>
             {config.data && <Button asChild variant="outline"><Link to={`/tanks/${id}/schedule`}><CalendarClock aria-hidden />{config.data.intent ? 'Schedule and pins' : 'Set up this tank'}</Link></Button>}
           </div>
         </div>
-        {note && <p className="text-sm text-muted-foreground first-letter:uppercase">{note}</p>}
-      </div>
+        {note && <p className="mt-2 text-sm text-sky-100/80 first-letter:uppercase">{note}</p>}
+      </Water>
 
       {t.alerts?.map((a) => (
         <div key={`${a.rule.id}/${a.subject}`} role="alert" className="flex gap-3 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{a.message}</div>
@@ -154,7 +152,7 @@ export function Tank() {
         <CareBar id={id} disabled={!usable} />
         <h2 id="controls" className="flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
         {relays.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No settings on this device yet, so there is nothing to control.</p> : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="enter-list grid gap-4 sm:grid-cols-2">
             {relays.map(([name, relay]) => (
               <RelayCard key={name} name={name} relay={relay} plan={plan(name)} now={now} disabled={!usable} busy={!!t.pending?.[name]}
                 onOverride={(state, ttl) => command.mutate({ relay: name, done: `${label(name)} forced ${state}`, run: () => api.override(id, name, state, ttl) })}

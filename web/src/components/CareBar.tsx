@@ -30,7 +30,7 @@ export function CareBar({ id, disabled }: { id: string; disabled: boolean }) {
       </div>
     )
   }
-  const tile = 'h-auto min-h-16 justify-start gap-3 rounded-xl px-4 py-3 text-left whitespace-normal shadow-surface [&_svg]:size-5!'
+  const tile = 'sheen h-auto min-h-16 justify-start gap-3 rounded-xl px-4 py-3 text-left whitespace-normal shadow-surface [&_svg]:size-5!'
   const two = (title: string, detail: string) => (
     <span className="flex flex-col leading-tight"><span className="text-base font-semibold">{title}</span><span className="text-sm font-normal opacity-85">{detail}</span></span>
   )
