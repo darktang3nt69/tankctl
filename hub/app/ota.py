@@ -33,9 +33,10 @@ def register(app, hub, B, folder, public_url, conn_or_404, proxy, err):
         return {"firmware": [{**{k: v for k, v in f.items() if k not in ("token", "sig")}, "kept": f["version"] in keep} for f in st.firmware()]}
 
     @app.post(B + "/firmware", status_code=201)
-    async def upload(request: Request, version: str = ""):
+    async def upload(request: Request, version: str = "", notes: str = ""):
         if folder is None: return err(422, "no_storage", "this hub has nowhere to keep firmware")
         if not VERSION.fullmatch(version): return err(422, "validation_failed", "version must look like 3.0.1")
+        if len(notes) > 500: return err(422, "validation_failed", "notes must be at most 500 characters")
         sig = request.headers.get("x-firmware-signature", "").strip()
         try: ok = len(base64.b64decode(sig, validate=True)) == 64
         except binascii.Error: ok = False
@@ -47,8 +48,11 @@ def register(app, hub, B, folder, public_url, conn_or_404, proxy, err):
             if len(data) > CAP: return err(413, "too_large", "that file is too big to be tank firmware")
         if data[:1] != b"\xe9": return err(422, "validation_failed", "this is not an ESP32 firmware image (.bin)")
         folder.mkdir(parents=True, exist_ok=True); path(version).write_bytes(data)
-        st.add_firmware(version, len(data), hashlib.sha256(data).hexdigest(), sig, secrets.token_urlsafe(16), time.time())
+        st.add_firmware(version, len(data), hashlib.sha256(data).hexdigest(), sig, secrets.token_urlsafe(16), time.time(), notes.strip())
         return {"version": version}
+
+    @app.get(B + "/firmware/history")
+    def history(): return {"history": st.ota_history()}
 
     @app.delete(B + "/firmware/{version}")
     def delete(version: str, force: bool = False):

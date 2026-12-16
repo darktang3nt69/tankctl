@@ -1,5 +1,5 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, Fish, LogOut, Send, Settings as Gear, Waves } from 'lucide-react'
+import { Bell, Cpu, Fish, LogOut, Send, Settings as Gear, Waves } from 'lucide-react'
 import { ThemeProvider, useTheme } from 'next-themes'
 import { StrictMode, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -20,12 +20,13 @@ import { History } from './routes/History'
 import { Login } from './routes/Login'
 import { Schedule } from './routes/Schedule'
 import { Settings } from './routes/Settings'
+import { Updates } from './routes/Updates'
 import { Tank } from './routes/Tank'
 import './index.css'
 
 const qc = makeQueryClient()
 
-const NAV = [['/', 'Overview', Fish], ['/alerts', 'Alerts', Bell], ['/alerts/notifications', 'Notifications', Send], ['/settings', 'Settings', Gear]] as const
+const NAV = [['/', 'Overview', Fish], ['/alerts', 'Alerts', Bell], ['/alerts/notifications', 'Notifications', Send], ['/updates', 'Updates', Cpu], ['/settings', 'Settings', Gear]] as const
 
 /** Wide screens only; the header icons cover phones and tablets. */
 function Sidebar() {
@@ -93,6 +94,7 @@ function Shell() {
           <Route path="/tanks/:id/history" element={<History />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/updates" element={<Updates />} />
           <Route path="/alerts/notifications" element={<Notifications />} />
           <Route path="/tanks/:id/schedule" element={<Schedule />} />
           <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />

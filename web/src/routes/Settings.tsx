@@ -1,7 +1,7 @@
-import { FirmwareCard } from '@/components/firmware'
+import { Button } from '@/components/ui/button'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, Link } from 'react-router-dom'
 import { BellRing, Database, Info, KeyRound, Monitor, Server, Cpu } from 'lucide-react'
 import { Loading } from '@/components/bits'
 import { AboutCard, DataCard, DisplayCard, PasswordForm, Section, SignOutAll, TanksCard, TimingForm, TokensCard } from '@/components/settings'
@@ -25,7 +25,7 @@ export function Settings() {
       </nav>
       <Section id="display" title="Display" Icon={Monitor}><DisplayCard /></Section>
       <Section id="tanks" title="Tanks" Icon={Server}><TanksCard /></Section>
-      <Section id="firmware" title="Firmware" Icon={Cpu}><FirmwareCard /></Section>
+      <Section id="firmware" title="Firmware" Icon={Cpu}><Button asChild variant="outline" size="lg" className="w-fit"><Link to="/updates">Open Updates</Link></Button></Section>
       <Section id="alerts" title="Alert timing" Icon={BellRing}><TimingForm key={JSON.stringify([data.quiet, data.remind_after_min])} s={data} /></Section>
       <Section id="account" title="Account" Icon={KeyRound}><PasswordForm /><TokensCard /><SignOutAll /></Section>
       <Section id="data" title="Data and backup" Icon={Database}><DataCard s={data} about={about.data} /></Section>

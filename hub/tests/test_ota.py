@@ -60,6 +60,20 @@ class Ota(unittest.TestCase):
         rm = lambda v, q="": self.hub.delete(f"/api/v1/firmware/{v}{q}", headers=self.h).status_code
         self.assertEqual((rm("3.0.1"), rm("1.0.0"), rm("2.0.0")), (409, 409, 200))
         self.assertEqual(rm("3.0.1", "?force=true"), 200)                             # a bad upload must still be removable
+    def test_notes_and_update_history(self):
+        self.hub.post("/api/v1/firmware?version=3.0.1&notes=Fixes+pump", content=IMAGE, headers={**self.h, "X-Firmware-Signature": SIG})
+        self.assertEqual(self.hub.get("/api/v1/firmware").json()["firmware"][0]["notes"], "Fixes pump")
+        self.hub.post("/api/v1/tanks/t1/ota", json={"version": "3.0.1"}, headers=self.h)
+        self.hub.app.state.hub.store.add_event("t1", 7, 1, "2026-12-16T10:00:00Z", "ota_rolled_back", {}, "device")
+        h = self.hub.get("/api/v1/firmware/history").json()["history"]
+        self.assertEqual([(e["tank"], e["type"]) for e in h], [("One", "ota_rolled_back"), ("One", "ota_started")])
+    def test_notes_column_is_added_to_a_database_made_before_it(self):
+        import sqlite3
+        from app.store import Store
+        path = str(self.dir / "old.db"); db = sqlite3.connect(path)
+        db.execute("CREATE TABLE firmware(version TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, sig TEXT, token TEXT, created REAL)"); db.commit(); db.close()
+        s = Store(path); s.add_firmware("1.0.0", 1, "h", "s", "t", 0.0, "n")
+        self.assertEqual(s.firmware("1.0.0")[0]["notes"], "n"); s.db.close()
     def test_unknown_version(self):
         self.assertEqual(self.hub.post("/api/v1/tanks/t1/ota", json={"version": "9.9.9"}, headers=self.h).status_code, 404)
 

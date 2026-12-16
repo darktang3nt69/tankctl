@@ -28,7 +28,12 @@ class Store:
         self.db = sqlite3.connect(path, check_same_thread=False); self.db.row_factory = sqlite3.Row
         self.lock = threading.RLock()
         if path != ":memory:": self.db.execute("PRAGMA journal_mode=WAL")
+        self.migrate()
+
+    def migrate(self):
         self.db.executescript(SCHEMA)
+        if "notes" not in {r[1] for r in self.db.execute("PRAGMA table_info(firmware)")}:      # table first shipped without it
+            self.db.execute("ALTER TABLE firmware ADD COLUMN notes TEXT DEFAULT ''")
 
     def q(self, sql, args=()):
         with self.lock:
@@ -63,7 +68,7 @@ class Store:
         try:
             with self.lock:
                 toks = self.db.execute("SELECT * FROM api_tokens").fetchall()                # access tokens belong to this hub: a restore must not revive revoked ones
-                src.backup(self.db); self.db.executescript(SCHEMA)                           # one transaction in the backup call; SCHEMA adds tables an older backup lacks
+                src.backup(self.db); self.migrate()                           # one transaction in the backup call; SCHEMA adds tables an older backup lacks
                 self.db.execute("DELETE FROM api_tokens"); self.db.executemany("INSERT INTO api_tokens VALUES(?,?,?)", [tuple(t) for t in toks]); self.db.commit()
         finally: src.close()
 
@@ -84,7 +89,10 @@ class Store:
     def tanks(self): return self.q("SELECT * FROM tanks ORDER BY id")
     def tank(self, id): return (self.q("SELECT * FROM tanks WHERE id=?", (id,)) or [None])[0]
     def firmware(self, version=None): return self.q("SELECT * FROM firmware WHERE ?1 IS NULL OR version=?1 ORDER BY created DESC", (version,))
-    def add_firmware(self, *row): self.q("INSERT INTO firmware VALUES(?,?,?,?,?,?)", row)
+    def add_firmware(self, *row): self.q("INSERT INTO firmware(version,size,sha256,sig,token,created,notes) VALUES(?,?,?,?,?,?,?)", row)
+    def ota_history(self, limit=100):
+        rows = self.q("SELECT e.id, e.tank_id, COALESCE(t.name, e.tank_id) tank, e.t, e.type, e.data FROM events e LEFT JOIN tanks t ON t.id=e.tank_id WHERE e.type LIKE 'ota\\_%' ESCAPE '\\' ORDER BY e.id DESC LIMIT ?", (limit,))
+        return [{**r, "data": json.loads(r["data"] or "{}")} for r in rows]
     def del_firmware(self, version): self.q("DELETE FROM firmware WHERE version=?", (version,))
 
     def care(self, id):

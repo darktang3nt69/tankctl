@@ -44,11 +44,11 @@ export function FirmwareCard() {
   const qc = useQueryClient()
   const tanks = Object.values(useTanks().data ?? {})
   const images = useQuery({ queryKey: ['firmware'], queryFn: api.firmware })
-  const [file, setFile] = useState<File | null>(null), [version, setVersion] = useState(''), [sig, setSig] = useState(''), [key, setKey] = useState(0)
+  const [file, setFile] = useState<File | null>(null), [version, setVersion] = useState(''), [sig, setSig] = useState(''), [notes, setNotes] = useState(''), [key, setKey] = useState(0)
   const refresh = () => void qc.invalidateQueries({ queryKey: ['firmware'] })
   const upload = useMutation({
-    mutationFn: () => api.uploadFirmware(file!, version.trim(), sig.trim()),
-    onSuccess: () => { toast.success('Firmware uploaded'); setFile(null); setVersion(''); setSig(''); setKey((k) => k + 1); refresh() },
+    mutationFn: () => api.uploadFirmware(file!, version.trim(), sig.trim(), notes.trim()),
+    onSuccess: () => { toast.success('Firmware uploaded'); setFile(null); setVersion(''); setSig(''); setNotes(''); setKey((k) => k + 1); refresh() },
     onError: (e) => toast.error(e.message),
   })
   const [doomed, setDoomed] = useState<Firmware | null>(null)
@@ -59,10 +59,13 @@ export function FirmwareCard() {
     <div className="flex flex-col gap-4">
       {list.length > 0 && tanks.length > 0 && <ul className="divide-y rounded-xl bg-card ring-1 ring-foreground/10">{tanks.map((t) => <TankUpdate key={t.id} tank={t} images={list} />)}</ul>}
       {list.length > 0 ? (
-        <ul className="flex flex-col gap-1">
+        <ul className="divide-y rounded-xl bg-card ring-1 ring-foreground/10">
           {list.map((f) => (
-            <li key={f.version} className="flex items-center justify-between gap-3 text-sm">
-              <span><span className="font-mono">{f.version}</span> · {Math.round(f.size / 1024)} KB{f.kept && <span className="text-muted-foreground"> · kept for rollback</span>}</span>
+            <li key={f.version} className="flex items-start justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm"><span className="font-mono font-medium">{f.version}</span><span className="text-muted-foreground"> · {Math.round(f.size / 1024)} KB{f.created != null && ` · uploaded ${new Date(f.created * 1000).toLocaleDateString()}`}{f.kept && ' · kept for rollback'}</span></p>
+                {f.notes && <p className="text-sm text-muted-foreground">{f.notes}</p>}
+              </div>
               <Button variant="ghost" disabled={remove.isPending} onClick={() => (f.kept ? setDoomed(f) : remove.mutate(f))}>Delete {f.version}</Button>
             </li>
           ))}
@@ -79,6 +82,9 @@ export function FirmwareCard() {
         </label>
         <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">Signature (from the build)
           <Input value={sig} onChange={(e) => setSig(e.target.value)} autoComplete="off" spellCheck={false} className="h-11 font-mono text-foreground" />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">What changed (optional)
+          <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} autoComplete="off" className="h-11 text-foreground" />
         </label>
         <Button type="submit" size="lg" className="w-fit" disabled={!file || !version.trim() || !sig.trim() || upload.isPending}><Upload aria-hidden />Upload firmware</Button>
       </form>
