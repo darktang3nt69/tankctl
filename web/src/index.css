@@ -69,6 +69,8 @@
   h1, h2, h3 { text-wrap: balance; }
   h1 { letter-spacing: -0.015em; }
   select { cursor: pointer; }
+  body { cursor: default; user-select: none; }             /* page text behaves like an app: no text cursor, no accidental highlight */
+  input, textarea, code, pre { user-select: text; }        /* still selectable: things you type or copy */
   select option { background: var(--popover); color: var(--popover-foreground); }
   input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
   [role="dialog"] { overscroll-behavior: contain; }
