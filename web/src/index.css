@@ -2,41 +2,43 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource/fira-sans/400.css";
-@import "@fontsource/fira-sans/500.css";
-@import "@fontsource/fira-sans/600.css";
-@import "@fontsource-variable/fira-code";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #f3f8fb; --foreground: #0b2236;
-  --card: #ffffff; --card-foreground: #0b2236;
-  --popover: #ffffff; --popover-foreground: #0b2236;
-  --primary: #0369a1; --primary-foreground: #ffffff;
-  --secondary: #e4eef5; --secondary-foreground: #0b2236;
-  --muted: #e4eef5; --muted-foreground: #44607a;
-  --accent: #e4eef5; --accent-foreground: #0b2236;
-  --destructive: #b91c1c; --warning: #92400e;
-  --success: #166534; --success-foreground: #ffffff;
-  --border: #d3e2ec; --input: #b6cddd; --ring: #0369a1;
-  --radius: 0.75rem;
-  --shadow-card: 0 1px 2px rgb(11 34 54 / 6%), 0 8px 24px -12px rgb(11 34 54 / 14%);
-  --glow: rgb(3 105 161 / 7%);
+  --background: #f4f7f8; --foreground: #0d161d;
+  --card: #ffffff; --card-foreground: #0d161d;
+  --popover: #ffffff; --popover-foreground: #0d161d;
+  --primary: #0b6e65; --primary-foreground: #ffffff;
+  --secondary: #e6edef; --secondary-foreground: #0d161d;
+  --muted: #e6edef; --muted-foreground: #4b5a65;
+  --accent: #e6edef; --accent-foreground: #0d161d;
+  --destructive: #b4232c; --warning: #8a5208; --info: #1d5f99;
+  --success: #12663f; --success-foreground: #ffffff;
+  --chart: #1a6d99;
+  --sidebar-bg: #ffffff;
+  --border: #dbe4e8; --input: #bccbd2; --ring: #0b6e65;
+  --radius: 0.625rem;
+  --shadow-card: 0 1px 2px rgb(10 15 20 / 6%), 0 10px 24px -16px rgb(10 15 20 / 18%);
+  --glow: rgb(11 110 101 / 5%);
 }
 .dark {
-  --background: #081a2b; --foreground: #eef6fb;
-  --card: #0f2a40; --card-foreground: #eef6fb;
-  --popover: #0f2a40; --popover-foreground: #eef6fb;
-  --primary: #38bdf8; --primary-foreground: #062033;
-  --secondary: #163550; --secondary-foreground: #eef6fb;
-  --muted: #163550; --muted-foreground: #9fb7cc;
-  --accent: #163550; --accent-foreground: #eef6fb;
-  --destructive: #f87171; --warning: #fbbf24;
-  --success: #4ade80; --success-foreground: #062033;
-  --border: #1f4160; --input: #2b5578; --ring: #e0f2fe;
-  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 4%), 0 12px 28px -16px rgb(0 0 0 / 60%);
-  --glow: rgb(56 189 248 / 9%);
+  --background: #0a0f14; --foreground: #f1f5f7;
+  --card: #151f28; --card-foreground: #f1f5f7;
+  --popover: #151f28; --popover-foreground: #f1f5f7;
+  --primary: #36d6c3; --primary-foreground: #06201d;
+  --secondary: #1c2933; --secondary-foreground: #f1f5f7;
+  --muted: #1c2933; --muted-foreground: #a1adb7;
+  --accent: #1c2933; --accent-foreground: #f1f5f7;
+  --destructive: #f16d75; --warning: #f0b45a; --info: #66a9e8;
+  --success: #36c98f; --success-foreground: #05211a;
+  --chart: #55b8e8;
+  --sidebar-bg: #101820;
+  --border: #22313c; --input: #33495a; --ring: #9ae6d3;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 3%), 0 14px 30px -20px rgb(0 0 0 / 70%);
+  --glow: rgb(54 214 195 / 6%);
 }
 
 @theme inline {
@@ -49,17 +51,18 @@
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive); --color-warning: var(--warning);
   --color-success: var(--success); --color-success-foreground: var(--success-foreground);
+  --color-info: var(--info); --color-chart: var(--chart); --color-sidebar: var(--sidebar-bg);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
   --shadow-surface: var(--shadow-card);
-  --font-sans: "Fira Sans", system-ui, sans-serif;
-  --font-mono: "Fira Code Variable", ui-monospace, monospace;
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
   --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
 }
 
 @layer base {
   * { border-color: var(--border); }
-  body { margin: 0; min-height: 100dvh; background: radial-gradient(120% 60% at 50% -10%, var(--glow), transparent 70%) fixed, var(--background); color: var(--foreground); font-family: var(--font-sans); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; min-height: 100dvh; background: radial-gradient(120% 60% at 50% -10%, var(--glow), transparent 70%) fixed, var(--background); color: var(--foreground); font-family: var(--font-sans); line-height: 1.5; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
   html { color-scheme: light; }
   html.dark { color-scheme: dark; }                       /* native scrollbars and time pickers follow the theme */
   a, button, input, summary, label { touch-action: manipulation; }
@@ -85,7 +88,7 @@
 .text-security { -webkit-text-security: disc; }
 
 /* The tank header (components/Water.tsx): deep water in both themes, so white text on it always reads */
-.water { background: linear-gradient(165deg, #0e5a80 0%, #0a3a5c 45%, #07233b 100%); }
+.water { background: linear-gradient(165deg, #0f5c63 0%, #0b3a48 45%, #08202b 100%); }
 .water[data-still="true"] { background: linear-gradient(165deg, #3f5468, #1d2b3a); }
 .water > :not(.water-rays, .water-bubble, .water-wave, .water-photo) { position: relative; z-index: 1; }
 .water-rays { position: absolute; inset: -40% -10% 0; z-index: 0; opacity: 0; transition: opacity 0.8s; pointer-events: none;

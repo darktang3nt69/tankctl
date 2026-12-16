@@ -18,8 +18,8 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/lib/api'
 import { Activity } from '@/components/Activity'
-import type { Tanks } from '@/lib/live'
 import { useTanks } from '@/lib/live-provider'
+import { useCommand } from '@/lib/use-command'
 import { trend } from '@/lib/present'
 import { nextEdge, tankNow } from '@/lib/schedule'
 import { connectivity, dayLabel, uptimeNow } from '@/lib/status'
@@ -40,15 +40,7 @@ export function Tank() {
   const events = useQuery({ queryKey: ['events', id], queryFn: () => api.events(id) })
   const fail = (e: Error) => toast.error(e.message)
 
-  const setPending = (relay: string, on: boolean) =>
-    qc.setQueryData<Tanks>(['tanks'], (old) => old?.[id] && { ...old, [id]: { ...old[id], pending: { ...old[id].pending, [relay]: on } } })
-  const command = useMutation({
-    mutationFn: ({ run }: { relay: string; done: string; run: () => Promise<unknown>; undo?: string }) => run(),
-    onSuccess: (_d, { done, undo }) => toast.success(done, undo ? { action: { label: 'Undo', onClick: () => { api.cancel(id, undo).then(() => void qc.invalidateQueries({ queryKey: ['tanks'] }), fail) } } } : undefined),
-    onMutate: ({ relay }) => setPending(relay, true),                  // "pending", never an optimistic relay state (principle 9)
-    onSettled: (_d, _e, { relay }) => { setPending(relay, false); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
-    onError: fail,
-  })
+  const command = useCommand(id)
   const resolve = useMutation({
     mutationFn: (how: 'adopt' | 'overwrite') => api[how](id),
     onSuccess: () => { setConfirming(false); void qc.invalidateQueries({ queryKey: ['config', id] }); void qc.invalidateQueries({ queryKey: ['tanks'] }) },

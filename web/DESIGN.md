@@ -91,3 +91,10 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 - The tank header is water (`components/Water.tsx`): rays while the light is on, faster waves and bubbles while the pump runs, grey and still when the tank is not reachable. Decoration only, state is always written out too. All motion stops under reduced motion.
 - Widgets (`components/widgets.tsx`, ideas from typeui.sh's widget layouts, drawn here): a 24 h dial on each relay card (schedule in blue, dot for now), up to four fact tiles under the header, and a countdown ring while feeding or maintenance runs.
 - Inner pages start with a quiet, still title row (`PageHeader`); water is only the tank and the sign-in screen. With one tank the overview also shows its activity. History lines have a soft fill.
+
+## Aquarium theme (current)
+
+- Dark first. Surfaces: page `#0A0F14`, sidebar `#101820`, panel `#151F28`, interactive `#1C2933`. Accent teal `#36D6C3`; charts aqua `#55B8E8`. `#6F7D89` is not used for text: it fails contrast on panels.
+- Geist and Geist Mono, self-hosted, tabular numerals everywhere.
+- Overview: readings row, Equipment (switches, 1 hour), Today's schedule, the tank, Alerts, then Activity. Only what the tank reports; no placeholder sensors.
+- Stopping a pump, air or heater from a switch asks first.

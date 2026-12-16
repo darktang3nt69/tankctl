@@ -42,7 +42,7 @@ export function SeriesChart({ title, unit, model, secs = 86_400, limitLabels = [
             className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
             <div className="flex flex-col justify-between py-0.5 text-right font-mono text-xs text-muted-foreground" aria-hidden><span>{model.top.toFixed(1)}</span><span>{model.bottom.toFixed(1)}</span></div>
             <div className="relative">
-              <svg viewBox="0 0 300 100" preserveAspectRatio="none" className="h-40 w-full touch-pan-y overflow-visible border-b border-l text-primary" role="img" aria-label={`${title}: from ${f(model.low)} to ${f(model.high)}, average ${f(model.avg)}`}
+              <svg viewBox="0 0 300 100" preserveAspectRatio="none" className="h-40 w-full touch-pan-y overflow-visible border-b border-l text-chart" role="img" aria-label={`${title}: from ${f(model.low)} to ${f(model.high)}, average ${f(model.avg)}`}
                 onPointerMove={point} onPointerDown={point} onPointerLeave={(e) => e.pointerType !== 'touch' && setIdx(null)}>
                 {model.marks.map((x) => <line key={`m${x}`} x1={x} x2={x} y1={0} y2={100} className="stroke-destructive" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />)}
                 {model.notes.map((x) => <line key={`n${x}`} x1={x} x2={x} y1={80} y2={100} className="stroke-success" strokeWidth="2" vectorEffect="non-scaling-stroke" />)}

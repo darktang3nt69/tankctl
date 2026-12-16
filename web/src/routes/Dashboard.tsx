@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Water } from '@/components/Water'
 import { photoUrl } from '@/lib/photo'
 import { Activity } from '@/components/Activity'
+import { Overview } from '@/components/Overview'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { api } from '@/lib/api'
@@ -90,6 +91,7 @@ function TankCard({ t }: { t: TankView }) {
 export function Dashboard() {
   const { data, isPending, error, refetch } = useTanks()
   const [adding, setAdding] = useState(false)
+  const [picked, setPicked] = useState<string | null>(null)
   const [skipped, setSkipped] = useState(() => localStorage.getItem(SKIP) === '1')
   const [prefs] = usePrefs()
   const targets = useQuery({ queryKey: ['targets'], queryFn: api.targets }), about = useQuery({ queryKey: ['about'], queryFn: api.about })
@@ -98,6 +100,7 @@ export function Dashboard() {
     <div role="alert" className="flex flex-col items-start gap-3"><p className="text-destructive">Could not load tanks: {error.message}</p><Button variant="outline" onClick={() => void refetch()}>Try again</Button></div>
   )
   const tanks = Object.values(data ?? {})
+  const shown = tanks.find((t) => t.id === picked) ?? tanks[0]
   const v = verdict(tanks, Date.now() / 1000, prefs.unit)
   const steps = setupSteps({ tanks: tanks.length, targets: targets.data?.targets.length ?? 0, downloaded: lastDownload() != null })
   const showSetup = !skipped && steps.some((s) => !s.done) && !!targets.data
@@ -107,7 +110,17 @@ export function Dashboard() {
       <PageHeader Icon={Fish} title="Overview" actions={(tanks.length > 0 || !showSetup) ? <Button variant="outline" onClick={() => setAdding(true)}><Plus aria-hidden />Add tank</Button> : undefined} />
       {tanks.length > 0 && v && <Verdict v={v} />}
       {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings#data" className="font-medium underline underline-offset-4">Back up</Link></p>}
-      {tanks.length > 0 && <ul className={cn('enter-list grid gap-5', tanks.length > 1 && 'md:grid-cols-2')}>{tanks.map((t) => <li key={t.id}><TankCard t={t} /></li>)}</ul>}
+      {tanks.length > 1 && <ul className="enter-list grid gap-5 md:grid-cols-2 xl:grid-cols-3">{tanks.map((t) => <li key={t.id}><TankCard t={t} /></li>)}</ul>}
+      {tanks.length > 1 && (
+        <div role="radiogroup" aria-label="Tank shown below" className="flex w-fit flex-wrap gap-1 rounded-xl bg-muted p-1">
+          {tanks.map((t) => (
+            <label key={t.id} className={cn('flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-medium has-focus-visible:ring-3 has-focus-visible:ring-ring/60', t.id === shown?.id ? 'bg-background shadow-sm' : 'text-muted-foreground')}>
+              <input type="radio" name="shown-tank" className="sr-only" checked={t.id === shown?.id} onChange={() => setPicked(t.id)} />{t.name}
+            </label>
+          ))}
+        </div>
+      )}
+      {shown && <Overview key={shown.id} t={shown} />}
       {showSetup && <Setup steps={steps} onAdd={() => setAdding(true)} onSkip={() => { localStorage.setItem(SKIP, '1'); setSkipped(true) }} />}
       {tanks.length === 1 && <Activity id={tanks[0].id} />}
       <AddTank open={adding} onClose={() => setAdding(false)} />

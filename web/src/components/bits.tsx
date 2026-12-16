@@ -14,7 +14,7 @@ export function Trend({ data, unit, className = 'ml-auto' }: { data: ReturnType<
   const range = data.low === data.high ? `steady at ${data.low.toFixed(1)} ${unit}` : `${data.low.toFixed(1)} to ${data.high.toFixed(1)} ${unit}`
   return (
     <figure className={cn('flex w-32 flex-col items-end gap-1 sm:w-40', className)}>
-      <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="h-8 w-full text-primary" role="img" aria-label={`Last 24 hours: ${range}`}>
+      <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="h-8 w-full text-chart" role="img" aria-label={`Last 24 hours: ${range}`}>
         <polyline points={data.points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
       <figcaption className="text-xs text-muted-foreground">24 h: {range}</figcaption>

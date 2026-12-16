@@ -2,6 +2,8 @@ import { toUnit, type Prefs } from './prefs'
 import type { Sample } from './present'
 
 export const RANGES = [
+  { id: '1h', label: '1 hour', secs: 3_600, step: 60 },
+  { id: '6h', label: '6 hours', secs: 21_600, step: 120 },
   { id: '24h', label: '24 hours', secs: 86_400, step: 300 },
   { id: '7d', label: '7 days', secs: 604_800, step: 1_800 },
   { id: '30d', label: '30 days', secs: 2_592_000, step: 7_200 },

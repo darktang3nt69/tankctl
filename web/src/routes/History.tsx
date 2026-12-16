@@ -19,7 +19,7 @@ function download(name: string, text: string) {
 export function History() {
   const { id = '' } = useParams()
   const [params, setParams] = useSearchParams()
-  const custom = params.get('range') === 'custom', preset = RANGES.find((x) => x.id === params.get('range')) ?? RANGES[0]
+  const custom = params.get('range') === 'custom', preset = RANGES.find((x) => x.id === params.get('range')) ?? RANGES.find((x) => x.id === '24h')!
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   const from = params.get('from') ?? iso(new Date(Date.now() - 6 * 86400_000)), to = params.get('to') ?? iso(new Date())
   const picked = custom ? customRange(from, to, Math.floor(Date.now() / 1000)) : null
