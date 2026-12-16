@@ -24,14 +24,14 @@ export function Equipment({ t }: { t: TankView }) {
     command.mutate({ relay: name, done: `${cap(name)} switched ${state} for 1 hour`, undo: name, run: () => api.override(t.id, name, state, HOUR) })
   }
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1.5">
       {relays.length === 0 && <p className="text-sm text-muted-foreground">No equipment is set up on this tank yet.</p>}
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-1.5">
         {relays.map(([name, r]) => {
           const Icon = RELAY_ICON[relayKind(name)], busy = !!t.pending?.[name]
           return (
-            <li key={name} className="flex flex-wrap items-center gap-x-3 rounded-lg bg-muted/60 px-3 py-1.5">
-              <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg transition-colors', r.on ? 'bg-primary/15 text-primary' : 'bg-background text-muted-foreground')}><Icon className="size-4" aria-hidden /></span>
+            <li key={name} className="flex flex-wrap items-center gap-x-2.5 rounded-lg bg-muted/60 px-2.5">
+              <span className={cn('grid size-7 shrink-0 place-items-center rounded-lg transition-colors', r.on ? 'bg-primary/15 text-primary' : 'bg-background text-muted-foreground')}><Icon className="size-4" aria-hidden /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{cap(name)}</p>
                 <p className={cn('text-xs', r.latched ? 'text-destructive' : 'text-muted-foreground')} aria-live="polite">{busy ? 'Waiting for the tank…' : reasonText(r.reason)}</p>

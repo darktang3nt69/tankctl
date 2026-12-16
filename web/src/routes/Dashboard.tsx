@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { AddTank } from '@/components/AddTank'
 import { Loading } from '@/components/bits'
 import { TankTile } from '@/components/TankTile'
+import { ScheduleToday } from '@/components/ScheduleToday'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
@@ -64,20 +65,16 @@ export function Dashboard() {
   const summary = `${tanks.length} ${tanks.length === 1 ? 'tank' : 'tanks'} · ${online} online · ${firing ? `${firing} ${firing === 1 ? 'alert' : 'alerts'}` : 'no alerts'}`
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader Icon={Fish} title="Overview">{tanks.length > 0 && summary}</PageHeader>
+      <PageHeader Icon={Fish} title="Overview" actions={(tanks.length > 0 || !showSetup) ? <Button variant="outline" onClick={() => setAdding(true)}><Plus aria-hidden />Add tank</Button> : undefined}>{tanks.length > 0 && summary}</PageHeader>
       {tanks.length > 0 && v && <Verdict v={v} />}
       {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings#data" className="font-medium underline underline-offset-4">Back up</Link></p>}
-      {(tanks.length > 0 || !showSetup) && (
-        <ul aria-label="Your tanks" className="enter-list grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4">
+      {tanks.length > 0 && (
+        <ul aria-label="Your tanks" className="enter-list grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
           {tanks.map((t) => <li key={t.id}><TankTile t={t} /></li>)}
-          <li>
-            <button type="button" onClick={() => setAdding(true)} className="flex h-full min-h-32 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed text-sm font-medium text-muted-foreground transition-colors outline-none hover:border-primary/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60">
-              <Plus className="size-6" aria-hidden />Add tank
-            </button>
-          </li>
         </ul>
       )}
-      {tanks.length > 0 && <p className="text-sm text-muted-foreground">A switch holds for 1 hour, then the schedule takes over.</p>}
+      {tanks.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">A switch holds for 1 hour, then the tank goes back to its usual setting.</p>}
+      {tanks.length > 0 && <ScheduleToday tanks={tanks} />}
       {showSetup && <Setup steps={steps} onAdd={() => setAdding(true)} onSkip={() => { localStorage.setItem(SKIP, '1'); setSkipped(true) }} />}
       <AddTank open={adding} onClose={() => setAdding(false)} />
     </div>
