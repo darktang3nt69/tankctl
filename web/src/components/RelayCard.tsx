@@ -2,6 +2,7 @@ import { usePrefs } from '@/lib/prefs'
 import { useEffect, useState } from 'react'
 import { AlertTriangle, Timer } from 'lucide-react'
 import { RELAY_ICON } from '@/components/icons'
+import { DayDial } from '@/components/widgets'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -51,11 +52,14 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
           <span className={cn('rounded-full px-3 py-0.5 font-mono text-lg font-semibold', relay.on ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground')}>{relay.on ? 'On' : 'Off'}</span>
         </div>
 
-        <div className="flex min-h-5 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <div className="flex items-center gap-4">
+        {clock && <DayDial windows={plan.windows} always={plan.defaultState} dow={clock.dow} sod={clock.sod} />}
+        <div className="flex min-h-5 min-w-0 flex-1 flex-col gap-1 text-sm text-muted-foreground">
           {next && <span>{next}</span>}
           {relay.override && <span className="flex items-center gap-1 text-foreground"><Timer className="size-4" aria-hidden />{until ? `Forced ${relay.override.state}, ${leftText(until - Date.now() / 1000)}` : `Switched ${relay.override.state} manually for ${hours(relay.override.ttl_s)}`}</span>}
           {relay.ceiling_s != null && <span>Auto-off after {hours(relay.ceiling_s)}</span>}
           {busy && <span aria-live="polite">Sending…</span>}
+        </div>
         </div>
 
         {relay.latched && (

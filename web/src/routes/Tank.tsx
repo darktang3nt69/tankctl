@@ -1,4 +1,4 @@
-import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
+import { hhmm, toUnit, unitLabel, usePrefs } from '@/lib/prefs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CalendarClock, History as HistoryIcon, LineChart, NotebookPen, SlidersHorizontal, Trash2, XOctagon } from 'lucide-react'
 import { Fragment, useState } from 'react'
@@ -11,6 +11,7 @@ import { TempBand } from '@/components/TempBand'
 import { tempLimits } from '@/lib/band'
 import { RelayCard, type RelayPlan } from '@/components/RelayCard'
 import { StaleNote, StatusBadge } from '@/components/StatusBadge'
+import { StatTiles } from '@/components/widgets'
 import { Water } from '@/components/Water'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -19,7 +20,7 @@ import { eventIcon } from '@/lib/event-icons'
 import type { Tanks } from '@/lib/live'
 import { useTanks } from '@/lib/live-provider'
 import { describeEvent, trend } from '@/lib/present'
-import { tankNow } from '@/lib/schedule'
+import { nextEdge, tankNow } from '@/lib/schedule'
 import { connectivity, dayLabel } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
@@ -70,6 +71,7 @@ export function Tank() {
   const [confirming, setConfirming] = useState(false)
   const history = useQuery({ queryKey: ['history', id], queryFn: () => api.history(id, Math.floor(Date.now() / 1000) - 86400), refetchInterval: 60_000 })
   const t = tanks.data?.[id]
+  const events = useQuery({ queryKey: ['events', id], queryFn: () => api.events(id) })
   const fail = (e: Error) => toast.error(e.message)
 
   const setPending = (relay: string, on: boolean) =>
@@ -98,6 +100,9 @@ export function Tank() {
   }
   const now = () => (t.state?.time.trusted ? tankNow(t.state.time.local, Date.now()) : null)
   const relays = Object.entries(t.state?.relays ?? {})
+  const clock = now()
+  const edge = clock ? relays.flatMap(([name]) => { const e = nextEdge(plan(name).windows ?? [], clock.sod, clock.dow); return e ? [{ name, ...e }] : [] }).sort((a, b) => a.inMin - b.inMin)[0] : undefined
+  const fed = events.data?.events.find((e) => e.type === 'fed')
   const note = [c.detail ?? c.reasons.join(' · '), c.stale && 'readings may be out of date'].filter(Boolean).join(' · ')
   return (
     <div className="flex flex-col gap-6">
@@ -113,6 +118,12 @@ export function Tank() {
         </div>
         {note && <p className="mt-2 text-sm text-sky-100/80 first-letter:uppercase">{note}</p>}
       </Water>
+
+      {usable && (
+        <StatTiles rssi={t.state?.net?.rssi} uptime={t.state?.uptime_s}
+          next={edge ? `${label(edge.name)} ${edge.on ? 'on' : 'off'} ${hhmm(edge.at, prefs.clock)}` : null}
+          lastFed={fed ? `${dayLabel(fed.t, Date.now())} ${new Date(fed.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : null} />
+      )}
 
       {t.alerts?.map((a) => (
         <div key={`${a.rule.id}/${a.subject}`} role="alert" className="flex gap-3 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{a.message}</div>

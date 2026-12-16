@@ -89,3 +89,4 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 - A running relay tints its card green, so the state reads across the room; the word On/Off stays.
 - Tank page: name and page links on one line, Feed and maintenance as two large tiles, Activity beside the controls from 1280 px, with an icon per kind of event, in its own scrolling box with the day pinned.
 - The tank header is water (`components/Water.tsx`): rays while the light is on, faster waves and bubbles while the pump runs, grey and still when the tank is not reachable. Decoration only, state is always written out too. All motion stops under reduced motion.
+- Widgets (`components/widgets.tsx`, ideas from typeui.sh's widget layouts, drawn here): a 24 h dial on each relay card (schedule in blue, dot for now), up to four fact tiles under the header, and a countdown ring while feeding or maintenance runs.
