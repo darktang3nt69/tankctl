@@ -28,7 +28,7 @@ export function Schedule() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-semibold">Schedule</h1>
+        <h1 className="text-2xl font-semibold">Schedule and pins</h1>
         {intent && <p className="text-sm text-muted-foreground">Times are in the tank's own time zone ({intent.doc.device.tz}). Settings revision {intent.rev}.</p>}
       </div>
       {error && (

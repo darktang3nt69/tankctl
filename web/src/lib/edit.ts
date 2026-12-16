@@ -2,10 +2,11 @@
 import { isActive, minutes, type Window } from './schedule'
 
 export type RelayDoc = {
-  name: string; kind: 'light' | 'pump' | 'co2' | 'heater' | 'generic'; default_state: 'on' | 'off'; ceiling_s: number | null
+  name: string; kind: 'light' | 'pump' | 'co2' | 'heater' | 'generic'; gpio?: number; default_state: 'on' | 'off'; ceiling_s: number | null
   mode: 'auto' | 'manual'; schedule: { windows: Window[] } | null
 }
-export type ConfigDoc = { device: { tz: string }; relays: RelayDoc[]; ack?: { generic_unbounded?: boolean } }
+export type SensorDoc = { id: string; kind: string; gpio: number }
+export type ConfigDoc = { device: { tz: string }; relays: RelayDoc[]; sensors?: SensorDoc[]; ack?: { generic_unbounded?: boolean } }
 
 // mirrors contract/config.schema.json and the core's hard_limit_s
 const MAX_H = { light: 16, co2: 8, heater: 6, pump: 24, generic: 24 }
@@ -31,6 +32,24 @@ export function longestOnMin(ws: Window[]): number {
     else { run = 0; off = true }
   }
   return off ? best : Infinity
+}
+
+// mirrors contract/config.schema.json; the temperature probe's pin is fixed there
+export const RELAY_PINS = [13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33]
+export const TDS_PINS = [32, 33, 34, 35, 36, 39]
+const title = (s: string) => (s === 'tds' ? 'TDS' : s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_', ' '))
+
+/** What else sits on this relay's or sensor's pin, as sentences. */
+export function pinProblems(doc: ConfigDoc, name: string): string[] {
+  const all = [...doc.relays.map((r) => ({ name: r.name, gpio: r.gpio })), ...(doc.sensors ?? []).map((s) => ({ name: s.id, gpio: s.gpio }))]
+  const mine = all.find((x) => x.name === name)?.gpio
+  return all.filter((x) => x.name !== name && mine != null && x.gpio === mine).map((x) => `GPIO ${mine} is also used by ${title(x.name)}.`)
+}
+
+export function pinChanges(before: ConfigDoc, after: ConfigDoc): string[] {
+  const list = (d: ConfigDoc) => [...d.relays.map((r) => [r.name, r.gpio] as const), ...(d.sensors ?? []).map((s) => [s.id, s.gpio] as const)]
+  const old = new Map(list(before))
+  return list(after).filter(([n, g]) => old.has(n) && old.get(n) !== g).map(([n, g]) => `${title(n)}: GPIO ${old.get(n)} to GPIO ${g}`)
 }
 
 const h = (min: number) => `${Math.round((min / 60) * 10) / 10} h`

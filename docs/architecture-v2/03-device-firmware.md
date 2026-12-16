@@ -135,6 +135,8 @@ relay.schedule = { "windows": [ {"on":"HH:MM","off":"HH:MM","days":0..127}, … 
 - GPIO drive: `gpio_set_level` after `gpio_set_direction(GPIO_MODE_OUTPUT)`; **set level before enabling output** to avoid a glitch (`gpio_set_level` then `gpio_set_direction`), using `GPIO.out_w1ts/w1tc` registers if needed.
 - No PWM/servo in v1 (schema `kind` enum reserves `servo`).
 - Output glitch policy on config apply: relays whose `(gpio, coil_active, contact)` are unchanged are not re-driven; changed pins are first driven to the *new* fail-safe state then handled by the next tick.
+- **Pins are chosen in the web app and must survive power loss:** the applied config and pin table are committed to NVS before the config is acknowledged, and a failed write rejects the config.
+- **A pin no longer used is released:** before the new pin is driven, drive the old one to its relay's fail-safe level and then set it to input, so two outputs are never left driving the same load.
 - Anti-chatter: a relay is not toggled more often than once every 2 s by the schedule/override paths (cutoff and fail-safe bypass this). Min-on/min-off times are config fields (`min_on_s`, `min_off_s`, default 0) for compressors/heaters.
 
 ## 8. Ceiling and latch — the independent backstop (D9)
