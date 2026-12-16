@@ -9,6 +9,12 @@ import { api } from '@/lib/api'
 import { usePrefs } from '@/lib/prefs'
 import { cn } from '@/lib/utils'
 
+// mirrors DEFAULT_PARAMS in hub/app/alerts/rules.py, so a box shows what is in force
+const RULE_DEFAULTS: Record<string, Record<string, number>> = {
+  device_offline: { for_s: 60 }, connection_fault: { for_s: 0 }, temp_range: { min_c: 20, max_c: 30, for_s: 30 }, tds_range: { for_s: 60 }, sensor_invalid: { for_s: 120 },
+  cutoff_tripped: { for_s: 0 }, time_untrusted: { for_s: 300 }, config_invalid: { for_s: 0 }, wifi_weak: { rssi: -80, for_s: 300 },
+}
+
 export function Alerts() {
   const qc = useQueryClient(), [prefs] = usePrefs()
   const active = useQuery({ queryKey: ['alerts'], queryFn: api.alerts, refetchInterval: 15_000 })
@@ -57,7 +63,7 @@ export function Alerts() {
                 <div><p className={cn('text-sm font-medium', !r.enabled && 'text-muted-foreground')}>{r.name}</p><p className="text-xs capitalize text-muted-foreground">{r.severity}</p></div>
                 <Button variant={r.enabled ? 'secondary' : 'outline'} size="lg" role="switch" aria-checked={r.enabled} aria-label={r.name} disabled={patch.isPending} onClick={() => patch.mutate({ id: r.id, body: { enabled: !r.enabled } })}>{r.enabled ? 'On' : 'Off'}</Button>
               </div>
-              {r.type === 'temp_range' && <TempLimits params={{ min_c: 20, max_c: 30, ...r.params }} unit={prefs.unit} busy={patch.isPending} onSave={(params, done) => patch.mutate({ id: r.id, body: { params } }, { onSuccess: done })} />}
+              <TempLimits type={r.type} params={{ ...RULE_DEFAULTS[r.type], ...r.params }} unit={prefs.unit} busy={patch.isPending} onSave={(params, done) => patch.mutate({ id: r.id, body: { params } }, { onSuccess: done })} />
             </li>
           ))}
         </ul>

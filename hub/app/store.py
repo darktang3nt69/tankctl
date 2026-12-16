@@ -76,6 +76,9 @@ class Store:
 
     # tanks
     def add_tank(self, id, name, address, token): self.q("INSERT INTO tanks VALUES(?,?,?,?,?)", (id, name, address.rstrip("/"), token, time.time()))
+    def update_tank(self, id, name=None, address=None, token=None):
+        self.q("UPDATE tanks SET name=COALESCE(?,name), address=COALESCE(?,address), token=COALESCE(?,token) WHERE id=?", (name, address and address.rstrip("/"), token, id))
+    def del_note(self, id, event_id): self.q("DELETE FROM events WHERE tank_id=? AND id=? AND type='note'", (id, event_id))    # only notes: the log itself is not editable
     def tanks(self): return self.q("SELECT * FROM tanks ORDER BY id")
     def tank(self, id): return (self.q("SELECT * FROM tanks WHERE id=?", (id,)) or [None])[0]
     def del_tank(self, id, purge=False):

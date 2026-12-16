@@ -22,7 +22,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export type ConfigError = { pointer?: string; code?: string; message?: string }
 export type Config = { intent: { rev: number; doc: ConfigDoc } | null; device_rev: number; drift: string | null }
 export type ActiveAlert = { rule_id: number; rule: string; severity: string; tank_id: string; subject: string; detail: string; state: string; acked: number }
-export type Rule = { id: number; name: string; type: string; severity: string; enabled: boolean; params: { min_c?: number | null; max_c?: number | null } }
+export type Rule = { id: number; name: string; type: string; severity: string; enabled: boolean; params: Record<string, number | null> }
 export type Target = { id: number; name: string; kind: string; config: { topic?: string } }   // webhook URLs stay out of the UI on purpose
 export type EventRow = { id: number; t: string; type: string; data: Record<string, unknown>; source: string }
 
@@ -55,7 +55,10 @@ export const api = {
   saveConfig: (id: string, doc: ConfigDoc) => call<{ rev: number; state: 'applied' | 'pending' }>('PUT', `/tanks/${id}/config`, { doc }),
   adopt: (id: string) => call('POST', `/tanks/${id}/config/adopt`),
   overwrite: (id: string) => call('POST', `/tanks/${id}/config/overwrite`),
-  history: (id: string, from: number, step = 60) => call<{ samples: Sample[] }>('GET', `/tanks/${id}/history?frm=${from}&step=${step}&limit=5000`),
+  history: (id: string, from: number, step = 60, to?: number) => call<{ samples: Sample[] }>('GET', `/tanks/${id}/history?frm=${from}&step=${step}&limit=5000${to ? `&to=${to}` : ''}`),
+  addNote: (id: string, b: { kind: string; text: string }) => call('POST', `/tanks/${id}/notes`, b),
+  delNote: (id: string, note: number) => call('DELETE', `/tanks/${id}/notes/${note}`),
+  editTank: (id: string, b: { name?: string; address?: string; token?: string }) => call<TankView>('PATCH', `/tanks/${id}`, b),
   events: (id: string, type?: string, limit = 30) => call<{ events: EventRow[] }>('GET', `/tanks/${id}/events?limit=${limit}${type ? `&type=${type}` : ''}`),
   alerts: () => call<{ active: ActiveAlert[] }>('GET', '/alerts/active'),
   ack: (a: ActiveAlert) => call('POST', `/alerts/${a.rule_id}/${a.tank_id}/ack?subject=${encodeURIComponent(a.subject)}`),

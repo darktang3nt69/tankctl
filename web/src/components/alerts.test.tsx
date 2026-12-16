@@ -80,3 +80,16 @@ describe('AddDiscord', () => {
     expect(screen.getByRole('button', { name: 'Add Discord' })).toBeDisabled()
   })
 })
+
+describe('limits for other rules', () => {
+  it('edits TDS limits in ppm', () => {
+    const onSave = vi.fn(); render(<TempLimits type="tds_range" params={{ min: null, max: null }} onSave={onSave} />)
+    type('Alert above (ppm)', '400'); fireEvent.click(screen.getByRole('button', { name: 'Save limits' }))
+    expect(onSave).toHaveBeenCalledWith({ min: null, max: 400 }, expect.any(Function))
+  })
+  it('changes how long a rule waits, sending only that', () => {
+    const onSave = vi.fn(); render(<TempLimits type="device_offline" params={{ for_s: 60 }} onSave={onSave} />)
+    type('Wait before alerting (seconds)', '300'); fireEvent.click(screen.getByRole('button', { name: 'Save limits' }))
+    expect(onSave).toHaveBeenCalledWith({ for_s: 300 }, expect.any(Function))
+  })
+})

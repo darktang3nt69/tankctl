@@ -1,10 +1,11 @@
 /** Sections of the Settings page. Each one is self-contained: it reads and writes its own data and says what happened. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Database, Plus, Power, Trash2, type LucideIcon } from 'lucide-react'
+import { Copy, Database, Pencil, Plus, Power, Trash2, type LucideIcon } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { AddTank } from '@/components/AddTank'
+import { EditTank } from '@/components/EditTank'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -164,6 +165,7 @@ export function TanksCard() {
   const qc = useQueryClient()
   const tanks = useTanks()
   const [adding, setAdding] = useState(false), [reboot, setReboot] = useState<string | null>(null), [remove, setRemove] = useState<string | null>(null), [typed, setTyped] = useState('')
+  const [edit, setEdit] = useState<string | null>(null)
   useEffect(() => { if (!remove) setTyped('') }, [remove])
   const list = Object.values(tanks.data ?? {}), target = (id: string | null) => list.find((t) => t.id === id)
   const refresh = () => void qc.invalidateQueries({ queryKey: ['tanks'] })
@@ -189,6 +191,7 @@ export function TanksCard() {
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="lg" disabled={t.status !== 'online' && t.status !== 'degraded'} onClick={() => setReboot(t.id)}><Power aria-hidden />Restart device</Button>
                 {t.status !== 'online' && t.status !== 'degraded' && <p className="basis-full text-sm text-muted-foreground">The device must be online to restart. Power-cycle it by hand if it does not come back.</p>}
+                <Button variant="outline" size="lg" onClick={() => setEdit(t.id)}><Pencil aria-hidden />Edit</Button>
                 <Button variant="outline" size="lg" onClick={() => setRemove(t.id)}><Trash2 aria-hidden />Remove</Button>
               </div>
             </li>
@@ -197,6 +200,7 @@ export function TanksCard() {
       </ul>
       <Button size="lg" className="w-fit" onClick={() => setAdding(true)}><Plus aria-hidden />Add a tank</Button>
       <AddTank open={adding} onClose={() => setAdding(false)} />
+      {target(edit) && <EditTank key={edit} tank={target(edit)!} onClose={() => setEdit(null)} />}
       <Confirm open={!!reboot} title={`Restart ${target(reboot)?.name ?? 'the device'}?`} description="Readings pause for about a minute. Its schedule carries on afterwards; a manual switch is forgotten." confirm="Yes, restart" busy={reb.isPending} onConfirm={() => reboot && reb.mutate(reboot)} onClose={() => setReboot(null)} />
       <Dialog open={!!remove} onOpenChange={(o) => !o && setRemove(null)}>
         <DialogContent>

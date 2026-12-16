@@ -4,27 +4,46 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toUnit, type Prefs } from '@/lib/prefs'
 
-export type Params = { min_c?: number | null; max_c?: number | null }
+export type Params = Record<string, number | null | undefined>
 
-export function TempLimits({ params, busy = false, unit = 'C', onSave }: { params: Params; busy?: boolean; unit?: Prefs['unit']; onSave: (p: Params, done: () => void) => void }) {
-  const [draft, setDraft] = useState<{ min: string; max: string } | null>(null)
-  const min = draft?.min ?? String(params.min_c ?? ''), max = draft?.max ?? String(params.max_c ?? '')
-  const bad = min !== '' && max !== '' && Number(min) >= Number(max)
-  const num = (v: string) => (v === '' ? null : Number(v))
-  const submit = (e: FormEvent) => { e.preventDefault(); if (!busy) onSave({ min_c: num(min), max_c: num(max) }, () => setDraft(null)) }       // keep what was typed until the hub confirms
+// what each rule type can be tuned on; `pair` marks a low/high limit, where an empty box means "no limit"
+const FIELDS: Record<string, { k: string; label: string; step?: string; pair?: boolean }[]> = {
+  temp_range: [{ k: 'min_c', label: 'Alert below (°C)', step: '0.5', pair: true }, { k: 'max_c', label: 'Alert above (°C)', step: '0.5', pair: true }],
+  tds_range: [{ k: 'min', label: 'Alert below (ppm)', pair: true }, { k: 'max', label: 'Alert above (ppm)', pair: true }],
+  wifi_weak: [{ k: 'rssi', label: 'Signal weaker than (dBm)' }],
+}
+const WAIT = { k: 'for_s', label: 'Wait before alerting (seconds)' }
+
+export function TempLimits({ type = 'temp_range', params, busy = false, unit = 'C', onSave }: { type?: string; params: Params; busy?: boolean; unit?: Prefs['unit']; onSave: (p: Params, done: () => void) => void }) {
+  const [draft, setDraft] = useState<Record<string, string> | null>(null)
+  const fields: { k: string; label: string; step?: string; pair?: boolean }[] = [...(FIELDS[type] ?? []), WAIT]
+  const val = (k: string) => draft?.[k] ?? String(params[k] ?? '')
+  const pair = fields.filter((f) => f.pair)
+  const bad = pair.length === 2 && val(pair[0].k) !== '' && val(pair[1].k) !== '' && Number(val(pair[0].k)) >= Number(val(pair[1].k))
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    const out: Params = {}
+    for (const f of fields) {
+      const v = val(f.k)
+      if (f.pair) out[f.k] = v === '' ? null : Number(v)
+      else if (v !== '' && v !== String(params[f.k] ?? '')) out[f.k] = Number(v)
+    }
+    onSave(out, () => setDraft(null))                                    // keep what was typed until the hub confirms
+  }
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end gap-3">
-        {([['min', 'Alert below (°C)', min], ['max', 'Alert above (°C)', max]] as const).map(([k, label, v]) => (
-          <label key={k} className="flex flex-col gap-1 text-sm text-muted-foreground">
-            {label}{unit === 'F' && v !== '' && !Number.isNaN(Number(v)) && <span className="text-xs">= {Math.round(toUnit(Number(v), 'F'))} °F</span>}
-            <Input name={`${k}-c`} type="number" inputMode="decimal" step="0.5" autoComplete="off" className="h-11 w-32 font-mono text-foreground" value={v} onChange={(e) => setDraft({ min, max, [k]: e.target.value })} />
+        {fields.map((f) => (
+          <label key={f.k} className="flex flex-col gap-1 text-sm text-muted-foreground">
+            {f.label}{unit === 'F' && f.label.endsWith('(°C)') && val(f.k) !== '' && !Number.isNaN(Number(val(f.k))) && <span className="text-xs">= {Math.round(toUnit(Number(val(f.k)), 'F'))} °F</span>}
+            <Input name={f.k} type="number" inputMode="decimal" step={f.step ?? '1'} min={f.k === 'for_s' ? 0 : undefined} autoComplete="off" className="h-11 w-32 font-mono text-foreground" value={val(f.k)} onChange={(e) => setDraft({ ...draft, [f.k]: e.target.value })} />
           </label>
         ))}
         <Button type="submit" size="lg" disabled={!draft || bad || busy}>Save limits</Button>
       </div>
       {bad && <p role="alert" className="text-sm text-destructive">The lower limit must be below the upper one.</p>}
-      {min === '' && max === '' && <p className="text-sm text-warning">No limits set, so this alert never fires.</p>}
+      {pair.length === 2 && val(pair[0].k) === '' && val(pair[1].k) === '' && <p className="text-sm text-warning">No limits set, so this alert never fires.</p>}
     </form>
   )
 }

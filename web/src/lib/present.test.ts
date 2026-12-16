@@ -74,3 +74,7 @@ describe('display preferences', () => {
   it('next change in 12 hour clock', () => expect(nextChangeText(light, 13 * 3600, 2, '12h')).toBe('Next: on at 2:00 pm'))
   it('trend converts its numbers', () => expect(trend([{ ts: 0, water_temp: 20, tds: 1 }, { ts: 60, water_temp: 30, tds: 1 }], 'water_temp', (c) => c * 2)).toMatchObject({ low: 40, high: 60 }))
 })
+
+describe('describeEvent: notes', () => {
+  it('names the kind of note and shows its text', () => expect(describeEvent({ type: 'note', data: { kind: 'water_change', text: '30%' } })).toEqual({ title: 'Water change', detail: '30%', tone: 'normal' }))
+})

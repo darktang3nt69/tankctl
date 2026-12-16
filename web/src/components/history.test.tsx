@@ -5,7 +5,7 @@ import { RangePicker, SeriesChart } from './history'
 // jsdom has no PointerEvent, so clientX would be dropped
 if (!('PointerEvent' in window)) Object.assign(window, { PointerEvent: class extends MouseEvent { pointerType: string; constructor(t: string, i: PointerEventInit = {}) { super(t, i); this.pointerType = i.pointerType ?? '' } } })
 const points = [{ ts: 0, v: 20, x: 0, y: 100 }, { ts: 3600, v: 25, x: 150, y: 50 }, { ts: 7200, v: 30, x: 300, y: 0 }]
-const m = { paths: ['M0,100 L150,50 L300,0'], low: 20, high: 30, top: 30, bottom: 20, lines: [], marks: [], avg: 25, last: 28, points, from: 0, to: 7200 }
+const m = { paths: ['M0,100 L150,50 L300,0'], low: 20, high: 30, top: 30, bottom: 20, lines: [], marks: [], notes: [], avg: 25, last: 28, points, from: 0, to: 7200 }
 const chart = () => screen.getByRole('group', { name: /Water temperature/ })
 
 describe('RangePicker', () => {

@@ -1,9 +1,10 @@
 import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CalendarClock, History as HistoryIcon, Info, LineChart, SlidersHorizontal, XOctagon } from 'lucide-react'
+import { AlertTriangle, CalendarClock, History as HistoryIcon, Info, LineChart, NotebookPen, SlidersHorizontal, Trash2, XOctagon } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { AddNote } from '@/components/AddNote'
 import { Loading, readings, Trend } from '@/components/bits'
 import { TempBand } from '@/components/TempBand'
 import { tempLimits } from '@/lib/band'
@@ -25,9 +26,13 @@ const TONE = { normal: { Icon: Info, cls: 'text-muted-foreground' }, warning: { 
 function Activity({ id }: { id: string }) {
   const events = useQuery({ queryKey: ['events', id], queryFn: () => api.events(id) })
   const [prefs] = usePrefs()
+  const qc = useQueryClient()
+  const [noting, setNoting] = useState(false)
+  const drop = useMutation({ mutationFn: (note: number) => api.delNote(id, note), onSettled: () => void qc.invalidateQueries({ queryKey: ['events', id] }), onError: (e) => toast.error(e.message) })
   return (
     <section aria-labelledby="activity">
-      <h2 id="activity" className="mb-3 flex items-center gap-2 text-lg font-semibold"><HistoryIcon className="size-5 text-muted-foreground" aria-hidden />Activity</h2>
+      <div className="mb-3 flex items-center justify-between gap-3"><h2 id="activity" className="flex items-center gap-2 text-lg font-semibold"><HistoryIcon className="size-5 text-muted-foreground" aria-hidden />Activity</h2><Button variant="outline" onClick={() => setNoting(true)}><NotebookPen aria-hidden />Add note</Button></div>
+      <AddNote tankId={id} open={noting} onClose={() => setNoting(false)} />
       {events.data?.events.length ? (
         <ol className="divide-y rounded-xl bg-card ring-1 ring-foreground/10">
           {events.data.events.map((e, i, all) => {
@@ -39,6 +44,7 @@ function Activity({ id }: { id: string }) {
                 <Icon className={cn('mt-0.5 size-4 shrink-0', cls)} aria-hidden />
                 <div className="min-w-0 flex-1"><p className="text-sm font-medium">{d.title}</p>{d.detail && <p className="text-sm text-muted-foreground">{d.detail}</p>}</div>
                 <time className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground" dateTime={e.t}>{new Date(e.t).toLocaleTimeString([], { hour: prefs.clock === '12h' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle: prefs.clock === '12h' ? 'h12' : 'h23' }).toLowerCase()}</time>
+                {e.type === 'note' && <Button variant="ghost" size="icon" className="-my-2" aria-label={`Delete note: ${d.title}`} disabled={drop.isPending} onClick={() => drop.mutate(e.id)}><Trash2 className="size-4" aria-hidden /></Button>}
               </li>
               </Fragment>
             )

@@ -1,6 +1,6 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, Fish, LogOut, Settings as Gear } from 'lucide-react'
-import { ThemeProvider } from 'next-themes'
+import { Bell, Fish, LogOut, Send, Settings as Gear, Waves } from 'lucide-react'
+import { ThemeProvider, useTheme } from 'next-themes'
 import { StrictMode, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
@@ -9,9 +9,10 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { api } from '@/lib/api'
-import { LiveProvider, useLiveStatus } from '@/lib/live-provider'
+import { LiveProvider, useLiveStatus, useTanks } from '@/lib/live-provider'
 import { backTarget, titleFor } from '@/lib/nav'
 import { makeQueryClient } from '@/lib/query'
+import { cn } from '@/lib/utils'
 import { Alerts } from './routes/Alerts'
 import { Notifications } from './routes/Notifications'
 import { Dashboard } from './routes/Dashboard'
@@ -23,6 +24,36 @@ import { Tank } from './routes/Tank'
 import './index.css'
 
 const qc = makeQueryClient()
+
+const NAV = [['/', 'Overview', Fish], ['/alerts', 'Alerts', Bell], ['/alerts/notifications', 'Notifications', Send], ['/settings', 'Settings', Gear]] as const
+
+/** Wide screens only; the header icons cover phones and tablets. */
+function Sidebar() {
+  const { pathname } = useLocation()
+  const tanks = Object.values(useTanks().data ?? {})
+  const link = (to: string, label: string, Icon: typeof Bell) => (
+    <Link key={to} to={to} aria-current={pathname === to ? 'page' : undefined} className={cn('flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-3 text-sm font-medium', pathname === to ? 'bg-muted' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+      <Icon className="size-4 shrink-0" aria-hidden /><span className="truncate">{label}</span>
+    </Link>
+  )
+  return (
+    <nav aria-label="Main" className="sticky top-20 hidden w-52 shrink-0 flex-col gap-1 self-start py-6 pl-4 lg:flex">
+      {NAV.map(([to, label, Icon]) => link(to, label, Icon))}
+      {tanks.length > 0 && <p className="px-3 pt-4 pb-1 text-xs font-medium text-muted-foreground">Tanks</p>}
+      {tanks.map((t) => link(`/tanks/${t.id}`, t.name, Waves))}
+    </nav>
+  )
+}
+
+/** The phone's browser bar takes the colour of the theme in use. */
+function ThemeColor() {
+  const { resolvedTheme } = useTheme()
+  useEffect(() => {
+    const id = requestAnimationFrame(() => document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor))     // after next-themes has switched the class
+    return () => cancelAnimationFrame(id)
+  }, [resolvedTheme])
+  return null
+}
 
 function Shell() {
   const live = useLiveStatus()
@@ -39,7 +70,7 @@ function Shell() {
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:px-4 focus:py-2">Skip to content</a>
       <header className="sticky top-0 z-20 border-b bg-background">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4">
           <Link to="/" className="flex min-h-11 items-center gap-2 font-mono text-lg font-semibold">
             <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Fish className="size-5" aria-hidden /></span>TankCtl
           </Link>
@@ -52,7 +83,9 @@ function Shell() {
           </div>
         </div>
       </header>
-      <main id="main" ref={main} tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 outline-none">
+      <div className="mx-auto flex max-w-7xl">
+      <Sidebar />
+      <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 outline-none">
         {back && <BackLink to={back.to}>{back.label}</BackLink>}
         <Routes>
           <Route path="/" element={<Dashboard />} />
@@ -65,6 +98,7 @@ function Shell() {
           <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />
         </Routes>
       </main>
+      </div>
     </>
   )
 }
@@ -81,6 +115,7 @@ function App() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <ThemeColor />
       <QueryClientProvider client={qc}>
         <BrowserRouter><App /></BrowserRouter>
         <Toaster position="top-center" />

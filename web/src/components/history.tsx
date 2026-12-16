@@ -3,10 +3,10 @@ import { useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { RANGES, pickPoint, whenLabel, type ChartModel, type RangeId } from '@/lib/chart'
 import { cn } from '@/lib/utils'
 
-export function RangePicker({ value, onChange }: { value: RangeId; onChange: (r: RangeId) => void }) {
+export function RangePicker({ value, onChange }: { value: RangeId | 'custom'; onChange: (r: RangeId | 'custom') => void }) {
   return (
     <div role="radiogroup" aria-label="Time range" className="flex w-fit gap-1 rounded-xl bg-muted p-1">
-      {RANGES.map((r) => (
+      {[...RANGES, { id: 'custom' as const, label: 'Custom' }].map((r) => (
         <label key={r.id} className={cn('flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/60', value === r.id ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
           <input type="radio" name="range" className="sr-only" checked={value === r.id} onChange={() => onChange(r.id)} />{r.label}
         </label>
@@ -45,6 +45,7 @@ export function SeriesChart({ title, unit, model, secs = 86_400, limitLabels = [
               <svg viewBox="0 0 300 100" preserveAspectRatio="none" className="h-40 w-full touch-pan-y overflow-visible border-b border-l text-primary" role="img" aria-label={`${title}: from ${f(model.low)} to ${f(model.high)}, average ${f(model.avg)}`}
                 onPointerMove={point} onPointerDown={point} onPointerLeave={(e) => e.pointerType !== 'touch' && setIdx(null)}>
                 {model.marks.map((x) => <line key={`m${x}`} x1={x} x2={x} y1={0} y2={100} className="stroke-destructive" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />)}
+                {model.notes.map((x) => <line key={`n${x}`} x1={x} x2={x} y1={80} y2={100} className="stroke-success" strokeWidth="2" vectorEffect="non-scaling-stroke" />)}
                 {model.lines.map((l, i) => <line key={`l${i}`} x1={0} x2={300} y1={l.y} y2={l.y} className="stroke-warning" strokeWidth="1" strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />)}
                 {model.paths.map((d) => <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth="1.75" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
               </svg>
@@ -60,10 +61,11 @@ export function SeriesChart({ title, unit, model, secs = 86_400, limitLabels = [
               {[model.from, (model.from + model.to) / 2, model.to].map((t) => <span key={t} data-testid="tick">{whenLabel(t, secs, undefined, clock)}</span>)}
             </div>
           </div>
-          {(model.lines.length > 0 || model.marks.length > 0) && (
+          {(model.lines.length > 0 || model.marks.length > 0 || model.notes.length > 0) && (
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
               {model.lines.length > 0 && <span><span aria-hidden className="mr-1 inline-block w-4 border-t border-dashed border-warning align-middle" />{limitLabels.join(' · ')}</span>}
               {model.marks.length > 0 && <span><span aria-hidden className="mr-1 inline-block h-3 border-l border-dashed border-destructive align-middle" />{model.marks.length} alert{model.marks.length === 1 ? '' : 's'} started in this period</span>}
+              {model.notes.length > 0 && <span><span aria-hidden className="mr-1 inline-block h-3 border-l-2 border-success align-middle" />{model.notes.length} note{model.notes.length === 1 ? '' : 's'}</span>}
             </p>
           )}
           <dl className="grid grid-cols-4 gap-2 text-sm">

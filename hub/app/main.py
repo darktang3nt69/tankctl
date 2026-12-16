@@ -241,6 +241,30 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.post(B + "/tanks/{id}/reboot")
     async def reboot(id: str): return await proxy(conn_or_404(id), "POST", "/reboot")
 
+    @app.patch(B + "/tanks/{id}")
+    async def edit_tank(id: str, request: Request):
+        b = await request.json(); conn_or_404(id)
+        for k in ("name", "address", "token"):
+            if k in b and not (isinstance(b[k], str) and b[k].strip()): return err(422, "validation_failed", f"{k} must be some text")
+        if "address" in b and not re.fullmatch(r"https?://\S+", b["address"]): return err(422, "validation_failed", "address must start with http:// or https://")
+        async with restoring:                                       # same lock as restore: both swap connections
+            old = hub.conns.pop(id, None)
+            if old: await old.stop()
+            hub.store.update_tank(id, **{k: b[k] for k in ("name", "address", "token") if k in b})
+            if t := hub.store.tank(id): hub.conns[id] = c = Conn(hub, t); c.start()
+        return view(hub.conns[id]) if id in hub.conns else err(404, "unknown_tank", f"no tank {id}")
+
+    NOTE_KINDS = ("water_change", "feeding", "filter_clean", "dosing", "other")
+    @app.post(B + "/tanks/{id}/notes", status_code=201)
+    async def add_note(id: str, request: Request):
+        b = await request.json(); conn_or_404(id); text = b.get("text", "")
+        if b.get("kind") not in NOTE_KINDS: return err(422, "validation_failed", f"kind must be one of {list(NOTE_KINDS)}")
+        if not isinstance(text, str) or len(text) > 200: return err(422, "validation_failed", "text must be at most 200 characters")
+        hub.store.add_event(id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note", {"kind": b["kind"], "text": text.strip()}, "user")
+        return {"added": True}
+    @app.delete(B + "/tanks/{id}/notes/{event_id}")
+    def del_note(id: str, event_id: int): conn_or_404(id); hub.store.del_note(id, event_id); return {"deleted": event_id}
+
     # -- history / events ---------------------------------------------------------------------------------------------
     @app.get(B + "/tanks/{id}/history")
     def history(id: str, frm: float = 0, to: float = 2**62, limit: int = 2000, step: int = 1):
@@ -254,7 +278,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         if not patch or "type" in b:
             if b.get("type") not in TYPES: return None, err(422, "validation_failed", f"type must be one of {list(TYPES)}")
         if "severity" in b and b["severity"] not in ("info", "warning", "critical"): return None, err(422, "validation_failed", "bad severity")
-        if "params" in b and not (isinstance(b["params"], dict) and all(isinstance(v, bool) if k == "notify_on_resolve" else isinstance(v, (int, float)) and not isinstance(v, bool) for k, v in b["params"].items())):
+        if "params" in b and not (isinstance(b["params"], dict) and all(isinstance(v, bool) if k == "notify_on_resolve" else (v is None and k in ("min_c", "max_c", "min", "max")) or (isinstance(v, (int, float)) and not isinstance(v, bool)) for k, v in b["params"].items())):
             return None, err(422, "validation_failed", "params must be an object of numbers")
         return b, None
     @app.get(B + "/alerts/rules")

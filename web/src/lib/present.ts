@@ -23,6 +23,7 @@ export function nextChangeText(ws: Window[] | null, sod: number, dow: number, cl
 }
 
 export type EventTone = 'normal' | 'warning' | 'critical'
+export const NOTE_KINDS: Record<string, string> = { water_change: 'Water change', feeding: 'Feeding', filter_clean: 'Filter cleaned', dosing: 'Dosing', other: 'Note' }
 export function describeEvent({ type, data }: { type: string; data: Record<string, any> }): { title: string; detail: string; tone: EventTone } {
   const relay = data.relay ? cap(String(data.relay)) : 'Relay'
   const out = (title: string, detail = '', tone: EventTone = 'normal') => ({ title, detail, tone })
@@ -40,6 +41,7 @@ export function describeEvent({ type, data }: { type: string; data: Record<strin
     case 'alert_fired': return out(`Alert: ${data.rule}`, String(data.message ?? ''), 'warning')
     case 'alert_resolved': return out(`Resolved: ${data.rule}`)
     case 'notify_failed': return out('Notification could not be sent', String(data.target ?? ''), 'warning')
+    case 'note': return out(NOTE_KINDS[String(data.kind)] ?? 'Note', String(data.text ?? ''))
     default: return out(cap(type))
   }
 }

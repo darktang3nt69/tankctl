@@ -54,3 +54,14 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 - **Alert limits** show the converted value next to the field when the unit is F; the limits themselves stay in C.
 - **Time fields** (quiet hours, schedule windows) show the chosen 12 h form next to the native input, which follows the OS locale.
 - Disabled "Restart device" says why; "Until next schedule change" is hidden when there is no schedule or no trusted clock.
+
+## More features (2026-12-16)
+
+- **Edit a tank** (Settings > Tanks): name, address, token; only changed fields are sent, and an empty token keeps the current one. The hub restarts that tank's connection.
+- **Every alert rule can be tuned:** temperature (°C) and TDS (ppm) limits, Wi-Fi signal threshold, and how long each rule waits before alerting. An empty limit box means no limit.
+- **History:** a Custom range (two dates, about 300 points), and "Download CSV" of what is shown, in the chosen temperature unit.
+- **Notes** (water change, feeding, filter, dosing, other): added from the Tank page, shown in Activity (deletable there) and as short marks on the charts. They are events of type `note` from source `user`.
+- **Installable:** `manifest.json` and PNG icons; `theme-color` follows the theme in use.
+- **Wide screens** (1024 px up) get a sidebar with the pages and tanks.
+- Chart times use the browser's locale.
+
