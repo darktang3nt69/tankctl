@@ -2,7 +2,7 @@
 LIVE = ("online", "degraded")
 
 DEFAULT_PARAMS = {
-    "device_offline": {"for_s": 60, "notify_on_resolve": True},
+    "device_offline": {"for_s": 60, "resolve_s": 0, "notify_on_resolve": True},   # "back online" is certain: clear at once
     "connection_fault": {"for_s": 0},
     "temp_range": {"min_c": 20, "max_c": 30, "for_s": 30, "notify_on_resolve": True},
     "tds_range": {"min": None, "max": None, "for_s": 60},

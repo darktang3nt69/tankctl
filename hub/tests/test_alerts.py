@@ -58,6 +58,12 @@ class Engine_(unittest.TestCase):
         self.assertEqual(self.ev(10_000, {"status": "offline", "state": snap(25)["state"]}), [])
         self.assertEqual(self.ev(10_001, snap(35)), [("renotify", "")])                       # still firing (cooldown passed): renotify, never a fresh "firing"
 
+    def test_offline_clears_as_soon_as_the_tank_is_back(self):
+        self.st.add_rule("off", "device_offline", None, {"for_s": 60, "notify_on_resolve": True}, "critical", 600)
+        off = {"status": "offline", "state": None}
+        self.ev(0, off); self.assertEqual(self.ev(60, off), [("firing", "")])
+        self.assertEqual(self.ev(70, snap()), [("resolved", "")])                              # no "online" card still saying offline
+
     def test_tank_rule_overrides_global(self):
         self.rule(); self.rule(name="t1", tank_id="tank1", params={"min_c": 10, "max_c": 40})
         self.ev(0, snap(35)); self.assertEqual(self.ev(30, snap(35)), [])

@@ -18,7 +18,7 @@ class Engine:
             if a["tank_id"] == tank and a["rule_id"] not in live: self.st.del_alert(a["rule_id"], tank, a["subject"])
         for r in rules:
             if r["tank_id"] is None and r["type"] in own: continue            # per-tank rule overrides the global one of the same type
-            p = {**DEFAULT_PARAMS[r["type"]], "resolve_s": 30, **r["params"]}
+            p = {"resolve_s": 30, **DEFAULT_PARAMS[r["type"]], **r["params"]}
             res = active(r["type"], p, snap)
             if res is None: continue
             cur = dict(res); rows = {x["subject"]: x for x in self.st.alert_rows(r["id"], tank)}
