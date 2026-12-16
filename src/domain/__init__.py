@@ -1,1 +1,0 @@
-"""TankCtl domain models."""
