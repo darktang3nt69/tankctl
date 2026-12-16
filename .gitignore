@@ -105,35 +105,13 @@ secrets.h
 mosquitto-auth/passwd
 mosquitto-auth/acl
 
-# WhatsApp bot
-whatsapp-bot/node_modules/
-whatsapp-bot/session/
 
 # Monorepo generated caches and build outputs
 **/__pycache__/
 **/.pytest_cache/
-**/.dart_tool/
-**/.flutter-plugins
-**/.flutter-plugins-dependencies
-**/.pub/
-**/.pub-cache/
 **/build/
-**/.gradle/
-**/.kotlin/
-**/.cxx/
-**/captures/
-**/local.properties
-**/Pods/
-**/DerivedData/
 **/node_modules/
-**/GeneratedPluginRegistrant.java
-**/GeneratedPluginRegistrant.h
-**/GeneratedPluginRegistrant.m
-**/*.iml
 google-services.json
 tankctl_app/lib/app/google-services.json
 *firebase-adminsdk*.json
 
-# spike output
-firmware-v2/spike/.pio/
-firmware-v2/spike/spike.csv
