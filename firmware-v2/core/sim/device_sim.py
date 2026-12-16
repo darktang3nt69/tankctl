@@ -20,7 +20,7 @@ def canonical_hash(doc):
     return hashlib.sha256(json.dumps(d, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
 
 def tz_offset_s(tz):                                                       # "IST-5:30" -> +19800 (POSIX sign is inverted); DST ignored
-    m = re.match(r"^[A-Za-z]+([+-]?)(\d{1,2})(?::(\d{2}))?", tz)
+    m = re.match(r"^(?:[A-Za-z]+|<[^>]*>)([+-]?)(\d{1,2})(?::(\d{2}))?", tz)
     if not m: return 0
     secs = int(m.group(2)) * 3600 + int(m.group(3) or 0) * 60
     return secs if m.group(1) == "-" else -secs
@@ -164,7 +164,7 @@ class SimDevice:
         if cur and doc["rev"] <= cur["rev"]: raise ApiError(409, "stale_rev", f"config rev {doc['rev']} is not newer than {cur['rev']}", {"current_rev": cur["rev"], "current_hash": cur["hash"]})
         if not self.core.apply_config(to_tc(doc)): raise ApiError(422, "validation_failed", "core rejected config")
         self.nvs = {"doc": doc, "rev": doc["rev"], "hash": h}
-        self.collect(); self.broadcast({"type": "config", "data": {"rev": doc["rev"], "hash": h}})
+        self.reeval(); self.broadcast({"type": "config", "data": {"rev": doc["rev"], "hash": h}})
         return {"rev": doc["rev"], "hash": h, "warnings": []}
 
     def set_override(self, name, body):
