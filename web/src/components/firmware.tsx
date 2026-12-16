@@ -22,6 +22,9 @@ function TankUpdate({ tank, images }: { tank: TankView; images: Firmware[] }) {
   })
   const p = progress.data, done = started && current === version
   const state = done ? `Now running ${version}.` : !started ? null : p?.error ? `Update failed: ${p.error}` : p?.total ? `${p.state}: ${Math.round((p.bytes / p.total) * 100)}%` : progress.isError ? 'Restarting…' : 'Starting…'
+  const num = (v: string) => v.split(/[-+]/)[0].split('.').map(Number)
+  const back = !!current && version !== current && (() => { const a = num(version), b = num(current); const i = a.findIndex((n, k) => n !== b[k]); return i < 0 || a[i] < b[i] })()
+  const verb = back ? 'Roll back' : 'Update'
   const reachable = tank.status === 'online' || tank.status === 'degraded'
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -30,9 +33,9 @@ function TankUpdate({ tank, images }: { tank: TankView; images: Firmware[] }) {
         <select aria-label={`Version for ${tank.name}`} value={version} onChange={(e) => setPicked(e.target.value)} className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30">
           {images.map((f) => <option key={f.version} value={f.version}>{f.version}</option>)}
         </select>
-        <Button size="lg" disabled={!reachable || !version || version === current || start.isPending} onClick={() => setConfirm(true)}>Update</Button>
+        <Button size="lg" disabled={!reachable || !version || version === current || start.isPending} onClick={() => setConfirm(true)}>{verb}</Button>
       </div>
-      <Confirm open={confirm} title={`Update ${tank.name} to ${version}?`} description="The tank restarts when the download finishes. Its relays go to their safe settings for a few seconds." confirm="Update" busy={start.isPending} onClose={() => setConfirm(false)} onConfirm={() => start.mutate()} />
+      <Confirm open={confirm} title={`${verb} ${tank.name} to ${version}?`} description={`${back ? `This replaces ${current} with an older version. ` : ''}The tank restarts when the download finishes. Its relays go to their safe settings for a few seconds.`} confirm={verb} busy={start.isPending} onClose={() => setConfirm(false)} onConfirm={() => start.mutate()} />
     </li>
   )
 }

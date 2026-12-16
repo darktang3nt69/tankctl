@@ -57,8 +57,8 @@ class Conn:
             b = self.hub.backoff[min(i, len(self.hub.backoff) - 1)]; i += 1
             await asyncio.sleep(b * random.uniform(0.8, 1.2))
 
-    def call(self, method, path, **kw):
-        return self.client.request(method, path, headers={"Authorization": f"Bearer {self.tank['token']}"}, **kw)
+    def call(self, method, path, headers=None, **kw):
+        return self.client.request(method, path, headers={"Authorization": f"Bearer {self.tank['token']}", **(headers or {})}, **kw)
 
     async def session(self):
         info = (await self.client.get("/info")).json()

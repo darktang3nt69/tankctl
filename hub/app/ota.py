@@ -10,6 +10,11 @@ from fastapi.responses import FileResponse
 CAP = 4 * 2**20                                               # an ESP32 app partition is under 2 MB
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:[-+][\w.]{1,16})?")
 
+def older(target, current):
+    """True if installing `target` over `current` goes backwards (or sideways), which the device refuses unless forced."""
+    num = lambda v: tuple(map(int, re.match(r"(\d+)\.(\d+)\.(\d+)", v).groups()))
+    return bool(current and VERSION.fullmatch(current)) and target != current and num(target) <= num(current)
+
 def register(app, hub, B, folder, public_url, conn_or_404, proxy, err):
     st = hub.store
     path = lambda version: folder / f"{version}.bin"
@@ -53,8 +58,9 @@ def register(app, hub, B, folder, public_url, conn_or_404, proxy, err):
         version = str((await request.json()).get("version", "")); c = conn_or_404(id); f = st.firmware(version)
         if not f: return err(404, "unknown_firmware", "no such version")
         f = f[0]; base = (public_url or str(request.base_url)).rstrip("/")
-        res = await proxy(c, "POST", "/ota", json={"version": version, "url": f"{base}/fw/{version}/{f['token']}/tankctl-esp32.bin", "size": f["size"], "sha256": f["sha256"], "sig": f["sig"]})
-        if res.status_code < 300: st.add_event(id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "ota_started", {"version": version}, "user")
+        back = older(version, (c.state or {}).get("fw"))
+        res = await proxy(c, "POST", "/ota", headers={"X-Force": "1"} if back else None, json={"version": version, "url": f"{base}/fw/{version}/{f['token']}/tankctl-esp32.bin", "size": f["size"], "sha256": f["sha256"], "sig": f["sig"]})
+        if res.status_code < 300: st.add_event(id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "ota_started", {"version": version, "rollback": back}, "user")
         return res
 
     @app.get(B + "/tanks/{id}/ota")

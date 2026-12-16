@@ -21,7 +21,7 @@ class Ota(unittest.TestCase):
         self.hub.post("/api/v1/tanks", json={"id": "t1", "name": "One", "address": "http://127.0.0.1:1", "token": "x"}, headers=self.h)
         self.sent = []
         async def call(method, path, **kw):
-            self.sent.append((method, path, kw.get("json"))); return Reply(202, {"state": "downloading"})
+            self.sent.append((method, path, kw.get("json"))); self.headers = kw.get("headers"); return Reply(202, {"state": "downloading"})
         self.hub.app.state.hub.conns["t1"].call = call
     def upload(self, version="3.0.1", data=IMAGE, sig=SIG):
         return self.hub.post(f"/api/v1/firmware?version={version}", content=data, headers={**self.h, "X-Firmware-Signature": sig})
@@ -45,6 +45,12 @@ class Ota(unittest.TestCase):
         self.hub.cookies.clear()
         got = self.hub.get(body["url"]); self.assertEqual((got.status_code, got.content), (200, IMAGE))
         self.assertEqual(self.hub.get(body["url"].replace("/fw/3.0.1/", "/fw/3.0.1/wrong")).status_code, 404)
+    def test_only_an_older_version_is_forced(self):
+        for v in ("3.0.1", "2.9.0", "3.0.10"): self.upload(v)
+        self.hub.app.state.hub.conns["t1"].state = {"fw": "3.0.2-sim"}
+        go = lambda v: self.hub.post("/api/v1/tanks/t1/ota", json={"version": v}, headers=self.h)
+        go("3.0.10"); self.assertFalse(self.headers)                                  # newer: 10 > 2 as numbers
+        for v in ("3.0.1", "2.9.0"): go(v); self.assertEqual(self.headers, {"X-Force": "1"}, v)
     def test_unknown_version(self):
         self.assertEqual(self.hub.post("/api/v1/tanks/t1/ota", json={"version": "9.9.9"}, headers=self.h).status_code, 404)
 
