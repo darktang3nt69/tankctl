@@ -48,7 +48,7 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 - **Session expiry** keeps the page mounted and covers it with the sign-in box (`Login expired`, the page behind is `inert`), so unsaved edits survive. Signing out on purpose still shows the plain login page.
 - **Old data** is said in words (`StaleNote`: "Old data: last update 3 min ago"), never by fading, which broke contrast. Offline tanks already say "last seen".
 - **Typed confirmation** for the two irreversible deletes: removing a tank with its history (type the tank name) and deleting readings now (type `delete`). `Confirm` takes a `typed` prop.
-- **Overview** shows a first-run checklist (add a tank, phone alerts, download a backup) until done, and a one-line backup nudge when automatic backups stopped (3 days), or no copy was ever downloaded from this browser, or the last download is over 30 days old (`backupNudge`; the download time lives in `localStorage`).
+- **Overview** shows a first-run checklist (add a tank, phone alerts, download a backup) until done or skipped ("Skip setup", remembered in this browser), and a one-line backup nudge when automatic backups stopped (3 days), or no copy was ever downloaded from this browser, or the last download is over 30 days old (`backupNudge`; the download time lives in `localStorage`).
 - **Activity** is grouped by day (Today / Yesterday / date).
 - **History charts** draw the temperature alert limits (dashed, and they widen the plot so they are always visible) and a dashed mark where an alert started, with a words line under the chart.
 - **Alert limits** show the converted value next to the field when the unit is F; the limits themselves stay in C.
