@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { api } from '@/lib/api'
-import { LiveProvider, useLiveStatus, useTanks } from '@/lib/live-provider'
+import { LiveProvider, useLiveStatus, useTanks, SAVED } from '@/lib/live-provider'
 import { backTarget, titleFor } from '@/lib/nav'
 import { makeQueryClient } from '@/lib/query'
 import { cn } from '@/lib/utils'
@@ -47,6 +47,22 @@ function Sidebar() {
   )
 }
 
+/** Phones and tablets: the four places people go, within reach of a thumb. */
+function TabBar() {
+  const { pathname } = useLocation()
+  const tanks = Object.values(useTanks().data ?? {})
+  const tabs: [string, string, typeof Bell][] = [['/', 'Overview', Fish], ...(tanks.length === 1 ? [[`/tanks/${tanks[0].id}`, tanks[0].name, Waves] as [string, string, typeof Bell]] : []), ['/alerts', 'Alerts', Bell], ['/settings', 'Settings', Gear]]
+  return (
+    <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
+      {tabs.map(([to, label, Icon]) => (
+        <Link key={to} to={to} aria-current={pathname === to ? 'page' : undefined} className={cn('flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:ring-inset', pathname === to ? 'text-primary' : 'text-muted-foreground')}>
+          <Icon className="size-5" aria-hidden /><span className="max-w-full truncate">{label}</span>
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
 /** The phone's browser bar takes the colour of the theme in use. */
 function ThemeColor() {
   const { resolvedTheme } = useTheme()
@@ -67,7 +83,7 @@ function Shell() {
     if (first.current) { first.current = false; return }
     main.current?.focus({ preventScroll: true })            // screen readers start the new page at its content
   }, [pathname])
-  const out = useMutation({ mutationFn: api.logout, onSuccess: () => client.resetQueries(), onError: (e) => toast.error(`Could not sign out: ${e.message}`) })
+  const out = useMutation({ mutationFn: api.logout, onSuccess: () => { localStorage.removeItem(SAVED); return client.resetQueries() }, onError: (e) => toast.error(`Could not sign out: ${e.message}`) })
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:px-4 focus:py-2">Skip to content</a>
@@ -87,9 +103,9 @@ function Shell() {
       </header>
       <div className="mx-auto flex max-w-7xl">
       <Sidebar />
-      <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 outline-none">
+      <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full min-w-0 max-w-5xl px-4 pt-6 pb-24 outline-none lg:pb-6">
         <PendingTanks />
-        {back && <BackLink to={back.to}>{back.label}</BackLink>}
+        {back && <div className="lg:hidden"><BackLink to={back.to}>{back.label}</BackLink></div>}
         <div key={pathname} className="enter">
         <Routes>
           <Route path="/" element={<Dashboard />} />
@@ -105,6 +121,7 @@ function Shell() {
         </div>
       </main>
       </div>
+      <TabBar />
     </>
   )
 }

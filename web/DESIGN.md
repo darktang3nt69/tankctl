@@ -85,9 +85,9 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 
 ## Look pass (2026-12-16)
 
-- One elevation for everything you can read or press as a unit (`shadow-surface` + a hairline ring) over a faint water-blue glow at the top of the page.
+- Two corner sizes: `rounded-2xl` for panels, `rounded-lg` for controls. One content width (`max-w-5xl`). Phones have a bottom tab bar (Overview, the tank, Alerts, Settings). One elevation for everything you can read or press as a unit (`shadow-surface` + a hairline ring) over a faint water-blue glow at the top of the page.
 - A running relay tints its card green, so the state reads across the room; the word On/Off stays.
 - Tank page: name and page links on one line, Feed and maintenance as two large tiles, Activity beside the controls from 1280 px, with an icon per kind of event, in its own scrolling box with the day pinned.
 - The tank header is water (`components/Water.tsx`): rays while the light is on, faster waves and bubbles while the pump runs, grey and still when the tank is not reachable. Decoration only, state is always written out too. All motion stops under reduced motion.
 - Widgets (`components/widgets.tsx`, ideas from typeui.sh's widget layouts, drawn here): a 24 h dial on each relay card (schedule in blue, dot for now), up to four fact tiles under the header, and a countdown ring while feeding or maintenance runs.
-- Every page starts with the same water strip (`PageHeader`); the sign-in screen is the whole tank. With one tank the overview also shows its activity. History lines have a soft fill.
+- Inner pages start with a quiet, still title row (`PageHeader`); water is only the tank and the sign-in screen. With one tank the overview also shows its activity. History lines have a soft fill.

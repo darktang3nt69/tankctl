@@ -25,21 +25,26 @@ export function CareBar({ id, disabled }: { id: string; disabled: boolean }) {
   if (active && active.until > now) {
     const left = Math.max(0, Math.round(active.until - now))
     return (
-      <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warning/10 p-4 ring-1 ring-warning/40">
+      <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-warning/10 p-4 ring-1 ring-warning/40">
         <Ring part={left / ((active.kind === 'feed' ? feed.minutes : maintenance.minutes) * 60)} />
         <p className="min-w-0 flex-1 text-sm font-medium">{active.kind === 'feed' ? 'Feeding' : 'Maintenance'}: {list(active.relays)} off{active.kind === 'maintenance' && ', feeding paused'}{active.fed === true && ', food dispensed'}{active.fed === false && <span className="text-destructive">, the feeder did not respond</span>}, back in <span className="font-mono tabular-nums">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span></p>
         <Button size="lg" disabled={act.isPending} onClick={() => act.mutate('stop')}>{active.kind === 'feed' ? 'Done feeding' : 'Finish maintenance'}</Button>
       </div>
     )
   }
-  const tile = 'sheen h-auto min-h-16 justify-start gap-3 rounded-xl px-4 py-3 text-left whitespace-normal shadow-surface [&_svg]:size-5!'
+  const tile = 'h-auto min-h-16 justify-start gap-3 rounded-2xl px-4 py-3 text-left whitespace-normal shadow-surface [&_svg]:size-5!'
   const two = (title: string, detail: string) => (
     <span className="flex flex-col leading-tight"><span className="text-base font-semibold">{title}</span><span className="text-sm font-normal opacity-85">{detail}</span></span>
   )
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Button size="lg" className={tile} disabled={disabled || act.isPending} aria-label={`Feed: ${list(feed.relays)} off ${feed.minutes} min`} onClick={() => act.mutate('feed')}><Fish aria-hidden />{two('Feed', `${list(feed.relays)} off ${feed.minutes} min`)}</Button>
-      <Button size="lg" variant="outline" className={tile} disabled={disabled || act.isPending} aria-label={`Start maintenance: ${list(maintenance.relays)} off ${maintenance.minutes} min`} onClick={() => act.mutate('maintenance')}><Wrench aria-hidden />{two('Start maintenance', `${list(maintenance.relays)} off ${maintenance.minutes} min`)}</Button>
+    <div className="relative grid gap-3 sm:grid-cols-2">
+      {act.variables === 'feed' && (act.isPending || act.isSuccess) && (
+        <span key={act.submittedAt} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0 sm:w-1/2">
+          {[8, 21, 33, 47, 58, 72, 86].map((left, i) => <span key={left} className="flake" style={{ left: `${left}%`, animationDelay: `${i * 0.09}s` }} />)}
+        </span>
+      )}
+      <Button size="lg" className={tile} loading={act.isPending && act.variables === 'feed'} disabled={disabled || act.isPending} aria-label={`Feed: ${list(feed.relays)} off ${feed.minutes} min`} onClick={() => act.mutate('feed')}><Fish aria-hidden />{two('Feed', `${list(feed.relays)} off ${feed.minutes} min`)}</Button>
+      <Button size="lg" variant="outline" className={tile} loading={act.isPending && act.variables === 'maintenance'} disabled={disabled || act.isPending} aria-label={`Start maintenance: ${list(maintenance.relays)} off ${maintenance.minutes} min`} onClick={() => act.mutate('maintenance')}><Wrench aria-hidden />{two('Start maintenance', `${list(maintenance.relays)} off ${maintenance.minutes} min`)}</Button>
     </div>
   )
 }

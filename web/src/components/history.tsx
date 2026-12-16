@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 
 export function RangePicker({ value, onChange }: { value: RangeId | 'custom'; onChange: (r: RangeId | 'custom') => void }) {
   return (
-    <div role="radiogroup" aria-label="Time range" className="flex w-fit gap-1 rounded-xl bg-muted p-1">
+    <div role="radiogroup" aria-label="Time range" className="flex w-fit gap-1 rounded-2xl bg-muted p-1">
       {[...RANGES, { id: 'custom' as const, label: 'Custom' }].map((r) => (
         <label key={r.id} className={cn('flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/60', value === r.id ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
           <input type="radio" name="range" className="sr-only" checked={value === r.id} onChange={() => onChange(r.id)} />{r.label}

@@ -5,7 +5,7 @@ import { feederProblems, RELAY_PINS, type FeederDoc, type PinTest } from '@/lib/
 const FIELDS = [['start', 'Start position (degrees)', 0, 179], ['angle', 'Rotation (degrees)', 1, 180], ['portions', 'Swings per feed', 1, 5]] as const
 
 /** Where the servo rests, how far it turns and how often; used at first setup and when editing. */
-export function FeederFields({ feeder, onChange, onTry, tryOff }: { feeder: FeederDoc; onChange: (f: FeederDoc) => void; onTry?: (t: PinTest) => void; tryOff?: boolean }) {
+export function FeederFields({ feeder, onChange, onTry, tryOff, trying }: { feeder: FeederDoc; onChange: (f: FeederDoc) => void; onTry?: (t: PinTest) => void; tryOff?: boolean; trying?: number }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end gap-3">
@@ -19,7 +19,7 @@ export function FeederFields({ feeder, onChange, onTry, tryOff }: { feeder: Feed
             <Input type="number" min={min} max={max} className="h-11 w-32 font-mono text-foreground" value={(k === 'start' ? feeder.start ?? 0 : feeder[k]) || (k === 'start' ? 0 : '')} onChange={(e) => onChange({ ...feeder, [k]: Math.trunc(Number(e.target.value)) })} />
           </label>
         ))}
-        {onTry && <Button type="button" variant="outline" size="lg" disabled={tryOff || feederProblems(feeder).length > 0} onClick={() => onTry({ type: 'feeder', ...feeder, start: feeder.start ?? 0 })}>Test servo</Button>}
+        {onTry && <Button type="button" variant="outline" size="lg" loading={trying === feeder.gpio} disabled={tryOff || feederProblems(feeder).length > 0} onClick={() => onTry({ type: 'feeder', ...feeder, start: feeder.start ?? 0 })}>Test servo</Button>}
       </div>
       <p className="text-sm text-muted-foreground">The servo waits at the start position, turns by the rotation and comes back, once per swing. A standard servo moves within 0 to 180 degrees; it cannot spin full turns.</p>
     </div>

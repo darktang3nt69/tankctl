@@ -39,10 +39,10 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
   const next = !relay.override && !relay.latched && relay.mode !== 'manual' && clock ? nextChangeText(plan.windows, clock.sod, clock.dow, clockPref) : null
   const Icon = RELAY_ICON[relayKind(name)]
   return (
-    <Card className={cn('sheen py-0 transition duration-300 motion-safe:hover:-translate-y-0.5', relay.latched ? 'ring-destructive' : relay.on && 'bg-linear-to-br from-success/12 to-card to-60% ring-success/35')}>
+    <Card className={cn('py-0 transition duration-300 motion-safe:hover:-translate-y-0.5', relay.latched ? 'ring-destructive' : relay.on && 'bg-linear-to-br from-success/12 to-card to-60% ring-success/35')}>
       <CardContent className="flex h-full flex-col gap-4 p-4">
         <div className="flex items-start gap-3">
-          <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl transition-colors duration-200', relay.on ? 'halo bg-success text-success-foreground' : 'bg-muted text-muted-foreground')}>
+          <span className={cn('grid size-12 shrink-0 place-items-center rounded-2xl transition-colors duration-200', relay.on ? 'bg-success text-success-foreground' : 'bg-muted text-muted-foreground')}>
             <Icon className={cn('size-6', relay.on && relayKind(name) === 'pump' && 'sway')} aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
@@ -58,7 +58,7 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
           {next && <span>{next}</span>}
           {relay.override && <span className="flex items-center gap-1 text-foreground"><Timer className="size-4" aria-hidden />{until ? `Forced ${relay.override.state}, ${leftText(until - Date.now() / 1000)}` : `Switched ${relay.override.state} manually for ${hours(relay.override.ttl_s)}`}</span>}
           {relay.ceiling_s != null && <span>Auto-off after {hours(relay.ceiling_s)}</span>}
-          {busy && <span aria-live="polite">Sending…</span>}
+          {busy && <span className="sr-only" aria-live="polite">Sending…</span>}
         </div>
         </div>
 
@@ -72,7 +72,7 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
           {relay.latched ? (
             <Button variant="destructive" size="lg" className="flex-1" disabled={disabled || busy} onClick={() => setDialog('rearm')}>Re-enable</Button>
           ) : (
-            <Button size="lg" className="flex-1" variant={relay.on ? 'outline' : 'default'} disabled={disabled || busy} onClick={() => setDialog('override')}>{verb}</Button>
+            <Button size="lg" className="flex-1" variant={relay.on ? 'outline' : 'default'} loading={busy} disabled={disabled} onClick={() => setDialog('override')}>{verb}</Button>
           )}
           {relay.override && <Button size="lg" variant="secondary" disabled={disabled || busy} onClick={onCancel}>Back to schedule</Button>}
         </div>

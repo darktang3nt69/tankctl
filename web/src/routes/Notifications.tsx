@@ -1,4 +1,4 @@
-import { PageHeader } from '@/components/Water'
+import { PageHeader } from '@/components/PageHeader'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Send, Smartphone, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -22,7 +22,7 @@ export function Notifications() {
   if (targets.isPending) return <Loading />
   if (targets.error) return <p role="alert" className="text-destructive">Could not load notifications: {targets.error.message}</p>
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <PageHeader Icon={Send} title="Notifications">Where alerts are sent when something needs you.</PageHeader>
 
       <section aria-labelledby="phones">

@@ -5,17 +5,27 @@ import { api } from './api'
 import { applyMessage, type ServerMsg, type Tanks } from './live'
 
 const LiveCtx = createContext(true)
+export const SAVED = 'tankctl-tanks'
+
+/** What the last visit saw, marked as old and treated as not yet reachable, so nothing can be switched from it. */
+export function savedTanks(): Tanks | undefined {
+  try {
+    const all = JSON.parse(localStorage.getItem(SAVED) ?? 'null') as Tanks | null
+    return all ? Object.fromEntries(Object.entries(all).map(([id, t]) => [id, { ...t, status: 'connecting', cached: true }])) : undefined
+  } catch { return undefined }
+}
 
 async function fetchTanks(): Promise<Tanks> {
   const [{ tanks }, { active }] = await Promise.all([api.tanks(), api.alerts()])
   const out: Tanks = {}
   for (const t of tanks) out[t.id] = { ...t, alerts: active.filter((a) => a.tank_id === t.id && a.state === 'firing').map((a) => ({ rule: { id: a.rule_id, name: a.rule, severity: a.severity }, subject: a.subject, message: a.detail })) }
+  localStorage.setItem(SAVED, JSON.stringify(out))
   return out
 }
 
 export function useTanks() {
   const live = useContext(LiveCtx)
-  return useQuery({ queryKey: ['tanks'], queryFn: fetchTanks, refetchInterval: live ? false : 30_000 })
+  return useQuery({ queryKey: ['tanks'], queryFn: fetchTanks, placeholderData: savedTanks, refetchInterval: live ? false : 30_000 })
 }
 export const useLiveStatus = () => useContext(LiveCtx)
 

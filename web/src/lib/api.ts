@@ -1,4 +1,5 @@
 import type { PinTest } from './edit'
+import type { Week } from './week'
 import type { DeviceState, Relay, TankView } from './status'
 import type { ConfigDoc } from './edit'
 import type { Sample } from './present'
@@ -41,6 +42,9 @@ export const api = {
   me: async () => { const m = await call<{ user: string | null; csrf: string | null }>('GET', '/auth/me'); csrf = m.csrf ?? ''; return m },
   login: async (name: string, password: string) => { const r = await call<{ user: string; csrf: string }>('POST', '/auth/login', { name, password }); csrf = r.csrf; return r },
   logout: () => call('POST', '/auth/logout'),
+  week: (id: string) => call<Week>('GET', `/tanks/${id}/week`),
+  putPhoto: (id: string, picture: Blob) => call('PUT', `/tanks/${id}/photo`, picture),
+  delPhoto: (id: string) => call('DELETE', `/tanks/${id}/photo`),
   logoutAll: () => call('POST', '/auth/logout-all'),
   changePassword: (old: string, next: string) => call('POST', '/auth/password', { old, new: next }),
   tokens: () => call<{ tokens: string[] }>('GET', '/auth/tokens'),

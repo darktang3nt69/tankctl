@@ -70,6 +70,32 @@ class Hub(unittest.TestCase):
         self.online(); r = self.put(doc)
         self.assertEqual((r.status_code, r.json()["state"]), (200, "applied"), r.text)
         self.assertEqual(sorted(self.simget("/api/v1/state")["relays"]), ["light", "pump"])
+    def test_week_counts_feeds_on_time_and_outages(self):
+        self.online()
+        st = self.hub.app.state.hub.store
+        st.q("DELETE FROM events")
+        def at(ago): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - ago))
+        def ev(seq, type, ago, data): st.add_event("tank1", 1, seq, at(ago), type, data, "device")
+        ev(1, "relay_changed", 8 * 86400, {"relay": "pump", "on": True})       # already running when the week starts
+        ev(2, "relay_changed", 7 * 86400 - 3600, {"relay": "pump", "on": False})
+        ev(3, "relay_changed", 7200, {"relay": "pump", "on": True}); ev(4, "relay_changed", 3600, {"relay": "pump", "on": False})
+        ev(5, "fed", 100, {}); ev(6, "fed", 8 * 86400, {})
+        ev(7, "alert_fired", 600, {"rule": "Tank offline", "subject": ""}); ev(8, "alert_resolved", 300, {"rule": "Tank offline", "subject": ""})
+        w = self.hub.get("/api/v1/tanks/tank1/week").json()
+        self.assertEqual(w["fed"], 1); self.assertLess(abs(w["on_s"]["pump"] - 7200), 5); self.assertLess(abs(w["offline_s"] - 300), 5)
+    def test_tank_photo_is_stored_served_and_removed(self):
+        self.online(); u = "/api/v1/tanks/tank1/photo"; jpg = b"\xff\xd8\xff\xe0" + b"0" * 50
+        self.assertEqual(self.hub.get(u).status_code, 404)
+        self.assertEqual(self.hub.put(u, content=b"<svg/>").status_code, 422)
+        self.assertEqual(self.hub.put(u, content=b"\xff\xd8\xff" + b"0" * 700_000).status_code, 413)
+        self.assertEqual(self.hub.put(u, content=jpg).status_code, 200)
+        r = self.hub.get(u); self.assertEqual((r.content, r.headers["content-type"], r.headers["x-content-type-options"]), (jpg, "image/jpeg", "nosniff"))
+        self.assertTrue(self.hub.get("/api/v1/tanks/tank1").json()["photo"])
+        self.assertEqual(self.hub.delete(u).status_code, 200); self.assertIsNone(self.hub.get("/api/v1/tanks/tank1").json()["photo"])
+    def test_uptime_says_when_it_was_read(self):
+        self.online()
+        st = self.hub.get("/api/v1/tanks/tank1/state").json()["state"]
+        self.assertLess(abs(st["uptime_at"] - time.time()), 30)
     def test_events_from_before_the_tank_knew_the_time_are_not_dated_1970(self):
         st = self.hub.app.state.hub.store
         st.add_event("tank1", 7, 1, "1970-01-01T00:00:00Z", "boot", {}, "device")

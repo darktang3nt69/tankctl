@@ -8,7 +8,7 @@ from starlette.background import BackgroundTask
 from .store import Store
 from .conn import Conn
 from .alerts.engine import Engine
-from . import care, hello, ota
+from . import care, hello, ota, extras
 from .alerts.rules import TYPES, DEFAULT_PARAMS
 from .notify import Notifier
 from .bus import Bus
@@ -174,7 +174,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.exception_handler(KeyError)
     async def _nf(_, e): return err(404, "unknown_tank", f"no tank {e.args[0]}")
 
-    def view(c): return {"id": c.id, "name": c.tank["name"], "address": c.tank["address"], "status": c.status, "last_seen": c.last_seen, "drift": c.drift}
+    def view(c): return {"id": c.id, "name": c.tank["name"], "address": c.tank["address"], "status": c.status, "last_seen": c.last_seen, "drift": c.drift, "photo": hub.store.photo_ts(c.id)}
 
     @app.post(B + "/tanks", status_code=201)
     async def add_tank(request: Request):
@@ -231,6 +231,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         return JSONResponse({"rev": rev, "state": state}, status_code=200 if state == "applied" else 202)
 
     care.register(app, hub, B, conn_or_404, err)
+    extras.register(app, hub, B, conn_or_404, err)
 
     # -- device commands (proxied through the tank's lock) ----------------------------------------------------------
     async def proxy(c, method, path, **kw):

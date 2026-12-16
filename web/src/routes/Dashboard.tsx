@@ -7,7 +7,9 @@ import { AddTank } from '@/components/AddTank'
 import { Loading, readings } from '@/components/bits'
 import { RELAY_ICON } from '@/components/icons'
 import { StaleNote, StatusBadge } from '@/components/StatusBadge'
-import { PageHeader, Water } from '@/components/Water'
+import { PageHeader } from '@/components/PageHeader'
+import { Water } from '@/components/Water'
+import { photoUrl } from '@/lib/photo'
 import { Activity } from '@/components/Activity'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -24,7 +26,7 @@ const VERDICT = { ok: [CheckCircle2, 'bg-success/10 text-success'], warn: [Alert
 function Verdict({ v }: { v: NonNullable<ReturnType<typeof verdict>> }) {
   const [Icon, cls] = VERDICT[v.tone]
   const body = <><Icon className="size-6 shrink-0" aria-hidden /><span className="text-lg font-medium">{v.text}</span></>
-  const box = cn('flex min-h-14 items-center gap-3 rounded-xl p-4', cls)
+  const box = cn('flex min-h-14 items-center gap-3 rounded-2xl p-4', cls)
   return <div>{v.to ? <Link to={v.to} className={cn(box, 'outline-none focus-visible:ring-3 focus-visible:ring-ring/60')}>{body}</Link> : <p className={box}>{body}</p>}</div>
 }
 
@@ -33,7 +35,7 @@ const SKIP = 'tankctl-setup-skipped'
 /** First-run checklist; disappears once every step is done. */
 function Setup({ steps, onAdd, onSkip }: { steps: ReturnType<typeof setupSteps>; onAdd: () => void; onSkip: () => void }) {
   return (
-    <section aria-labelledby="setup" className="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-surface ring-1 ring-foreground/10">
+    <section aria-labelledby="setup" className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-surface ring-1 ring-foreground/10">
       <div className="flex items-center justify-between gap-3"><h2 id="setup" className="text-lg font-semibold">Get set up</h2><Button variant="ghost" onClick={onSkip}>Skip setup</Button></div>
       <ol className="flex flex-col gap-1">
         {steps.map((s) => (
@@ -53,8 +55,8 @@ function TankCard({ t }: { t: TankView }) {
   const c = connectivity(t, Date.now() / 1000)
   return (
     <Link to={`/tanks/${t.id}`} className="group block h-full rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
-      <Card className={cn('sheen h-full gap-0 rounded-2xl py-0 transition duration-300 group-hover:ring-primary/60 motion-safe:group-hover:-translate-y-1', !!t.alerts?.length && 'ring-destructive/70')}>
-        <Water relays={t.state?.relays} still={c.tone !== 'ok'} className="flex min-h-44 flex-col justify-between gap-4 p-5 pb-9">
+      <Card className={cn('h-full gap-0 rounded-2xl py-0 transition duration-300 group-hover:ring-primary/60 motion-safe:group-hover:-translate-y-1', !!t.alerts?.length && 'ring-destructive/70')}>
+        <Water relays={t.state?.relays} still={c.tone !== 'ok'} photo={photoUrl(t)} className="flex min-h-44 flex-col justify-between gap-4 p-5 pb-9">
           <div className="flex items-start justify-between gap-2"><h2 className="min-w-0 break-words text-2xl font-semibold">{t.name}</h2><span className="rounded-full bg-card text-card-foreground"><StatusBadge conn={c} /></span></div>
           <dl className="flex flex-wrap gap-8">
             {readings(t.state?.sensors, prefs.unit).map((r) => (
@@ -104,9 +106,9 @@ export function Dashboard() {
     <div className="flex flex-col gap-6">
       <PageHeader Icon={Fish} title="Overview" actions={(tanks.length > 0 || !showSetup) ? <Button variant="outline" onClick={() => setAdding(true)}><Plus aria-hidden />Add tank</Button> : undefined} />
       {tanks.length > 0 && v && <Verdict v={v} />}
-      {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings#data" className="font-medium underline underline-offset-4">Back up</Link></p>}
-      {showSetup && <Setup steps={steps} onAdd={() => setAdding(true)} onSkip={() => { localStorage.setItem(SKIP, '1'); setSkipped(true) }} />}
+      {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings#data" className="font-medium underline underline-offset-4">Back up</Link></p>}
       {tanks.length > 0 && <ul className={cn('enter-list grid gap-5', tanks.length > 1 && 'md:grid-cols-2')}>{tanks.map((t) => <li key={t.id}><TankCard t={t} /></li>)}</ul>}
+      {showSetup && <Setup steps={steps} onAdd={() => setAdding(true)} onSkip={() => { localStorage.setItem(SKIP, '1'); setSkipped(true) }} />}
       {tanks.length === 1 && <Activity id={tanks[0].id} />}
       <AddTank open={adding} onClose={() => setAdding(false)} />
     </div>

@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { api, type About, type HubSettings } from '@/lib/api'
 import { useTanks } from '@/lib/live-provider'
 import { hhmm, usePrefs } from '@/lib/prefs'
+import { uptimeNow } from '@/lib/status'
 import { REMIND, RETENTION, backupLabel, bytes, markDownloaded, passwordProblem, remindLabel, retentionLabel, tokenProblem, uptimeText } from '@/lib/settings'
 import { ago, connectivity } from '@/lib/status'
 import { cn } from '@/lib/utils'
@@ -37,7 +38,7 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
   return (
     <div className="flex flex-col gap-1.5">
       <span id={`ch-${label}`} className="text-sm text-muted-foreground">{label}</span>
-      <div role="radiogroup" aria-labelledby={`ch-${label}`} className="flex w-fit flex-wrap gap-1 rounded-xl bg-muted p-1">
+      <div role="radiogroup" aria-labelledby={`ch-${label}`} className="flex w-fit flex-wrap gap-1 rounded-2xl bg-muted p-1">
         {options.map(([v, text]) => (
           <label key={v} className={cn('flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/60', value === v ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
             <input type="radio" name={label} className="sr-only" checked={value === v} onChange={() => onChange(v)} />{text}
@@ -186,7 +187,7 @@ export function TanksCard() {
                 <dt className="text-muted-foreground">Address</dt><dd className="break-all font-mono">{t.address ?? '—'}</dd>
                 <dt className="text-muted-foreground">Firmware</dt><dd className="font-mono">{t.state?.fw ?? '—'}</dd>
                 <dt className="text-muted-foreground">Last seen</dt><dd>{t.last_seen == null ? 'never' : ago(now - t.last_seen)}</dd>
-                {t.state?.uptime_s != null && <><dt className="text-muted-foreground">Running for</dt><dd>{uptimeText(t.state.uptime_s)}</dd></>}
+                {t.state?.uptime_s != null && <><dt className="text-muted-foreground">Running for</dt><dd>{uptimeText(uptimeNow(t.state, Date.now() / 1000)!)}</dd></>}
               </dl>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="lg" disabled={t.status !== 'online' && t.status !== 'degraded'} onClick={() => setReboot(t.id)}><Power aria-hidden />Restart device</Button>
@@ -336,6 +337,7 @@ export function DisplayCard() {
       <Choice label="Theme" value={theme as 'system' | 'light' | 'dark'} onChange={setTheme} options={[['system', 'Match device'], ['light', 'Light'], ['dark', 'Dark']]} />
       <Choice label="Temperature" value={prefs.unit} onChange={(unit) => set({ unit })} options={[['C', '°C'], ['F', '°F']]} />
       <Choice label="Clock" value={prefs.clock} onChange={(clock) => set({ clock })} options={[['24h', '24 hour'], ['12h', '12 hour']]} />
+      <Choice label="Animation" value={prefs.motion} onChange={(motion) => set({ motion })} options={[['full', 'Moving'], ['reduced', 'Still']]} />
       <p className="text-sm text-muted-foreground">Saved in this browser only. The hub always stores °C; alert limits and alert messages stay in °C.</p>
     </>
   )

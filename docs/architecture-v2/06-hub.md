@@ -421,6 +421,7 @@ Base `/api/v1`, JSON, cookie session auth (`Set-Cookie: tc_session; HttpOnly; Sa
 | Overrides | `POST /tanks/{id}/relays/{name}/override {state, ttl_s | until:"next_edge"|"duration"}`, `DELETE …`, `POST …/rearm`, `POST /tanks/{id}/reboot`, `POST /tanks/{id}/time/sync` | proxied through the tank task; returns the device's resulting relay state |
 | History | `GET /tanks/{id}/history?metric=temp,tds&from&to&max_points`, `GET /tanks/{id}/relay-log?from&to` | |
 | Events | `GET /events?tank&type&limit` (merged device+hub), `GET /tanks/{id}/events`, `GET /events/types` | |
+| Week summary and photo | `GET /tanks/{id}/week` (feeds, on-time per relay, offline time over 7 days), `GET\|PUT\|DELETE /tanks/{id}/photo` | photo is a JPEG up to 600 kB, shrunk by the page before upload, kept in the database |
 | Alerts | `GET/POST/PATCH/DELETE /alerts/rules`, `GET /alerts/active`, `POST /alerts/{rule}/{tank}/ack`, `POST /dismissals`, `GET/POST /warnings/acks` | |
 | Notify | `GET/POST/PATCH/DELETE /notify/targets`, `POST …/test` | |
 | Water | `GET/POST /tanks/{id}/water/schedules`, `PUT/DELETE …/{sid}`, `POST /tanks/{id}/water/changes`, `GET …/changes`, `GET/POST /tanks/{id}/water/tests`, `GET /water/upcoming` | |

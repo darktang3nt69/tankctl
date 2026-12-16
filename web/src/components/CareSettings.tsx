@@ -27,7 +27,7 @@ export function CareSettings({ id, care, relays }: { id: string; care: Care; rel
   return (
     <form onSubmit={submit} className="flex max-w-xl flex-col gap-4">
       {WINDOWS.map(([kind, title, max]) => (
-        <fieldset key={kind} className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+        <fieldset key={kind} className="flex flex-col gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
           <legend className="float-left text-lg font-semibold">{title}</legend>
           <div className="clear-left flex flex-wrap items-center gap-x-5 gap-y-1">
             <span className="text-sm text-muted-foreground">Switch off</span>
@@ -66,7 +66,7 @@ export function CareSettings({ id, care, relays }: { id: string; care: Care; rel
           )}
         </fieldset>
       ))}
-      <Button type="submit" size="lg" className="w-fit" disabled={!dirty || bad || save.isPending}>Save feed and maintenance</Button>
+      <Button type="submit" size="lg" className="w-fit" loading={save.isPending} disabled={!dirty || bad}>Save feed and maintenance</Button>
     </form>
   )
 }

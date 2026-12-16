@@ -1,4 +1,4 @@
-import { PageHeader } from '@/components/Water'
+import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
@@ -19,7 +19,7 @@ export function Settings() {
   const data = s.data!
   if (s.error && !s.data) return <p role="alert" className="text-destructive">Could not load settings: {s.error.message}</p>
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <PageHeader Icon={Settings2} title="Settings">Your account, your tanks, and how the hub behaves.</PageHeader>
       <nav aria-label="Sections" className="sticky top-16 z-10 -mx-4 flex gap-1 overflow-x-auto border-b bg-background px-4 py-2">
         {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">{label}</a>)}

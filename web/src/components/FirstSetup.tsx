@@ -13,7 +13,7 @@ const select = 'h-11 w-full rounded-lg border border-input bg-transparent px-3 t
 const check = 'flex min-h-11 items-center gap-2 text-sm'
 
 /** A tank that was just accepted has no settings: ask only what depends on its wiring. */
-export function FirstSetup({ id, tz, saving, onSave, onTry }: { id: string; tz: string; saving: boolean; onSave: (doc: ConfigDoc) => void; onTry?: (t: PinTest) => void }) {
+export function FirstSetup({ id, tz, saving, onSave, onTry, trying }: { id: string; tz: string; saving: boolean; onSave: (doc: ConfigDoc) => void; onTry?: (t: PinTest) => void; trying?: number }) {
   const [relays, setRelays] = useState(RELAYS.map((r) => ({ ...r, on: true, pin: r.gpio, contact: 'NO' })))
   const [coil, setCoil] = useState('LOW')
   const [temp, setTemp] = useState(false)
@@ -52,7 +52,7 @@ export function FirstSetup({ id, tz, saving, onSave, onTry }: { id: string; tz: 
                 </label>
               </div>
             )}
-            {r.on && onTry && <Button type="button" variant="outline" size="lg" className="w-fit" onClick={() => onTry({ type: 'relay', gpio: r.pin, coil_active: coil, contact: r.contact })}>Test {r.label.toLowerCase()}</Button>}
+            {r.on && onTry && <Button type="button" variant="outline" size="lg" className="w-fit" loading={trying === r.pin} onClick={() => onTry({ type: 'relay', gpio: r.pin, coil_active: coil, contact: r.contact })}>Test {r.label.toLowerCase()}</Button>}
           </fieldset>
         ))}
         <label className="flex flex-col gap-1 text-sm text-muted-foreground">Relay board switches on when the pin is
@@ -64,10 +64,10 @@ export function FirstSetup({ id, tz, saving, onSave, onTry }: { id: string; tz: 
         {onTry && <p className="text-sm text-muted-foreground">Test switches it for about 6 seconds. With the right choices it comes on once, for 3 seconds. If it is on before and after instead, change LOW/HIGH or NO/NC.</p>}
         <fieldset className="flex flex-col gap-2 rounded-lg border p-3">
           <label className={check}><input type="checkbox" className="size-4 accent-primary" checked={!!feeder} onChange={(e) => setFeeder(e.target.checked ? { gpio: 25, start: 0, angle: 90, portions: 1 } : null)} />Feeder servo</label>
-          {feeder && <FeederFields feeder={feeder} onChange={setFeeder} onTry={onTry} />}
+          {feeder && <FeederFields feeder={feeder} onChange={setFeeder} onTry={onTry} trying={trying} />}
         </fieldset>
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-        <Button size="lg" className="w-fit" disabled={saving || !!problem} onClick={() => onSave(doc())}>Set up this tank</Button>
+        <Button size="lg" className="w-fit" loading={saving} disabled={!!problem} onClick={() => onSave(doc())}>Set up this tank</Button>
       </CardContent>
     </Card>
   )

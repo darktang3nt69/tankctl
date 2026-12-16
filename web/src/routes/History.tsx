@@ -1,4 +1,4 @@
-import { PageHeader } from '@/components/Water'
+import { PageHeader } from '@/components/PageHeader'
 import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
 import { useQuery } from '@tanstack/react-query'
 import { useParams, useSearchParams } from 'react-router-dom'
@@ -35,7 +35,7 @@ export function History() {
   const now = Math.floor(Date.now() / 1000), lim = tempLimits(rules.data?.rules ?? [], id)
   const opt = { from: picked?.from ?? now - r.secs, to: picked?.to ?? now, step: r.step, w: 300, h: 100, notes: (notes.data?.events ?? []).map((e) => Date.parse(e.t) / 1000), marks: (fired.data?.events ?? []).map((e) => Date.parse(e.t) / 1000) }
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader Icon={LineChart} title="History">{tank.data?.name ?? id}, averaged over {Math.round(r.step / 60)} minutes.</PageHeader>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <RangePicker value={range} onChange={setRange} />

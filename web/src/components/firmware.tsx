@@ -69,9 +69,9 @@ export function FirmwareCard() {
   const submit = (e: FormEvent) => { e.preventDefault(); if (file && version && sig && !upload.isPending) upload.mutate() }
   return (
     <div className="flex flex-col gap-4">
-      {list.length > 0 && tanks.length > 0 && <ul className="divide-y rounded-xl bg-card ring-1 ring-foreground/10">{tanks.map((t) => <TankUpdate key={t.id} tank={t} images={list} />)}</ul>}
+      {list.length > 0 && tanks.length > 0 && <ul className="divide-y rounded-2xl bg-card ring-1 ring-foreground/10">{tanks.map((t) => <TankUpdate key={t.id} tank={t} images={list} />)}</ul>}
       {list.length > 0 ? (
-        <ul className="divide-y rounded-xl bg-card ring-1 ring-foreground/10">
+        <ul className="divide-y rounded-2xl bg-card ring-1 ring-foreground/10">
           {list.map((f) => (
             <li key={f.version} className="flex items-start justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
@@ -85,7 +85,7 @@ export function FirmwareCard() {
       ) : <p className="text-sm text-muted-foreground">{images.isPending ? 'Loading…' : images.isError ? 'Could not load the firmware list.' : 'No firmware uploaded yet.'}</p>}
       <Confirm open={!!doomed} title={`Delete ${doomed?.version}?`} description="This version is kept so a tank can be rolled back to it. Once deleted you cannot roll back to it from here." confirm="Delete anyway" danger typed={doomed?.version}
         busy={remove.isPending} onClose={() => setDoomed(null)} onConfirm={() => remove.mutate(doomed!)} />
-      <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+      <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
         <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">Firmware file (.bin)
           <Input key={key} type="file" accept=".bin" className="h-11 text-foreground" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>

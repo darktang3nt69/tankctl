@@ -21,8 +21,7 @@ export function DayDial({ windows, always, dow, sod }: { windows: Window[] | nul
         {segs.map(([from, to]) => <circle key={from} cx="50" cy="50" r={R} className="stroke-primary" strokeLinecap={to - from < 1440 ? 'round' : 'butt'} style={arc(from / 1440, to / 1440)} />)}
       </g>
       <circle cx={50 + R * Math.sin(a)} cy={50 - R * Math.cos(a)} r="6" className="fill-foreground stroke-card" strokeWidth="2.5" />
-      <text x="50" y="47" textAnchor="middle" className="fill-muted-foreground font-mono text-[11px]">24 h</text>
-      <text x="50" y="62" textAnchor="middle" className="fill-foreground font-mono text-[13px] font-semibold">{hm(Math.floor(sod / 60))}</text>
+      <text x="50" y="56" textAnchor="middle" className="fill-foreground font-mono text-[18px] font-semibold">{hm(Math.floor(sod / 60))}</text>
     </svg>
   )
 }
@@ -41,7 +40,7 @@ export function StatTiles({ rssi, uptime, lastFed, next }: { rssi?: number; upti
     <dl className="enter-list grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
       {tiles.map(({ Icon, label, value, sub }) => (
         <div key={label} className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-surface ring-1 ring-foreground/10 transition hover:ring-primary/50">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary"><Icon className="size-5" aria-hidden /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/12 text-primary"><Icon className="size-5" aria-hidden /></span>
           <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-base font-semibold">{value}{sub && <span className="ml-1.5 font-mono text-xs font-normal text-muted-foreground">{sub}</span>}</dd></div>
         </div>
       ))}

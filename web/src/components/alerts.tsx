@@ -14,22 +14,30 @@ const FIELDS: Record<string, { k: string; label: string; step?: string; pair?: b
 }
 const WAIT = { k: 'for_s', label: 'Wait before alerting (seconds)' }
 
-export function TempLimits({ type = 'temp_range', params, busy = false, unit = 'C', onSave }: { type?: string; params: Params; busy?: boolean; unit?: Prefs['unit']; onSave: (p: Params, done: () => void) => void }) {
+export function TempLimits({ type = 'temp_range', params, busy = false, unit = 'C', onSave, onChange }: { type?: string; params: Params; busy?: boolean; unit?: Prefs['unit']; onSave?: (p: Params, done: () => void) => void; onChange?: (p: Params | null, bad: boolean) => void }) {
   const [draft, setDraft] = useState<Record<string, string> | null>(null)
   const fields: { k: string; label: string; step?: string; pair?: boolean }[] = [...(FIELDS[type] ?? []), WAIT]
   const val = (k: string) => draft?.[k] ?? String(params[k] ?? '')
   const pair = fields.filter((f) => f.pair)
   const bad = pair.length === 2 && val(pair[0].k) !== '' && val(pair[1].k) !== '' && Number(val(pair[0].k)) >= Number(val(pair[1].k))
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    if (busy) return
+  const output = (typed: Record<string, string> | null) => {
     const out: Params = {}
     for (const f of fields) {
-      const v = val(f.k)
+      const v = typed?.[f.k] ?? String(params[f.k] ?? '')
       if (f.pair) out[f.k] = v === '' ? null : Number(v)
       else if (v !== '' && v !== String(params[f.k] ?? '')) out[f.k] = Number(v)
     }
-    onSave(out, () => setDraft(null))                                    // keep what was typed until the hub confirms
+    return out
+  }
+  const wrong = (typed: Record<string, string> | null) => {
+    const [lo, hi] = pair.map((f) => typed?.[f.k] ?? String(params[f.k] ?? ''))
+    return pair.length === 2 && lo !== '' && hi !== '' && Number(lo) >= Number(hi)
+  }
+  const type_ = (k: string, v: string) => { const next = { ...draft, [k]: v }; setDraft(next); onChange?.(output(next), wrong(next)) }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    onSave?.(output(draft), () => setDraft(null))                          // keep what was typed until the hub confirms
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
@@ -37,10 +45,10 @@ export function TempLimits({ type = 'temp_range', params, busy = false, unit = '
         {fields.map((f) => (
           <label key={f.k} className="flex flex-col gap-1 text-sm text-muted-foreground">
             {f.label}{unit === 'F' && f.label.endsWith('(°C)') && val(f.k) !== '' && !Number.isNaN(Number(val(f.k))) && <span className="text-xs">= {Math.round(toUnit(Number(val(f.k)), 'F'))} °F</span>}
-            <Input name={f.k} type="number" inputMode="decimal" step={f.step ?? '1'} min={f.k === 'for_s' ? 0 : undefined} autoComplete="off" className="h-11 w-32 font-mono text-foreground" value={val(f.k)} onChange={(e) => setDraft({ ...draft, [f.k]: e.target.value })} />
+            <Input name={f.k} type="number" inputMode="decimal" step={f.step ?? '1'} min={f.k === 'for_s' ? 0 : undefined} autoComplete="off" className="h-11 w-32 font-mono text-foreground" value={val(f.k)} onChange={(e) => type_(f.k, e.target.value)} />
           </label>
         ))}
-        <Button type="submit" size="lg" disabled={!draft || bad || busy}>Save limits</Button>
+        {onSave && <Button type="submit" size="lg" disabled={!draft || bad || busy}>Save limits</Button>}
       </div>
       {bad && <p role="alert" className="text-sm text-destructive">The lower limit must be below the upper one.</p>}
       {pair.length === 2 && val(pair[0].k) === '' && val(pair[1].k) === '' && <p className="text-sm text-warning">No limits set, so this alert never fires.</p>}

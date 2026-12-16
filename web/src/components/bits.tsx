@@ -46,9 +46,12 @@ export function ThemeToggle() {
   return <Button variant="ghost" size="icon" onClick={() => setTheme(next)} aria-label={`Switch to ${next} theme`}><Icon className="size-5" aria-hidden /></Button>
 }
 
+/** Placeholders shaped like a page: title row, one big panel, then a couple of tiles. */
 export const Loading = () => (
-  <div aria-busy="true" aria-label="Loading" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    {[0, 1, 2].map((i) => <div key={i} className="h-40 animate-pulse rounded-xl bg-muted" />)}
+  <div aria-busy="true" aria-label="Loading" className="flex flex-col gap-6 *:animate-pulse">
+    <div className="h-14 w-2/3 rounded-lg bg-muted" />
+    <div className="h-44 rounded-2xl bg-muted" />
+    <div className="grid gap-4 sm:grid-cols-2"><div className="h-28 rounded-2xl bg-muted" /><div className="h-28 rounded-2xl bg-muted" /></div>
   </div>
 )
 

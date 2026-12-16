@@ -4,7 +4,7 @@ import { backTarget, titleFor } from './nav'
 describe('backTarget', () => {
   it('has none on the overview', () => expect(backTarget('/')).toBeNull())
   it('goes one level up', () => {
-    expect(backTarget('/alerts')).toEqual({ to: '/', label: 'All tanks' })
+    expect(backTarget('/alerts')).toBeNull()
     expect(backTarget('/tanks/t1')).toEqual({ to: '/', label: 'All tanks' })
     expect(backTarget('/tanks/t1/schedule')).toEqual({ to: '/tanks/t1', label: 'Back' })
   })
@@ -24,4 +24,4 @@ describe('titleFor', () => {
     expect(titleFor('/nope')).toBe('Not found · TankCtl')
   })
 })
-it('titles and back link for settings', () => { expect(titleFor('/settings')).toBe('Settings · TankCtl'); expect(backTarget('/settings')).toEqual({ to: '/', label: 'All tanks' }) })
+it('titles and back link for settings', () => { expect(titleFor('/settings')).toBe('Settings · TankCtl'); expect(backTarget('/settings')).toBeNull() })

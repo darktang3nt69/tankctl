@@ -7,13 +7,19 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
+import { photoUrl, shrink } from '@/lib/photo'
 
-export function EditTank({ tank, onClose }: { tank: { id: string; name: string; address?: string | null }; onClose: () => void }) {
+export function EditTank({ tank, onClose }: { tank: { id: string; name: string; address?: string | null; photo?: number | null }; onClose: () => void }) {
   const qc = useQueryClient()
   const [name, setName] = useState(tank.name), [address, setAddress] = useState(tank.address ?? ''), [token, setToken] = useState('')
   const save = useMutation({
     mutationFn: () => api.editTank(tank.id, { ...(name !== tank.name && { name }), ...(address !== (tank.address ?? '') && { address }), ...(token && { token }) }),
     onSuccess: () => { toast.success('Saved'); onClose(); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
+    onError: (e) => toast.error(e.message),
+  })
+  const photo = useMutation({
+    mutationFn: async (file: File | null) => (file ? api.putPhoto(tank.id, await shrink(file)) : api.delPhoto(tank.id)),
+    onSuccess: () => { toast.success('Picture updated'); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
     onError: (e) => toast.error(e.message),
   })
   const dirty = name !== tank.name || address !== (tank.address ?? '') || token !== ''
@@ -28,6 +34,12 @@ export function EditTank({ tank, onClose }: { tank: { id: string; name: string; 
           <Label htmlFor="edit-token">New device token</Label><Input id="edit-token" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Leave empty to keep the current one" autoComplete="off" spellCheck={false} className="h-11 text-security" />
           <Button size="lg" type="submit" disabled={!dirty || save.isPending}>Save changes</Button>
         </form>
+        <div className="flex flex-col gap-2 border-t pt-3">
+          <Label htmlFor="edit-photo">Picture shown behind the tank's name</Label>
+          {tank.photo && <img src={photoUrl(tank)} alt={`Current picture of ${tank.name}`} className="h-28 w-full rounded-lg object-cover" />}
+          <Input id="edit-photo" type="file" accept="image/*" disabled={photo.isPending} className="h-11" onChange={(e) => { const f = e.target.files?.[0]; if (f) photo.mutate(f); e.target.value = '' }} />
+          {tank.photo && <Button variant="outline" size="lg" className="w-fit" loading={photo.isPending} onClick={() => photo.mutate(null)}>Remove picture</Button>}
+        </div>
       </DialogContent>
     </Dialog>
   )

@@ -43,7 +43,7 @@ function PinSelect({ label, value, pins, onChange }: { label: string; value: num
 }
 
 type Live = Record<string, { on: boolean; override?: unknown }>
-type Test = { to: 'on' | 'off'; off: boolean; run: () => void }
+type Test = { to: 'on' | 'off'; off: boolean; busy?: boolean; run: () => void }
 
 function RelayEditor({ relay, problems, test, onChange }: { relay: RelayDoc; problems: string[]; test?: Test; onChange: (r: RelayDoc) => void }) {
   const [{ clock }] = usePrefs()
@@ -56,7 +56,7 @@ function RelayEditor({ relay, problems, test, onChange }: { relay: RelayDoc; pro
       <CardContent className="flex flex-col gap-4 p-4">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><Icon className="size-5 text-muted-foreground" aria-hidden />{name}</h2>
         {relay.gpio != null && <PinSelect label={`${name} output pin`} value={relay.gpio} pins={RELAY_PINS} onChange={(gpio) => onChange({ ...relay, gpio })} />}
-        {test && <Button variant="outline" size="lg" className="w-fit" disabled={test.off} onClick={test.run}>Test: turn {name} {test.to} for 3 s</Button>}
+        {test && <Button variant="outline" size="lg" className="w-fit" loading={test.busy} disabled={test.off} onClick={test.run}>Test: turn {name} {test.to} for 3 s</Button>}
         {relay.mode === 'manual' && <p className="rounded-lg bg-warning/15 p-3 text-sm text-warning">Held manually on the device, so the schedule is not being used.</p>}
 
         {windows.length > 0 ? <Week windows={windows} name={name} /> : (
@@ -120,9 +120,9 @@ function RelayEditor({ relay, problems, test, onChange }: { relay: RelayDoc; pro
   )
 }
 
-type Props = { doc: ConfigDoc; blocked: string | null; saving: boolean; onSave: (doc: ConfigDoc) => void; relays?: Live; onTest?: (name: string, to: 'on' | 'off') => void; onTry?: (t: PinTest) => void }
+type Props = { doc: ConfigDoc; blocked: string | null; saving: boolean; onSave: (doc: ConfigDoc) => void; relays?: Live; onTest?: (name: string, to: 'on' | 'off') => void; onTry?: (t: PinTest) => void; testing?: string; trying?: number }
 
-export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest, onTry }: Props) {
+export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest, onTry, testing, trying }: Props) {
   const [draft, setDraft] = useState<{ base: string; doc: ConfigDoc } | null>(null)
   const current = JSON.stringify(doc)
   if (draft && JSON.stringify(draft.doc) === current) setDraft(null)          // saved (or undone by hand): follow the server again
@@ -153,7 +153,7 @@ export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest, o
       <div className="grid items-start gap-4 lg:grid-cols-2">
         {shown.relays.map((r, i) => (
           <RelayEditor key={r.name} relay={r} problems={problems[i]}
-            test={relays?.[r.name] && onTest ? { to: relays[r.name].on ? 'off' : 'on', off: !!blocked || !!relays[r.name].override || r.gpio !== doc.relays[i]?.gpio, run: () => onTest(r.name, relays[r.name].on ? 'off' : 'on') } : undefined} onChange={(next) => setDraft({ base: draft?.base ?? current, doc: { ...shown, relays: shown.relays.map((x, j) => (j === i ? next : x)) } })} />
+            test={relays?.[r.name] && onTest ? { to: relays[r.name].on ? 'off' : 'on', off: !!blocked || !!relays[r.name].override || r.gpio !== doc.relays[i]?.gpio, busy: testing === r.name, run: () => onTest(r.name, relays[r.name].on ? 'off' : 'on') } : undefined} onChange={(next) => setDraft({ base: draft?.base ?? current, doc: { ...shown, relays: shown.relays.map((x, j) => (j === i ? next : x)) } })} />
         ))}
       </div>
       {tds && (
@@ -169,7 +169,7 @@ export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest, o
           <h2 className="text-lg font-semibold">Feeder</h2>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={!!feeder}
             onChange={(ev) => edit({ ...shown, feeder: ev.target.checked ? doc.feeder ?? { gpio: freePin(), start: 0, angle: 90, portions: 1 } : undefined })} />This tank has a feeder servo</label>
-          {feeder && <FeederFields feeder={feeder} onChange={(next) => edit({ ...shown, feeder: next })} onTry={onTry} tryOff={!!blocked} />}
+          {feeder && <FeederFields feeder={feeder} onChange={(next) => edit({ ...shown, feeder: next })} onTry={onTry} tryOff={!!blocked} trying={trying} />}
           {feederBad.map((p) => <p key={p} role="alert" className="text-sm text-destructive">{p}</p>)}
           {feeder && <p className="text-sm text-muted-foreground">The Feed button on the tank page also runs the feeder. Test servo uses the values shown, saved or not.</p>}
         </CardContent>
@@ -178,10 +178,10 @@ export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest, o
         onClose={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onSave(shown) }}>
         <ul className="font-mono text-sm">{moved.map((m) => <li key={m}>{m}</li>)}</ul>
       </Confirm>
-      <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-3 border-t bg-background py-3">
+      <div className="sticky bottom-14 flex flex-wrap items-center justify-end gap-3 border-t bg-background py-3 lg:bottom-0">
         {why && <p className="mr-auto text-sm text-warning">{why}</p>}
         <Button variant="ghost" size="lg" disabled={!dirty} onClick={() => setDraft(null)}>Discard</Button>
-        <Button size="lg" disabled={!dirty || saving || !!why || problems.some((p) => p.length > 0) || tdsProblems.length > 0 || feederBad.length > 0} onClick={() => (moved.length ? setConfirming(true) : onSave(shown))}>{saving ? 'Saving…' : 'Save changes'}</Button>
+        <Button size="lg" loading={saving} disabled={!dirty || !!why || problems.some((p) => p.length > 0) || tdsProblems.length > 0 || feederBad.length > 0} onClick={() => (moved.length ? setConfirming(true) : onSave(shown))}>Save changes</Button>
       </div>
     </div>
   )

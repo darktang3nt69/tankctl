@@ -12,6 +12,8 @@ import { RelayCard, type RelayPlan } from '@/components/RelayCard'
 import { StaleNote, StatusBadge } from '@/components/StatusBadge'
 import { StatTiles } from '@/components/widgets'
 import { Water } from '@/components/Water'
+import { WeekSummary } from '@/components/WeekSummary'
+import { photoUrl } from '@/lib/photo'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/lib/api'
@@ -20,7 +22,7 @@ import type { Tanks } from '@/lib/live'
 import { useTanks } from '@/lib/live-provider'
 import { trend } from '@/lib/present'
 import { nextEdge, tankNow } from '@/lib/schedule'
-import { connectivity, dayLabel } from '@/lib/status'
+import { connectivity, dayLabel, uptimeNow } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 const label = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).replaceAll('_', ' ')
@@ -41,8 +43,8 @@ export function Tank() {
   const setPending = (relay: string, on: boolean) =>
     qc.setQueryData<Tanks>(['tanks'], (old) => old?.[id] && { ...old, [id]: { ...old[id], pending: { ...old[id].pending, [relay]: on } } })
   const command = useMutation({
-    mutationFn: ({ run }: { relay: string; done: string; run: () => Promise<unknown> }) => run(),
-    onSuccess: (_d, { done }) => toast.success(done),
+    mutationFn: ({ run }: { relay: string; done: string; run: () => Promise<unknown>; undo?: string }) => run(),
+    onSuccess: (_d, { done, undo }) => toast.success(done, undo ? { action: { label: 'Undo', onClick: () => { api.cancel(id, undo).then(() => void qc.invalidateQueries({ queryKey: ['tanks'] }), fail) } } } : undefined),
     onMutate: ({ relay }) => setPending(relay, true),                  // "pending", never an optimistic relay state (principle 9)
     onSettled: (_d, _e, { relay }) => { setPending(relay, false); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
     onError: fail,
@@ -70,7 +72,7 @@ export function Tank() {
   const note = [c.detail ?? c.reasons.join(' · '), c.stale && 'readings may be out of date'].filter(Boolean).join(' · ')
   return (
     <div className="flex flex-col gap-6">
-      <Water relays={t.state?.relays} still={!usable} className="rounded-2xl p-5 pb-12 shadow-surface sm:p-7 sm:pb-14">
+      <Water relays={t.state?.relays} still={!usable} photo={photoUrl(t)} className="rounded-2xl p-5 pb-12 shadow-surface sm:p-7 sm:pb-14">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="min-w-0 break-words text-4xl font-semibold">{t.name}</h1>
           <span className="rounded-full bg-card text-card-foreground"><StatusBadge conn={c} /></span>
@@ -83,17 +85,11 @@ export function Tank() {
         {note && <p className="mt-2 text-sm text-sky-100/80 first-letter:uppercase">{note}</p>}
       </Water>
 
-      {usable && (
-        <StatTiles rssi={t.state?.net?.rssi} uptime={t.state?.uptime_s}
-          next={edge ? `${label(edge.name)} ${edge.on ? 'on' : 'off'} ${hhmm(edge.at, prefs.clock)}` : null}
-          lastFed={fed ? `${dayLabel(fed.t, Date.now())} ${new Date(fed.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : null} />
-      )}
-
       {t.alerts?.map((a) => (
         <div key={`${a.rule.id}/${a.subject}`} role="alert" className="flex gap-3 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{a.message}</div>
       ))}
       {t.drift === 'device_ahead' && (
-        <div role="alert" className="flex flex-col gap-3 rounded-xl bg-warning/15 p-4 text-sm">
+        <div role="alert" className="flex flex-col gap-3 rounded-2xl bg-warning/15 p-4 text-sm">
           <p className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />The device has newer settings (revision {config.data?.device_rev}) than the hub. Nothing is overwritten until you choose.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" disabled={resolve.isPending} onClick={() => resolve.mutate('adopt')}>Keep the device's settings</Button>
@@ -126,19 +122,28 @@ export function Tank() {
       <section aria-labelledby="controls" className="flex flex-col gap-4">
         <CareBar id={id} disabled={!usable} />
         <h2 id="controls" className="flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
-        {relays.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No settings on this device yet, so there is nothing to control.</p> : (
+        {!usable && !t.cached && <p className="rounded-2xl bg-warning/10 p-3 text-sm">The buttons are off because the hub cannot reach this tank. Check that the board has power and Wi-Fi.</p>}
+        {relays.length === 0 ? <p className="rounded-2xl border border-dashed p-6 text-sm text-muted-foreground">No settings on this device yet, so there is nothing to control.</p> : (
           <div className="enter-list grid gap-4 sm:grid-cols-2">
             {relays.map(([name, relay]) => (
               <RelayCard key={name} name={name} relay={relay} plan={plan(name)} now={now} disabled={!usable} busy={!!t.pending?.[name]}
-                onOverride={(state, ttl) => command.mutate({ relay: name, done: `${label(name)} forced ${state}`, run: () => api.override(id, name, state, ttl) })}
+                onOverride={(state, ttl) => command.mutate({ relay: name, done: `${label(name)} forced ${state}`, undo: name, run: () => api.override(id, name, state, ttl) })}
                 onCancel={() => command.mutate({ relay: name, done: `${label(name)}: override cancelled`, run: () => api.cancel(id, name) })}
                 onRearm={() => command.mutate({ relay: name, done: `${label(name)} re-armed`, run: () => api.rearm(id, name) })} />
             ))}
           </div>
         )}
+      {usable && (
+        <StatTiles rssi={t.state?.net?.rssi} uptime={uptimeNow(t.state, Date.now() / 1000)}
+          next={edge ? `${label(edge.name)} ${edge.on ? 'on' : 'off'} ${hhmm(edge.at, prefs.clock)}` : null}
+          lastFed={fed ? `${dayLabel(fed.t, Date.now())} ${new Date(fed.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : null} />
+      )}
       </section>
 
-      <Activity id={id} />
+      <div className="flex flex-col gap-6">
+        <WeekSummary id={id} />
+        <Activity id={id} />
+      </div>
       </div>
 
       <Dialog open={confirming} onOpenChange={setConfirming}>

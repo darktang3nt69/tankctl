@@ -17,7 +17,7 @@ function Ask({ p }: { p: Pending }) {
   })
   const submit = (e: FormEvent) => { e.preventDefault(); if (!act.isPending) act.mutate(true) }
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl bg-primary/10 p-4 ring-1 ring-primary/40">
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl bg-primary/10 p-4 ring-1 ring-primary/40">
       <div>
         <p className="text-sm font-semibold">New tank waiting: <span className="font-mono">{p.id}</span></p>
         <p className="font-mono text-xs text-muted-foreground">{p.address} · {p.mac || 'no MAC'}{p.fw && ` · firmware ${p.fw}`}</p>

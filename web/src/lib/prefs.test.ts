@@ -16,7 +16,7 @@ describe('clock', () => {
 })
 
 describe('stored preferences', () => {
-  it('default to Celsius and 24 hour', () => expect(loadPrefs()).toEqual({ unit: 'C', clock: '24h' }))
-  it('round trip', () => { savePrefs({ unit: 'F', clock: '12h' }); expect(loadPrefs()).toEqual({ unit: 'F', clock: '12h' }) })
-  it('ignore junk', () => { localStorage.setItem('tankctl-prefs', '{"unit":"K","clock":5}'); expect(loadPrefs()).toEqual({ unit: 'C', clock: '24h' }); localStorage.setItem('tankctl-prefs', 'not json'); expect(loadPrefs()).toEqual({ unit: 'C', clock: '24h' }) })
+  it('default to Celsius and 24 hour', () => expect(loadPrefs()).toEqual({ unit: 'C', clock: '24h', motion: 'full' }))
+  it('round trip', () => { savePrefs({ unit: 'F', clock: '12h', motion: 'full' }); expect(loadPrefs()).toEqual({ unit: 'F', clock: '12h', motion: 'full' }) })
+  it('ignore junk', () => { localStorage.setItem('tankctl-prefs', '{"unit":"K","clock":5}'); expect(loadPrefs()).toEqual({ unit: 'C', clock: '24h', motion: 'full' }); localStorage.setItem('tankctl-prefs', 'not json'); expect(loadPrefs()).toEqual({ unit: 'C', clock: '24h', motion: 'full' }) })
 })

@@ -65,7 +65,7 @@ class Conn:
         if info["id"] != self.id: raise Fault("identity_mismatch")
         r = await self.call("GET", "/state")
         if r.status_code == 401: raise Fault("auth_failed")
-        self.fault = None; self.state = r.json(); self.last_seen = time.time()
+        self.fault = None; self.state = r.json(); self.last_seen = self.state["uptime_at"] = time.time()
         self.hub.store.add_event(self.id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "device_online", {"boot_id": self.state["boot_id"]}, "hub")
         async with self.lock: await self.sync()
         self.hub.evaluate(self)
@@ -142,7 +142,7 @@ class Conn:
         if t == "hello":
             for r in d["state"].get("relays", {}).values(): stamp_override(r, time.time())
         if t in ("relay", "sample", "event"): self.hub.bus.publish(self.id, t, d)
-        if t == "hello": self.state = d["state"]
+        if t == "hello": self.state = {**d["state"], "uptime_at": time.time()}          # so a page can keep counting from here
         elif t == "relay" and self.state: self.state.setdefault("relays", {})[d["name"]] = {k: v for k, v in d.items() if k != "name"}
         elif t == "event": st.add_event(self.id, m["boot_id"], d["seq"], d["t"], d["type"], d["data"], "device")
         elif t == "sample":

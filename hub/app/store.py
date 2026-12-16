@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS firmware(version TEXT PRIMARY KEY, size INTEGER, sha2
 CREATE TABLE IF NOT EXISTS pending(id TEXT PRIMARY KEY, address TEXT, token TEXT, mac TEXT, fw TEXT, state TEXT, created REAL, seen REAL);
 CREATE TABLE IF NOT EXISTS ota_status(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS tank_care(tank_id TEXT PRIMARY KEY, data TEXT);
+CREATE TABLE IF NOT EXISTS photos(tank_id TEXT PRIMARY KEY, data BLOB, ts REAL);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS samples(tank_id TEXT, ts INTEGER, water_temp REAL, tds REAL, flags INTEGER, PRIMARY KEY(tank_id, ts));
 """
@@ -113,7 +114,15 @@ class Store:
         r = self.q("SELECT data FROM tank_care WHERE tank_id=?", (id,)); return json.loads(r[0]["data"]) if r else {}
     def set_care(self, id, data): self.q("INSERT OR REPLACE INTO tank_care VALUES(?,?)", (id, json.dumps(data)))
 
+    def photo(self, id):
+        r = self.q("SELECT data FROM photos WHERE tank_id=?", (id,)); return r[0]["data"] if r else None
+    def photo_ts(self, id):
+        r = self.q("SELECT ts FROM photos WHERE tank_id=?", (id,)); return r[0]["ts"] if r else None
+    def set_photo(self, id, data):
+        if data is None: self.q("DELETE FROM photos WHERE tank_id=?", (id,))
+        else: self.q("INSERT OR REPLACE INTO photos VALUES(?,?,?)", (id, data, time.time()))
     def del_tank(self, id, purge=False):
+        self.set_photo(id, None)
         self.q("DELETE FROM tank_care WHERE tank_id=?", (id,)); self.q("DELETE FROM ota_status WHERE tank_id=?", (id,))
         self.q("DELETE FROM tanks WHERE id=?", (id,)); self.q("DELETE FROM alert_state WHERE tank_id=?", (id,))    # a removed tank must not leave alerts nobody can clear
         if purge:
