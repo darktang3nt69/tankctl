@@ -1,8 +1,6 @@
 /** One switch per relay. The switch shows what the tank reports; a manual switch lasts an hour and then the schedule takes over. */
-import { SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { RELAY_ICON } from '@/components/icons'
-import { Panel } from '@/components/Panel'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
@@ -16,7 +14,7 @@ const HOUR = 3600
 const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).replaceAll('_', ' ')
 const DISRUPTIVE = ['pump', 'air', 'heater']                              // stopping these affects the animals, so ask first
 
-export function Equipment({ t, className }: { t: TankView; className?: string }) {
+export function Equipment({ t }: { t: TankView }) {
   const command = useCommand(t.id)
   const [asking, setAsking] = useState<string | null>(null)
   const usable = t.status === 'online' || t.status === 'degraded'
@@ -26,7 +24,7 @@ export function Equipment({ t, className }: { t: TankView; className?: string })
     command.mutate({ relay: name, done: `${cap(name)} switched ${state} for 1 hour`, undo: name, run: () => api.override(t.id, name, state, HOUR) })
   }
   return (
-    <Panel Icon={SlidersHorizontal} title="Equipment" className={className}>
+    <div className="flex flex-col gap-2">
       {relays.length === 0 && <p className="text-sm text-muted-foreground">No equipment is set up on this tank yet.</p>}
       <ul className="flex flex-col gap-2">
         {relays.map(([name, r]) => {
@@ -45,7 +43,6 @@ export function Equipment({ t, className }: { t: TankView; className?: string })
           )
         })}
       </ul>
-      {relays.length > 0 && <p className="text-xs text-muted-foreground">{usable ? 'A switch holds for 1 hour, then the schedule takes over.' : 'Switches are off until the hub can reach the tank.'}</p>}
       <Dialog open={!!asking} onOpenChange={(o) => !o && setAsking(null)}>
         <DialogContent>
           <DialogHeader>
@@ -58,6 +55,6 @@ export function Equipment({ t, className }: { t: TankView; className?: string })
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Panel>
+    </div>
   )
 }
