@@ -25,6 +25,7 @@ export function Schedule() {
     onSuccess: (_d, { name, to }) => toast.info(`${name} is ${to} for 3 seconds. Watch the tank.`),
     onError: (e) => toast.error(e.message),
   })
+  const feed = useMutation({ mutationFn: () => api.feeder(id), onSuccess: () => toast.success('Fed once. Check the amount.'), onError: (e) => toast.error(e.message) })
   if (tanks.isPending || config.isPending) return <Loading />
   const t = tanks.data?.[id], intent = config.data?.intent
   const blocked = t?.status !== 'online' && t?.status !== 'degraded' ? 'The tank is offline, so changes cannot be saved.'
@@ -42,7 +43,7 @@ export function Schedule() {
           <ul>{error.errors?.map((e, i) => <li key={i}>{[e.pointer, e.message ?? e.code].filter(Boolean).join(': ')}</li>)}</ul>
         </div>
       )}
-      {intent ? <ScheduleEditor doc={intent.doc} blocked={blocked} saving={save.isPending} onSave={(doc) => save.mutate(doc)} relays={t?.state?.relays} onTest={(name, to) => test.mutate({ name, to })} />
+      {intent ? <ScheduleEditor doc={intent.doc} blocked={blocked} saving={save.isPending} onSave={(doc) => save.mutate(doc)} relays={t?.state?.relays} onTest={(name, to) => test.mutate({ name, to })} onTestFeeder={() => feed.mutate()} />
         : <p className="text-sm text-muted-foreground">{config.error ? `Could not load settings: ${config.error.message}` : 'This tank has no settings on the hub yet.'}</p>}
       {care.data && <CareSettings id={id} care={care.data} relays={Object.keys(t?.state?.relays ?? {})} />}
     </div>

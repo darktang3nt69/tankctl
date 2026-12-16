@@ -25,7 +25,7 @@ export function CareBar({ id, disabled }: { id: string; disabled: boolean }) {
     const left = Math.max(0, Math.round(active.until - now))
     return (
       <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warning/10 p-4 ring-1 ring-warning/40">
-        <p className="text-sm font-medium">{active.kind === 'feed' ? 'Feeding' : 'Maintenance'}: {list(active.relays)} off, back in <span className="font-mono tabular-nums">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span></p>
+        <p className="text-sm font-medium">{active.kind === 'feed' ? 'Feeding' : 'Maintenance'}: {list(active.relays)} off{active.fed === true && ', food dispensed'}{active.fed === false && <span className="text-destructive">, the feeder did not respond</span>}, back in <span className="font-mono tabular-nums">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span></p>
         <Button size="lg" disabled={act.isPending} onClick={() => act.mutate('stop')}>{active.kind === 'feed' ? 'Done feeding' : 'Finish maintenance'}</Button>
       </div>
     )

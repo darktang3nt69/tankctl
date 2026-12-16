@@ -251,6 +251,12 @@ POST {hub}/api/v1/hello
 - While `pending`, repeat every 30 s; the request waits on the hub until a signed-in person accepts or rejects it. `accepted`: switch to `announce` (§1). `rejected`: repeat at most once an hour.
 - No login is needed to ask, so the hub connects to nothing until a person accepts. At most 20 wait at once; `429` means back off.
 
+### Sensors that are not fitted, and the feeder
+
+- A sensor that is not in the config is **left out entirely**: no key in `state.sensors`, in `sample` frames or in history, and no error or event about it. The same build runs with both, one or no sensors.
+- `feeder` is optional in the config: `{ "gpio": <relay pin list>, "angle": 1-180, "portions": 1-5 }`. The servo pin must not clash with a relay or sensor pin (reject the config). Without a `feeder`, the firmware does not drive any servo.
+- `POST /api/v1/feeder` (token): sweep from rest to `angle` and back, `portions` times; `200 {"fed": true}` and event `fed{angle, portions}`. `404 no_feeder` when not configured. Ignore repeats within 10 s with `429`, so a repeated request cannot empty the hopper. The servo rests unpowered and never moves on boot.
+
 ## 12. OTA API
 
 `POST /api/v1/ota`:

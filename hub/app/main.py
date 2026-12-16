@@ -244,6 +244,8 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     async def cancel(id: str, name: str): return await proxy(conn_or_404(id), "DELETE", f"/relays/{name}/override")
     @app.post(B + "/tanks/{id}/relays/{name}/rearm")
     async def rearm(id: str, name: str): return await proxy(conn_or_404(id), "POST", f"/relays/{name}/rearm")
+    @app.post(B + "/tanks/{id}/feeder")
+    async def feeder(id: str): return await proxy(conn_or_404(id), "POST", "/feeder")
     @app.post(B + "/tanks/{id}/reboot")
     async def reboot(id: str): return await proxy(conn_or_404(id), "POST", "/reboot")
     ota.register(app, hub, B, pathlib.Path(firmware_dir) if firmware_dir else None, public_url, conn_or_404, proxy, err)

@@ -82,7 +82,7 @@ class Conn:
         last = self.hub.store.q("SELECT MAX(ts) m FROM samples WHERE tank_id=?", (self.id,))[0]["m"] or 0
         for s in (await self.call("GET", "/history", params={"since": max(0, int(last) - 120)})).json().get("samples", []):
             ts = epoch(s["t"])
-            if ts >= last - 120: self.hub.store.add_sample_if_minute_empty(self.id, ts, s["water_temp"], s["tds"], s["flags"])
+            if ts >= last - 120: self.hub.store.add_sample_if_minute_empty(self.id, ts, s.get("water_temp"), s.get("tds"), s.get("flags", 0))
         known = self.hub.store.last_device_event(self.id) or {"boot_id": 0, "seq": 0}
         ev = (await self.call("GET", "/events", params={"boot_id": known["boot_id"], "since_seq": known["seq"]})).json()
         for e in ev["events"]: self.hub.store.add_event(self.id, ev["boot_id"], e["seq"], e["t"], e["type"], e["data"], "device")
@@ -141,10 +141,12 @@ class Conn:
         elif t == "relay" and self.state: self.state.setdefault("relays", {})[d["name"]] = {k: v for k, v in d.items() if k != "name"}
         elif t == "event": st.add_event(self.id, m["boot_id"], d["seq"], d["t"], d["type"], d["data"], "device")
         elif t == "sample":
-            s = lambda k: d[k]["v"] if d[k]["valid"] else None
-            st.add_sample(self.id, epoch(m["ts"]), s("water_temp"), s("tds"), 0 if d["water_temp"]["valid"] else 3)
+            got = {k: d[k] for k in ("water_temp", "tds") if d.get(k)}             # a sensor that is not fitted is simply not there
+            if got:
+                s = lambda k: got[k]["v"] if k in got and got[k]["valid"] else None
+                st.add_sample(self.id, epoch(m["ts"]), s("water_temp"), s("tds"), 0 if got.get("water_temp", {}).get("valid", True) else 3)
             if self.state:
-                for k in ("water_temp", "tds"): self.state.setdefault("sensors", {}).setdefault(k, {}).update(value=d[k]["v"], valid=d[k]["valid"])
+                for k, v in got.items(): self.state.setdefault("sensors", {}).setdefault(k, {}).update(value=v["v"], valid=v["valid"])
                 if "rssi" in d: self.state.setdefault("net", {})["rssi"] = d["rssi"]
         elif t == "config" and self.state:
             self.state["config"] = {**self.state.get("config", {}), "rev": d["rev"], "hash": d["hash"]}

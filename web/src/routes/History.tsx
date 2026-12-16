@@ -2,7 +2,7 @@ import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
 import { useQuery } from '@tanstack/react-query'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { RangePicker, SeriesChart } from '@/components/history'
-import { Loading } from '@/components/bits'
+import { fitted, Loading } from '@/components/bits'
 import { api } from '@/lib/api'
 import { tempLimits } from '@/lib/band'
 import { RANGES, chartModel, customRange, toCsv, type RangeId } from '@/lib/chart'
@@ -53,9 +53,11 @@ export function History() {
           {!picked && <p role="alert" className="text-sm text-destructive">Choose a start date on or before the end date.</p>}
         </div>
       )}
+      {fitted(tank.data?.state?.sensors, 'water_temp') && (
       <SeriesChart title="Water temperature" unit={unitLabel(prefs.unit)} model={chartModel(q.data.samples.map((x) => ({ ...x, water_temp: x.water_temp == null ? null : toUnit(x.water_temp, prefs.unit) })), 'water_temp', { ...opt, lines: lim ? [lim.min, lim.max].map((c) => toUnit(c, prefs.unit)) : [] })} secs={r.secs}
         limitLabels={lim ? [`Alert limits ${toUnit(lim.min, prefs.unit).toFixed(1)} to ${toUnit(lim.max, prefs.unit).toFixed(1)} ${unitLabel(prefs.unit)}`] : []} />
-      <SeriesChart title="TDS" unit="ppm" model={chartModel(q.data.samples, 'tds', opt)} secs={r.secs} />
+      )}
+      {fitted(tank.data?.state?.sensors, 'tds') && <SeriesChart title="TDS" unit="ppm" model={chartModel(q.data.samples, 'tds', opt)} secs={r.secs} />}
     </div>
   )
 }

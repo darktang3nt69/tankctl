@@ -4,7 +4,7 @@ import { RELAY_ICON } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { daySegments, maxLimitHours, pinChanges, pinProblems, relayProblems, RELAY_PINS, TDS_PINS, type ConfigDoc, type RelayDoc } from '@/lib/edit'
+import { daySegments, feederProblems, maxLimitHours, pinChanges, pinProblems, relayProblems, RELAY_PINS, TDS_PINS, type ConfigDoc, type RelayDoc } from '@/lib/edit'
 import { Confirm } from '@/components/settings'
 import { hhmm, usePrefs } from '@/lib/prefs'
 import { relayKind } from '@/lib/present'
@@ -119,9 +119,9 @@ function RelayEditor({ relay, problems, test, onChange }: { relay: RelayDoc; pro
   )
 }
 
-type Props = { doc: ConfigDoc; blocked: string | null; saving: boolean; onSave: (doc: ConfigDoc) => void; relays?: Live; onTest?: (name: string, to: 'on' | 'off') => void }
+type Props = { doc: ConfigDoc; blocked: string | null; saving: boolean; onSave: (doc: ConfigDoc) => void; relays?: Live; onTest?: (name: string, to: 'on' | 'off') => void; onTestFeeder?: () => void }
 
-export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest }: Props) {
+export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest, onTestFeeder }: Props) {
   const [draft, setDraft] = useState<{ base: string; doc: ConfigDoc } | null>(null)
   const current = JSON.stringify(doc)
   if (draft && JSON.stringify(draft.doc) === current) setDraft(null)          // saved (or undone by hand): follow the server again
@@ -132,6 +132,9 @@ export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest }:
   const problems = shown.relays.map((r) => [...pinProblems(shown, r.name), ...relayProblems(r, shown.ack?.generic_unbounded)])
   const tds = shown.sensors?.find((s) => s.kind === 'tds'), tdsProblems = tds ? pinProblems(shown, tds.id) : []
   const moved = pinChanges(doc, shown)
+  const feeder = shown.feeder, feederBad = feeder ? [...pinProblems(shown, 'feeder'), ...feederProblems(feeder)] : []
+  const edit = (next: ConfigDoc) => setDraft({ base: draft?.base ?? current, doc: next })
+  const freePin = () => RELAY_PINS.find((p) => ![...shown.relays, ...(shown.sensors ?? [])].some((x) => x.gpio === p)) ?? RELAY_PINS[0]
   const why = stale ? 'Settings changed elsewhere while you were editing. Discard to load them.' : blocked
   useEffect(() => {
     if (!dirty) return
@@ -160,6 +163,26 @@ export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest }:
           </CardContent>
         </Card>
       )}
+      <Card className={cn('py-0', feederBad.length > 0 && 'ring-destructive')}>
+        <CardContent className="flex flex-col gap-3 p-4">
+          <h2 className="text-lg font-semibold">Feeder</h2>
+          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={!!feeder}
+            onChange={(ev) => edit({ ...shown, feeder: ev.target.checked ? doc.feeder ?? { gpio: freePin(), angle: 90, portions: 1 } : undefined })} />This tank has a feeder servo</label>
+          {feeder && (
+            <div className="flex flex-wrap items-end gap-3">
+              <PinSelect label="Feeder servo pin" value={feeder.gpio} pins={RELAY_PINS} onChange={(gpio) => edit({ ...shown, feeder: { ...feeder, gpio } })} />
+              {([['angle', 'Rotation (degrees)', 180], ['portions', 'Portions per feed', 5]] as const).map(([k, label, max]) => (
+                <label key={k} className="flex flex-col gap-1 text-sm text-muted-foreground">{label}
+                  <Input type="number" min={1} max={max} className="h-11 w-32 font-mono text-foreground" value={feeder[k] || ''} onChange={(ev) => edit({ ...shown, feeder: { ...feeder, [k]: Math.trunc(Number(ev.target.value)) } })} />
+                </label>
+              ))}
+              {onTestFeeder && <Button variant="outline" size="lg" disabled={!!blocked || dirty} onClick={onTestFeeder}>Test feeder</Button>}
+            </div>
+          )}
+          {feederBad.map((p) => <p key={p} role="alert" className="text-sm text-destructive">{p}</p>)}
+          {feeder && <p className="text-sm text-muted-foreground">The Feed button on the tank page also runs the feeder. Save before testing.</p>}
+        </CardContent>
+      </Card>
       <Confirm open={confirming} title="Change output pins?" description="Move the wires to match, with the tank's power off. Until they match, the app can show a relay as on while something else, or nothing, is switched." confirm="Yes, change the pins"
         onClose={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onSave(shown) }}>
         <ul className="font-mono text-sm">{moved.map((m) => <li key={m}>{m}</li>)}</ul>
@@ -167,7 +190,7 @@ export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest }:
       <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-3 border-t bg-background py-3">
         {why && <p className="mr-auto text-sm text-warning">{why}</p>}
         <Button variant="ghost" size="lg" disabled={!dirty} onClick={() => setDraft(null)}>Discard</Button>
-        <Button size="lg" disabled={!dirty || saving || !!why || problems.some((p) => p.length > 0) || tdsProblems.length > 0} onClick={() => (moved.length ? setConfirming(true) : onSave(shown))}>{saving ? 'Saving…' : 'Save changes'}</Button>
+        <Button size="lg" disabled={!dirty || saving || !!why || problems.some((p) => p.length > 0) || tdsProblems.length > 0 || feederBad.length > 0} onClick={() => (moved.length ? setConfirming(true) : onSave(shown))}>{saving ? 'Saving…' : 'Save changes'}</Button>
       </div>
     </div>
   )

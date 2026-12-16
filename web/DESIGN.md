@@ -79,3 +79,6 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 - **New tanks:** a device that says hello shows as a banner on every page until it is accepted or rejected; there is no dismiss. It survives hub restarts, and a notification is sent once. Nothing is connected to before Accept. A rejected device stays hidden until it returns with a new token.
 - **Test relay** (Schedule and pins): flips the relay for 3 seconds to confirm the wiring. Disabled while the pin is unsaved or the relay is already switched by hand.
 - **Acknowledgement:** each push is tracked per tank: sent, acknowledged (the tank accepted it), then installed and confirmed (the tank reports that version), or refused, no acknowledgement, rolled back, or not confirmed in 15 minutes. It survives page reloads and hub restarts, goes into the history, and the end result is sent to the notification targets.
+- **Sensors not fitted** are not shown, charted or alerted on. While a tank is offline both readings show as dashes.
+- **Feeder** (optional, Schedule and pins): servo pin, rotation in degrees, portions, and a test button. When set, the Feed button also dispenses food.
+

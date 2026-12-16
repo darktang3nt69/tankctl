@@ -5,7 +5,7 @@ import { Fragment, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AddNote } from '@/components/AddNote'
-import { Loading, readings, Trend } from '@/components/bits'
+import { fitted, Loading, readings, Trend } from '@/components/bits'
 import { CareBar } from '@/components/CareBar'
 import { TempBand } from '@/components/TempBand'
 import { tempLimits } from '@/lib/band'
@@ -120,18 +120,24 @@ export function Tank() {
       )}
 
       <StaleNote conn={c} lastSeen={t.last_seen} className="rounded-lg bg-warning/10 p-3" />
+      {(fitted(t.state?.sensors, 'water_temp') || fitted(t.state?.sensors, 'tds')) && (
       <section aria-label="Readings" className="grid gap-6 border-b pb-6 sm:grid-cols-[3fr_2fr]">
+        {fitted(t.state?.sensors, 'water_temp') && (
         <div className="flex flex-col gap-2">
           <h2 className="text-sm text-muted-foreground">Water temperature</h2>
           <TempBand value={t.state?.sensors?.water_temp?.valid ? (t.state.sensors.water_temp.value ?? null) : null} limits={tempLimits(rules.data?.rules ?? [], id)} unit={prefs.unit} />
           <Trend className="self-end" data={trend(history.data?.samples ?? [], 'water_temp', (c) => toUnit(c, prefs.unit))} unit={unitLabel(prefs.unit)} />
         </div>
+        )}
+        {fitted(t.state?.sensors, 'tds') && (
         <div className="flex flex-col gap-2">
           <h2 className="text-sm text-muted-foreground">TDS</h2>
-          <p className="font-mono text-3xl font-semibold tabular-nums">{readings(t.state?.sensors, prefs.unit)[1].value}<span className="ml-1 text-base font-normal text-muted-foreground">ppm</span></p>
+          <p className="font-mono text-3xl font-semibold tabular-nums">{readings(t.state?.sensors, prefs.unit).find((r) => r.key === 'tds')?.value}<span className="ml-1 text-base font-normal text-muted-foreground">ppm</span></p>
           <Trend className="self-start" data={trend(history.data?.samples ?? [], 'tds')} unit="ppm" />
         </div>
+        )}
       </section>
+      )}
 
       <section aria-labelledby="controls">
           <div className="mb-4"><CareBar id={id} disabled={!usable} /></div>

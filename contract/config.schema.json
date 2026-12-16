@@ -27,6 +27,16 @@
       "type": "array", "maxItems": 4,
       "items": { "$ref": "#/$defs/sensor" }
     },
+    "feeder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gpio", "angle", "portions"],
+      "properties": {
+        "gpio": { "enum": [13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33] },
+        "angle": { "type": "integer", "minimum": 1, "maximum": 180, "description": "Servo sweep in degrees per portion" },
+        "portions": { "type": "integer", "minimum": 1, "maximum": 5 }
+      }
+    },
     "limits": {
       "type": "object",
       "additionalProperties": false,

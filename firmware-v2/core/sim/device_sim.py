@@ -107,8 +107,19 @@ class SimDevice:
                 self.history = (self.history + [{"t": iso(self.utc), "water_temp": self.sensor["water_temp"] if self.sensor["valid"] else None,
                                                  "tds": self.sensor["tds"] if self.sensor["valid"] else None, "flags": 0 if self.sensor["valid"] else 3}])[-1440:]
             if self.uptime_s % 10 == 0:
-                self.broadcast({"type": "sample", "data": {"water_temp": {"v": self.sensor["water_temp"], "valid": self.sensor["valid"]},
-                                                           "tds": {"v": self.sensor["tds"], "valid": self.sensor["valid"]}, "rssi": -58}})
+                self.broadcast({"type": "sample", "data": {**{k: {"v": self.sensor[k], "valid": self.sensor["valid"]} for k in self.fitted()}, "rssi": -58}})
+
+    def fitted(self):
+        """Only sensors in the config are reported; before there is a config, both (the simulator has both)."""
+        if not self.nvs: return ["water_temp", "tds"]
+        kinds = {s["kind"] for s in self.nvs["doc"]["sensors"]}
+        return [k for k, kind in (("water_temp", "ds18b20"), ("tds", "tds")) if kind in kinds]
+
+    def feed(self):
+        f = (self.nvs or {}).get("doc", {}).get("feeder")
+        if not f: raise ApiError(404, "no_feeder", "this tank has no feeder configured")
+        self.emit("fed", {"angle": f["angle"], "portions": f["portions"]})
+        return {"fed": True}
 
     # -- API operations -----------------------------------------------------------------------------------------------
     def info(self):
@@ -124,8 +135,7 @@ class SimDevice:
                          "local": local.strftime("%Y-%m-%dT%H:%M:%S") + f"{sign}{abs(off) // 3600:02d}:{abs(off) % 3600 // 60:02d}"},
                 "config": {"rev": c["rev"] if c else 0, "hash": c["hash"] if c else None, "valid": c is not None},
                 "relays": {r["name"]: self.relay_view(i) for i, r in enumerate(c["doc"]["relays"])} if c else {},
-                "sensors": {"water_temp": {"value": self.sensor["water_temp"], "valid": self.sensor["valid"], "unit": "C"},
-                            "tds": {"value": self.sensor["tds"], "valid": self.sensor["valid"], "unit": "ppm"}},
+                "sensors": {k: {"value": self.sensor[k], "valid": self.sensor["valid"], "unit": "C" if k == "water_temp" else "ppm"} for k in self.fitted()},
                 "net": {"rssi": -58, "ws_clients": len(self.subs)}, "health": {"free_heap": 142000, "min_free_heap": 118000, "boot_count": self.boot_count}}
 
     def put_config(self, doc):
@@ -197,6 +207,9 @@ def create_app(token="tok", device_id="tank1", start_utc=None, autorun=False, sp
         try: doc = await request.json()
         except ValueError: raise ApiError(400, "bad_json", "body is not JSON")
         with dev.lock: return dev.put_config(doc)
+    @app.post(f"{B}/feeder")
+    def feeder():
+        with dev.lock: return dev.feed()
     @app.post(B + "/relays/{name}/override")
     async def override(name: str, request: Request):
         with dev.lock: return dev.set_override(name, await request.json())

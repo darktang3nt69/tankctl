@@ -27,7 +27,7 @@ export type OtaStatus = { version: string; state: 'sending' | 'acknowledged' | '
 export type Firmware = { version: string; size: number; sha256?: string; created?: number; kept?: boolean; notes?: string }
 export type CareKind = 'feed' | 'maintenance'
 export type CareSchedule = { days: number; time: string; every_weeks: number; utc_offset_min: number }
-export type Care = { feed: { relays: string[]; minutes: number }; maintenance: { relays: string[]; minutes: number; schedule: CareSchedule | null }; active: { kind: CareKind; until: number; relays: string[] } | null }
+export type Care = { feed: { relays: string[]; minutes: number }; maintenance: { relays: string[]; minutes: number; schedule: CareSchedule | null }; active: { kind: CareKind; until: number; relays: string[]; fed?: boolean | null } | null }
 export type Rule = { id: number; name: string; type: string; severity: string; enabled: boolean; params: Record<string, number | null> }
 export type Target = { id: number; name: string; kind: string; config: { topic?: string } }   // webhook URLs stay out of the UI on purpose
 export type EventRow = { id: number; t: string; type: string; data: Record<string, unknown>; source: string }
@@ -68,6 +68,7 @@ export const api = {
   stopCare: (id: string) => call<Care>('POST', `/tanks/${id}/care/stop`),
   firmware: () => call<{ firmware: Firmware[] }>('GET', '/firmware'),
   uploadFirmware: (file: Blob, version: string, sig: string, notes = '') => call('POST', `/firmware?version=${encodeURIComponent(version)}&notes=${encodeURIComponent(notes)}`, file, { 'X-Firmware-Signature': sig }),
+  feeder: (id: string) => call('POST', `/tanks/${id}/feeder`),
   pending: () => call<{ pending: Pending[] }>('GET', '/pending'),
   acceptPending: (id: string, name: string) => call('POST', `/pending/${id}/accept`, { name }),
   rejectPending: (id: string) => call('DELETE', `/pending/${id}`),

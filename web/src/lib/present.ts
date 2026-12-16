@@ -44,6 +44,7 @@ export function describeEvent({ type, data }: { type: string; data: Record<strin
     case 'address_changed': return out('Device moved to a new address', String(data.to ?? ''))
     case 'care_started': return out(data.kind === 'feed' ? 'Feeding started' : 'Maintenance started', `${(data.relays ?? []).join(' and ')} off for ${data.minutes} min`)
     case 'ota_started': return out(data.rollback ? 'Firmware rollback started' : 'Firmware update started', String(data.version ?? ''))
+    case 'fed': return out('Food dispensed', `${data.portions ?? 1} portion${data.portions === 1 ? '' : 's'}`)
     case 'ota_ack': return out('Tank acknowledged the update', String(data.version ?? ''))
     case 'ota_confirmed': return out('Update confirmed', String(data.version ?? ''))
     case 'ota_failed': return out('Update failed', `${data.version ?? ''}: ${data.reason ?? ''}`, 'critical')

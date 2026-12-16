@@ -23,10 +23,12 @@ export function Trend({ data, unit, className = 'ml-auto' }: { data: ReturnType<
 }
 
 const num = (s?: Sensor, conv = (n: number) => n) => (s?.valid && s.value != null ? conv(s.value).toFixed(1) : '—')
+// a tank reports only the sensors it has; with no report at all (offline) assume both and show dashes
+export const fitted = (sensors: Record<string, Sensor> | undefined, key: 'water_temp' | 'tds') => !sensors || key in sensors
 export const readings = (sensors?: Record<string, Sensor>, unit: Prefs['unit'] = 'C') => [
   { key: 'temp', label: 'Water temperature', short: 'Temperature', value: num(sensors?.water_temp, (c) => toUnit(c, unit)), unit: unitLabel(unit), Icon: Thermometer },
   { key: 'tds', label: 'TDS', short: 'TDS', value: num(sensors?.tds), unit: 'ppm', Icon: Droplets },
-]
+].filter((r) => fitted(sensors, r.key === 'temp' ? 'water_temp' : 'tds'))
 
 export function LiveDot({ live }: { live: boolean }) {
   return (

@@ -93,7 +93,13 @@ def register(app, hub, B, conn_or_404, err):
                 if res.status_code >= 400:
                     await cancel(c, done); return JSONResponse(res.json(), status_code=res.status_code)
                 done.append(r)
-            d["active"] = {"kind": kind, "until": int(time.time()) + cfg["minutes"] * 60, "relays": done}; st.set_care(id, d)
+            fed = None                                                             # None: no feeder on this tank
+            if kind == "feed" and not (a and a["until"] > time.time()):             # once per feeding, not on a repeated tap
+                try:
+                    code = (await c.call("POST", "/feeder")).status_code
+                    if code != 404: fed = code < 300
+                except Exception: fed = False
+            d["active"] = {"kind": kind, "until": int(time.time()) + cfg["minutes"] * 60, "relays": done, "fed": fed}; st.set_care(id, d)
             if kind == "maintenance": hub.engine.maint.add(id)                    # water changes upset the readings; do not page anyone for that
             st.add_event(id, 0, None, now_iso(), "care_started", {"kind": kind, "relays": done, "minutes": cfg["minutes"]}, "user")
         hub.bus.publish(id, "care", {"active": d["active"]})

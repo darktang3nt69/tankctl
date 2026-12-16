@@ -29,6 +29,22 @@ class Care(unittest.TestCase):
         self.assertEqual(self.post("start", kind="maintenance").status_code, 409)
         self.assertEqual(self.post("stop").status_code, 200)
         self.assertEqual((self.pump()["on"], self.care()["active"]), (True, None))
+    def test_feeding_drops_food_when_there_is_a_feeder(self):
+        self.ready(); d = T.doc(); d["rev"] = 2; d["feeder"] = {"gpio": 25, "angle": 90, "portions": 2}
+        self.assertEqual(self.put(d).json()["state"], "applied")
+        self.assertEqual(self.post("start", kind="feed").json()["active"]["fed"], True)
+        self.assertEqual(self.hub.post("/api/v1/tanks/tank1/feeder").status_code, 200)
+    def test_no_feeder_no_complaint_and_no_sensors_no_readings(self):
+        self.ready(); self.assertIsNone(self.post("start", kind="feed").json()["active"]["fed"])
+        self.assertEqual(self.hub.post("/api/v1/tanks/tank1/feeder").status_code, 404)
+        d = T.doc(); d["rev"] = 2; d["sensors"] = []
+        self.assertEqual(self.put(d).json()["state"], "applied")
+        self.assertEqual(self.simget("/api/v1/state")["sensors"], {})
+    def test_a_reading_with_one_sensor_is_stored(self):
+        import asyncio
+        self.ready(); c = self.hub.app.state.hub.conns["tank1"]; c.state = {"sensors": {}}
+        self.hub.portal.call(c.on_frame, {"type": "sample", "ts": "2030-01-01T00:00:00Z", "data": {"tds": {"v": 200, "valid": True}}})
+        self.assertEqual(list(c.state["sensors"]), ["tds"])
     def test_maintenance_done_is_noted_and_warnings_are_held_meanwhile(self):
         self.ready(); self.assertEqual(self.post("start", kind="maintenance").status_code, 200)
         engine = self.hub.app.state.hub.engine
