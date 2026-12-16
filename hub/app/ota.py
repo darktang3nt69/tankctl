@@ -3,7 +3,7 @@
 The device is what enforces the signature: it verifies it against the key compiled into it before booting an image.
 ponytail: the hub only checks the signature's shape (no release key exists yet); verify here too once it does.
 ponytail: no canary or waves; add them when there is more than a tank or two."""
-import base64, binascii, hashlib, re, secrets, time
+import asyncio, base64, binascii, hashlib, json, re, secrets, time
 from fastapi import Request
 from fastapi.responses import FileResponse
 
@@ -16,6 +16,7 @@ def older(target, current):
     """True if installing `target` over `current` goes backwards (or sideways), which the device refuses unless forced."""
     return bool(current and VERSION.fullmatch(current)) and target != current and number(target) <= number(current)
 
+GIVE_UP_S = 900                                                # 06 §8.2: no result in 15 minutes is a failure
 KEEP = 3                                                      # the newest three (n, n-1, n-2) stay, so there is something to roll back to
 
 def register(app, hub, B, folder, public_url, conn_or_404, proxy, err):
@@ -68,14 +69,57 @@ def register(app, hub, B, folder, public_url, conn_or_404, proxy, err):
         if not f or not secrets.compare_digest(f[0]["token"], token) or not path(version).is_file(): return err(404, "not_found", "no such firmware")
         return FileResponse(path(version), media_type="application/octet-stream")
 
+    now_iso = lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    log = lambda id, type, data: st.add_event(id, 0, None, now_iso(), type, data, "hub")
+    WHY = {"refused": "the tank refused it", "no_answer": "the tank did not answer", "rolled_back": "the new firmware failed its check and the tank went back", "timed_out": "no confirmation in 15 minutes"}
+
+    def finish(id, d, state, detail=""):
+        """Record the end of an update and tell the notification targets."""
+        d.update(state=state, detail=detail, done=time.time()); st.set_ota_status(id, d)
+        ok = state == "installed"
+        log(id, "ota_confirmed" if ok else "ota_failed", {"version": d["version"], **({} if ok else {"reason": detail or WHY[state]})})
+        t = st.tank(id) or {}
+        n = {"kind": "resolved" if ok else "firing", "tank_id": id, "tank_name": t.get("name") or id, "ts": int(time.time()),
+             "message": f"Firmware {d['version']} is installed." if ok else f"Firmware {d['version']} was not installed: {detail or WHY[state]}.",
+             "rule": {"id": 0, "name": "Firmware update", "type": "ota", "severity": "info" if ok else "warning", "notify_targets": None}}
+        task = asyncio.create_task(hub.notifier.dispatch(n)); hub.tasks.add(task); task.add_done_callback(hub.tasks.discard)
+
+    def settle(id):
+        """Where this tank's last update stands now. The version the tank reports is the proof it was installed."""
+        d = st.ota_status(id)
+        if not d or d["state"] not in ("acknowledged", "no_answer"): return d          # no_answer: the request may still have arrived
+        c = hub.conns.get(id)
+        if c and (c.state or {}).get("fw") == d["version"]: finish(id, d, "installed")
+        elif d["state"] == "acknowledged":
+            if st.last_event_id(id, "ota_rolled_back") > d["after"]: finish(id, d, "rolled_back")
+            elif time.time() - d["sent"] > GIVE_UP_S: finish(id, d, "timed_out")
+        return d
+
+    def tick():
+        for t in st.tanks(): settle(t["id"])
+    hub.ota_tick = tick
+
+    @app.get(B + "/firmware/status")
+    async def status(): return {"tanks": {t["id"]: d for t in st.tanks() if (d := settle(t["id"]))}}
+
     @app.post(B + "/tanks/{id}/ota")
     async def start(id: str, request: Request):
         version = str((await request.json()).get("version", "")); c = conn_or_404(id); f = st.firmware(version)
         if not f: return err(404, "unknown_firmware", "no such version")
+        if (last := settle(id)) and last["state"] == "acknowledged": return err(409, "busy", f"already installing {last['version']}")
         f = f[0]; base = (public_url or str(request.base_url)).rstrip("/")
         back = older(version, (c.state or {}).get("fw"))
+        d = {"version": version, "state": "sending", "detail": "", "sent": time.time(), "done": None, "after": st.last_event_id(id, "ota_rolled_back")}
+        st.set_ota_status(id, d); log(id, "ota_started", {"version": version, "rollback": back})
         res = await proxy(c, "POST", "/ota", headers={"X-Force": "1"} if back else None, json={"version": version, "url": f"{base}/fw/{version}/{f['token']}/tankctl-esp32.bin", "size": f["size"], "sha256": f["sha256"], "sig": f["sig"]})
-        if res.status_code < 300: st.add_event(id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "ota_started", {"version": version, "rollback": back}, "user")
+        if res.status_code < 300:
+            d["state"] = "acknowledged"; st.set_ota_status(id, d); log(id, "ota_ack", {"version": version})
+        elif res.status_code == 503: finish(id, d, "no_answer")
+        else:
+            why = json.loads(res.body).get("error")
+            why = (why.get("message") or why.get("code")) if isinstance(why, dict) else why
+            fallback = "its firmware cannot update over the air" if res.status_code == 404 else f"error {res.status_code}"
+            finish(id, d, "refused", str(why or fallback)[:200])
         return res
 
     @app.get(B + "/tanks/{id}/ota")

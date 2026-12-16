@@ -63,7 +63,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             await asyncio.sleep(tick_s)
             try:
                 if day != (day := time.strftime("%Y%m%d")): daily()
-                hub.care_tick()
+                hub.care_tick(); hub.ota_tick()
                 for c in list(hub.conns.values()): evaluate(c)
             except Exception: logging.getLogger("hub").exception("tick failed")       # one bad rule or tank must not stop offline detection for all
 

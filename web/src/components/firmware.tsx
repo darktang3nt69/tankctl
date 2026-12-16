@@ -11,29 +11,41 @@ import { useTanks } from '@/lib/live-provider'
 import type { TankView } from '@/lib/status'
 
 function TankUpdate({ tank, images }: { tank: TankView; images: Firmware[] }) {
-  const [picked, setPicked] = useState(''), [confirm, setConfirm] = useState(false), [started, setStarted] = useState(false)
+  const [picked, setPicked] = useState(''), [confirm, setConfirm] = useState(false)
   const version = picked || images[0]?.version || '', current = tank.state?.fw
-  const progress = useQuery({ queryKey: ['ota', tank.id], queryFn: () => api.otaProgress(tank.id), enabled: started, refetchInterval: 2000, retry: false })
+  const qc = useQueryClient()
+  const sent = useQuery({ queryKey: ['firmware', 'status'], queryFn: api.otaStatus, refetchInterval: 3000 }).data?.tanks[tank.id]
+  const busy = sent?.state === 'acknowledged'
+  const progress = useQuery({ queryKey: ['ota', tank.id], queryFn: () => api.otaProgress(tank.id), enabled: busy, refetchInterval: 2000, retry: false })
   const start = useMutation({
     mutationFn: () => api.startOta(tank.id, version),
-    onSuccess: () => { setStarted(true); toast.success(`${tank.name} is downloading ${version}`) },
     onError: (e) => toast.error(e.message),
-    onSettled: () => setConfirm(false),
+    onSettled: () => { setConfirm(false); void qc.invalidateQueries({ queryKey: ['firmware'] }) },
   })
-  const p = progress.data, done = started && current === version
-  const state = done ? `Now running ${version}.` : !started ? null : p?.error ? `Update failed: ${p.error}` : p?.total ? `${p.state}: ${Math.round((p.bytes / p.total) * 100)}%` : progress.isError ? 'Restarting…' : 'Starting…'
+  const p = progress.data
+  const step = p?.total ? `downloading ${Math.round((p.bytes / p.total) * 100)}%` : progress.isError ? 'restarting' : 'waiting for the tank'
+  const state = !sent ? null : {
+    sending: `Sending ${sent.version}…`,
+    acknowledged: `${sent.version} acknowledged, ${step}`,
+    installed: `${sent.version} installed and confirmed`,
+    refused: `${sent.version} refused: ${sent.detail}`,
+    no_answer: `${sent.version} sent, but no acknowledgement`,
+    rolled_back: `${sent.version} failed its check, the tank went back`,
+    timed_out: `${sent.version} was not confirmed within 15 minutes`,
+  }[sent.state]
+  const failed = !!sent && ['refused', 'no_answer', 'rolled_back', 'timed_out'].includes(sent.state)
   const num = (v: string) => v.split(/[-+]/)[0].split('.').map(Number)
   const back = !!current && version !== current && (() => { const a = num(version), b = num(current); const i = a.findIndex((n, k) => n !== b[k]); return i < 0 || a[i] < b[i] })()
   const verb = back ? 'Roll back' : 'Update'
   const reachable = tank.status === 'online' || tank.status === 'degraded'
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-      <div><p className="text-sm font-medium">{tank.name}</p><p className="text-sm text-muted-foreground">{current ? `Running ${current}` : 'Version unknown'}{state && ` · ${state}`}</p></div>
+      <div><p className="text-sm font-medium">{tank.name}</p><p className="text-sm text-muted-foreground">{current ? `Running ${current}` : 'Version unknown'}</p>{state && <p role="status" className={failed ? 'text-sm text-destructive' : 'text-sm'}>{state}</p>}</div>
       <div className="flex gap-2">
         <select aria-label={`Version for ${tank.name}`} value={version} onChange={(e) => setPicked(e.target.value)} className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30">
           {images.map((f) => <option key={f.version} value={f.version}>{f.version}</option>)}
         </select>
-        <Button size="lg" disabled={!reachable || !version || version === current || start.isPending} onClick={() => setConfirm(true)}>{verb}</Button>
+        <Button size="lg" disabled={!reachable || !version || version === current || busy || start.isPending} onClick={() => setConfirm(true)}>{verb}</Button>
       </div>
       <Confirm open={confirm} title={`${verb} ${tank.name} to ${version}?`} description={`${back ? `This replaces ${current} with an older version. ` : ''}The tank restarts when the download finishes. Its relays go to their safe settings for a few seconds.`} confirm={verb} busy={start.isPending} onClose={() => setConfirm(false)} onConfirm={() => start.mutate()} />
     </li>

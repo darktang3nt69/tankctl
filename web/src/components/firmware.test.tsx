@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { FirmwareCard } from './firmware'
 
-const api = vi.hoisted(() => ({ firmware: vi.fn(async () => ({ firmware: [{ version: '3.0.1', size: 2048 }, { version: '2.9.0', size: 2048, kept: true }] })), startOta: vi.fn(async () => ({})), delFirmware: vi.fn(async () => ({})), otaProgress: vi.fn(async () => ({})) }))
+const api = vi.hoisted(() => ({ firmware: vi.fn(async () => ({ firmware: [{ version: '3.0.1', size: 2048 }, { version: '2.9.0', size: 2048, kept: true }] })), startOta: vi.fn(async () => ({})), otaStatus: vi.fn(async () => ({ tanks: {} })), delFirmware: vi.fn(async () => ({})), otaProgress: vi.fn(async () => ({})) }))
 vi.mock('@/lib/api', () => ({ api }))
 vi.mock('@/lib/live-provider', () => ({ useTanks: () => ({ data: { t1: { id: 't1', name: 'Living', status: 'online', state: { fw: '3.0.0' } } } }) }))
 
@@ -30,4 +30,11 @@ it('deletes a kept version only after its number is typed', async () => {
   expect(go).toBeDisabled(); expect(api.delFirmware).not.toHaveBeenCalled()
   fireEvent.change(screen.getByLabelText(/to confirm/), { target: { value: '2.9.0' } }); fireEvent.click(go)
   await waitFor(() => expect(api.delFirmware).toHaveBeenCalledWith('2.9.0', true))
+})
+
+it('shows that the tank acknowledged, and will not push again meanwhile', async () => {
+  api.otaStatus.mockResolvedValue({ tanks: { t1: { version: '3.0.1', state: 'acknowledged', detail: '' } } })
+  render(<QueryClientProvider client={new QueryClient()}><FirmwareCard /></QueryClientProvider>)
+  expect(await screen.findByRole('status')).toHaveTextContent('3.0.1 acknowledged')
+  expect(screen.getByRole('button', { name: 'Update' })).toBeDisabled()
 })

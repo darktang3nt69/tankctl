@@ -23,6 +23,7 @@ export type ConfigError = { pointer?: string; code?: string; message?: string }
 export type Config = { intent: { rev: number; doc: ConfigDoc } | null; device_rev: number; drift: string | null }
 export type ActiveAlert = { rule_id: number; rule: string; severity: string; tank_id: string; subject: string; detail: string; state: string; acked: number }
 export type Pending = { id: string; address: string; mac: string; fw: string; replaces: boolean }
+export type OtaStatus = { version: string; state: 'sending' | 'acknowledged' | 'installed' | 'refused' | 'no_answer' | 'rolled_back' | 'timed_out'; detail: string }
 export type Firmware = { version: string; size: number; sha256?: string; created?: number; kept?: boolean; notes?: string }
 export type CareKind = 'feed' | 'maintenance'
 export type CareSchedule = { days: number; time: string; every_weeks: number; utc_offset_min: number }
@@ -70,6 +71,7 @@ export const api = {
   pending: () => call<{ pending: Pending[] }>('GET', '/pending'),
   acceptPending: (id: string, name: string) => call('POST', `/pending/${id}/accept`, { name }),
   rejectPending: (id: string) => call('DELETE', `/pending/${id}`),
+  otaStatus: () => call<{ tanks: Record<string, OtaStatus> }>('GET', '/firmware/status'),
   otaHistory: () => call<{ history: (EventRow & { tank_id: string; tank: string })[] }>('GET', '/firmware/history'),
   delFirmware: (version: string, force = false) => call('DELETE', `/firmware/${version}${force ? '?force=true' : ''}`),
   startOta: (id: string, version: string) => call('POST', `/tanks/${id}/ota`, { version }),

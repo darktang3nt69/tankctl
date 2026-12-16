@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS sessions(sid TEXT PRIMARY KEY, user TEXT, csrf TEXT, 
 CREATE TABLE IF NOT EXISTS api_tokens(name TEXT PRIMARY KEY, sid TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS firmware(version TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, sig TEXT, token TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS pending(id TEXT PRIMARY KEY, address TEXT, token TEXT, mac TEXT, fw TEXT, state TEXT, created REAL, seen REAL);
+CREATE TABLE IF NOT EXISTS ota_status(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS tank_care(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS samples(tank_id TEXT, ts INTEGER, water_temp REAL, tds REAL, flags INTEGER, PRIMARY KEY(tank_id, ts));
@@ -101,12 +102,17 @@ class Store:
     def reject_pending(self, id): self.q("UPDATE pending SET state='rejected' WHERE id=?", (id,))
     def del_pending(self, id): self.q("DELETE FROM pending WHERE id=?", (id,))
 
+    def ota_status(self, id):
+        r = self.q("SELECT data FROM ota_status WHERE tank_id=?", (id,)); return json.loads(r[0]["data"]) if r else None
+    def set_ota_status(self, id, data): self.q("INSERT OR REPLACE INTO ota_status VALUES(?,?)", (id, json.dumps(data)))
+    def last_event_id(self, id, type): return self.q("SELECT COALESCE(MAX(id),0) m FROM events WHERE tank_id=? AND type=?", (id, type))[0]["m"]
+
     def care(self, id):
         r = self.q("SELECT data FROM tank_care WHERE tank_id=?", (id,)); return json.loads(r[0]["data"]) if r else {}
     def set_care(self, id, data): self.q("INSERT OR REPLACE INTO tank_care VALUES(?,?)", (id, json.dumps(data)))
 
     def del_tank(self, id, purge=False):
-        self.q("DELETE FROM tank_care WHERE tank_id=?", (id,))
+        self.q("DELETE FROM tank_care WHERE tank_id=?", (id,)); self.q("DELETE FROM ota_status WHERE tank_id=?", (id,))
         self.q("DELETE FROM tanks WHERE id=?", (id,)); self.q("DELETE FROM alert_state WHERE tank_id=?", (id,))    # a removed tank must not leave alerts nobody can clear
         if purge:
             for t in ("config_revs", "tank_intent", "events", "samples"): self.q(f"DELETE FROM {t} WHERE tank_id=?", (id,))
