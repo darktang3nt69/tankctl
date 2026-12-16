@@ -56,6 +56,14 @@ class Hub(unittest.TestCase):
     def put(self, d, id="tank1"): return self.hub.put(f"/api/v1/tanks/{id}/config", json={"doc": d, "note": "t"})
     def cfg(self): return self.hub.get("/api/v1/tanks/tank1/config").json()
 
+    def test_a_long_backlog_is_fetched_in_full(self):
+        from datetime import datetime, timezone
+        dev = self.sim.app.state.device
+        dev.history = [{"t": datetime.fromtimestamp(START - 1200 * 60 + i * 60, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "water_temp": 25.0, "tds": 180, "flags": 0} for i in range(1200)]
+        self.online()
+        st = self.hub.app.state.hub.store
+        wait(lambda: st.q("SELECT COUNT(*) n FROM samples WHERE tank_id='tank1'")[0]["n"] >= 1200, "all samples")
     def test_online_and_events(self):
         self.online()
         s = self.hub.get("/api/v1/tanks/tank1/state").json()

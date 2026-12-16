@@ -80,9 +80,14 @@ class Conn:
     async def sync(self):
         await self.reconcile()
         last = self.hub.store.q("SELECT MAX(ts) m FROM samples WHERE tank_id=?", (self.id,))[0]["m"] or 0
-        for s in (await self.call("GET", "/history", params={"since": max(0, int(last) - 120)})).json().get("samples", []):
-            ts = epoch(s["t"])
-            if ts >= last - 120: self.hub.store.add_sample_if_minute_empty(self.id, ts, s.get("water_temp"), s.get("tds"), s.get("flags", 0))
+        since = max(0, int(last) - 120)
+        for _ in range(10):                                  # the device sends at most 500, oldest first; it holds 1440
+            page = (await self.call("GET", "/history", params={"since": since})).json().get("samples", [])
+            for s in page:
+                ts = epoch(s["t"])
+                if ts >= last - 120: self.hub.store.add_sample_if_minute_empty(self.id, ts, s.get("water_temp"), s.get("tds"), s.get("flags", 0))
+            if len(page) < 500: break
+            since = int(epoch(page[-1]["t"])) + 1
         known = self.hub.store.last_device_event(self.id) or {"boot_id": 0, "seq": 0}
         ev = (await self.call("GET", "/events", params={"boot_id": known["boot_id"], "since_seq": known["seq"]})).json()
         for e in ev["events"]: self.hub.store.add_event(self.id, ev["boot_id"], e["seq"], e["t"], e["type"], e["data"], "device")

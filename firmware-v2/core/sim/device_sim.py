@@ -229,8 +229,9 @@ def create_app(token="tok", device_id="tank1", start_utc=None, autorun=False, sp
             if boot_id != dev.boot_id: out["reset"] = True; since_seq = 0
             out["events"] = [e for e in dev.events if e["seq"] > since_seq][:max]; return out
     @app.get(f"{B}/history")
-    def history(max: int = 500):
-        with dev.lock: return {"boot_id": dev.boot_id, "period_s": 60, "samples": dev.history[-max:]}
+    def history(since: int = 0, until: int = 2**32, max: int = 500):
+        with dev.lock: rows = [s for s in dev.history if since <= datetime.fromisoformat(s["t"].replace("Z", "+00:00")).timestamp() <= until]
+        return {"boot_id": dev.boot_id, "period_s": 60, "samples": rows[:min(max, 500)]}
     @app.post(f"{B}/time")
     async def set_time(request: Request):
         body = await request.json()
