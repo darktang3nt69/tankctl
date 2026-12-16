@@ -1,5 +1,5 @@
 /** One switch per relay. The switch shows what the tank reports; a manual switch lasts an hour and then the schedule takes over. */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { RELAY_ICON } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -14,7 +14,7 @@ const HOUR = 3600
 const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).replaceAll('_', ' ')
 const DISRUPTIVE = ['pump', 'air', 'heater']                              // stopping these affects the animals, so ask first
 
-export function Equipment({ t }: { t: TankView }) {
+export function Equipment({ t, under }: { t: TankView; under?: (relay: string) => ReactNode }) {
   const command = useCommand(t.id)
   const [asking, setAsking] = useState<string | null>(null)
   const usable = t.status === 'online' || t.status === 'degraded'
@@ -39,6 +39,7 @@ export function Equipment({ t }: { t: TankView }) {
               </div>
               <Switch label={cap(name)} checked={r.on} disabled={!usable || busy || r.latched}
                 onChange={(on) => (!on && DISRUPTIVE.includes(relayKind(name)) ? setAsking(name) : send(name, on))} />
+              {under?.(name)}
             </li>
           )
         })}

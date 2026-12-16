@@ -6,7 +6,6 @@ import { Link } from 'react-router-dom'
 import { AddTank } from '@/components/AddTank'
 import { Loading } from '@/components/bits'
 import { TankTile } from '@/components/TankTile'
-import { ScheduleToday } from '@/components/ScheduleToday'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
@@ -69,12 +68,11 @@ export function Dashboard() {
       {tanks.length > 0 && v && <Verdict v={v} />}
       {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings#data" className="font-medium underline underline-offset-4">Back up</Link></p>}
       {tanks.length > 0 && (
-        <ul aria-label="Your tanks" className="enter-list grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
+        <ul aria-label="Your tanks" className="enter-list grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">
           {tanks.map((t) => <li key={t.id}><TankTile t={t} /></li>)}
         </ul>
       )}
       {tanks.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">A switch holds for 1 hour, then the tank goes back to its usual setting.</p>}
-      {tanks.length > 0 && <ScheduleToday tanks={tanks} />}
       {showSetup && <Setup steps={steps} onAdd={() => setAdding(true)} onSkip={() => { localStorage.setItem(SKIP, '1'); setSkipped(true) }} />}
       <AddTank open={adding} onClose={() => setAdding(false)} />
     </div>
