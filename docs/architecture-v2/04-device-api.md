@@ -237,6 +237,20 @@ First boot (no WiFi creds) or 3 × consecutive WiFi failures for 90 s after boot
 
 Factory reset: hold BOOT 15 s → erase `net`, `auth`, `cfg` (relays go to fail-safe via compiled defaults) and re-enter provisioning.
 
+### Joining by hello (used instead of the enrollment code)
+
+After the portal has given it WiFi and the hub URL, the device calls, over HTTPS with certificate check:
+
+```
+POST {hub}/api/v1/hello
+{ "id": "tank2", "ip": "192.168.2.60", "port": 80, "token": "<device token, 16-128 chars>", "mac": "…", "fw": "3.0.0" }
+→ 200 { "status": "pending" | "accepted" | "rejected" }
+```
+
+- The device generates `token` once (random, at least 32 characters) and keeps it in NVS; a factory reset makes a new one. `id` defaults to `tank-<last4 of MAC>`.
+- While `pending`, repeat every 30 s; the request waits on the hub until a signed-in person accepts or rejects it. `accepted`: switch to `announce` (§1). `rejected`: repeat at most once an hour.
+- No login is needed to ask, so the hub connects to nothing until a person accepts. At most 20 wait at once; `429` means back off.
+
 ## 12. OTA API
 
 `POST /api/v1/ota`:

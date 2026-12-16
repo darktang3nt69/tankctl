@@ -8,7 +8,7 @@ from starlette.background import BackgroundTask
 from .store import Store
 from .conn import Conn
 from .alerts.engine import Engine
-from . import care, ota
+from . import care, hello, ota
 from .alerts.rules import TYPES, DEFAULT_PARAMS
 from .notify import Notifier
 from .bus import Bus
@@ -27,6 +27,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     auth_on = hub.store.has_users()
     if not auth_on: logging.getLogger("hub").warning("AUTH DISABLED: no users; set HUB_ADMIN_PASSWORD")
     attempts = {}
+    restoring = asyncio.Lock()                                  # anything that swaps tank connections takes this: two at once would orphan them
     hub.engine, hub.notifier = Engine(hub.store), Notifier(hub.store, retry=notify_retry)
     if not hub.store.rules():                                   # v1-parity defaults (06 §7.1)
         for name, type_, sev in (("Tank offline", "device_offline", "critical"), ("Connection fault", "connection_fault", "critical"),
@@ -84,7 +85,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.middleware("http")
     async def guard(request: Request, call_next):
         p = request.url.path
-        if not auth_on or not p.startswith(B) or p in (B + "/auth/login", B + "/announce"): return await call_next(request)     # announce checks the device's own token
+        if not auth_on or not p.startswith(B) or p in (B + "/auth/login", B + "/announce", B + "/hello"): return await call_next(request)     # announce checks the device's own token
         a = request.headers.get("authorization", "")
         if a.startswith("Bearer hub_"):
             if hub.store.token_ok(sha(a[7:])): request.state.user, request.state.csrf, request.state.sid = "token", None, None; return await call_next(request)
@@ -260,6 +261,23 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             if t := hub.store.tank(id): hub.conns[id] = c = Conn(hub, t); c.start()
         return view(hub.conns[id]) if id in hub.conns else err(404, "unknown_tank", f"no tank {id}")
 
+    def lan_address(ip, port):
+        """http://ip[:port] for a home-network IPv4 address, else None. Tokens are sent wherever this points."""
+        try:
+            if not isinstance(ip, str): return None
+            a = ipaddress.IPv4Address(ip)
+        except ValueError: return None
+        if not a.is_private or a.is_loopback or a.is_link_local or a.is_unspecified or type(port) is not int or not 0 < port < 65536: return None
+        return f"http://{a}" + ("" if port == 80 else f":{port}")
+
+    async def connect(id, name, address, token):
+        """Add a tank, or point an existing one at a new address and token. Call with `restoring` held."""
+        if old := hub.conns.pop(id, None): await old.stop()
+        if hub.store.tank(id): hub.store.update_tank(id, name=name, address=address, token=token)
+        else: hub.store.add_tank(id, name, address, token)
+        hub.conns[id] = c = Conn(hub, hub.store.tank(id)); c.start()
+    hello.register(app, hub, B, restoring, attempts, lan_address, connect, err)
+
     @app.post(B + "/announce")
     async def announce(request: Request):
         """A device reporting its current address, proved with its own token (04 §1). The hub follows it."""
@@ -270,14 +288,8 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         t, a = hub.store.tank(str(b.get("id", ""))), request.headers.get("authorization", "")
         if not (t and a.startswith("Bearer ") and hmac.compare_digest(a[7:].encode(), t["token"].encode())):
             q.append(now); return err(401, "unauthorized", "unknown tank or wrong token")
-        try:                                                        # the token is sent wherever this points: home-network IPv4 only
-            if not isinstance(b.get("ip"), str): raise ValueError
-            ip = ipaddress.IPv4Address(b["ip"])
-        except ValueError: return err(422, "validation_failed", "ip must be an IPv4 address")
-        if not ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_unspecified: return err(422, "validation_failed", "ip must be on the home network")
-        port = b.get("port", 80)
-        if type(port) is not int or not 0 < port < 65536: return err(422, "validation_failed", "port must be 1-65535")
-        address = f"http://{ip}" + ("" if port == 80 else f":{port}")
+        address = lan_address(b.get("ip"), b.get("port", 80))
+        if not address: return err(422, "validation_failed", "ip and port must be an address on the home network")
         async with restoring:
             t = hub.store.tank(t["id"])
             if not t or t["address"] == address: return {"address": address, "changed": False}
@@ -382,7 +394,6 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.get(B + "/backups")
     def list_backups(): return {"backups": [{"name": f.name, "at": f.stat().st_mtime, "bytes": f.stat().st_size} for f in backup_files()]}
 
-    restoring = asyncio.Lock()                                      # two restores at once would orphan tank connections
     async def do_restore(src):
         async with restoring:
             try: hub.store.check(src)

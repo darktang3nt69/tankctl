@@ -4,6 +4,7 @@ import { ThemeProvider, useTheme } from 'next-themes'
 import { StrictMode, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { PendingTanks } from '@/components/PendingTanks'
 import { BackLink, LiveDot, ThemeToggle } from '@/components/bits'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
@@ -87,6 +88,7 @@ function Shell() {
       <div className="mx-auto flex max-w-7xl">
       <Sidebar />
       <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 outline-none">
+        <PendingTanks />
         {back && <BackLink to={back.to}>{back.label}</BackLink>}
         <Routes>
           <Route path="/" element={<Dashboard />} />

@@ -22,6 +22,7 @@ async function call<T>(method: string, path: string, body?: unknown, extra?: Rec
 export type ConfigError = { pointer?: string; code?: string; message?: string }
 export type Config = { intent: { rev: number; doc: ConfigDoc } | null; device_rev: number; drift: string | null }
 export type ActiveAlert = { rule_id: number; rule: string; severity: string; tank_id: string; subject: string; detail: string; state: string; acked: number }
+export type Pending = { id: string; address: string; mac: string; fw: string; replaces: boolean }
 export type Firmware = { version: string; size: number; sha256?: string; created?: number; kept?: boolean; notes?: string }
 export type CareKind = 'feed' | 'maintenance'
 export type CareSchedule = { days: number; time: string; every_weeks: number; utc_offset_min: number }
@@ -66,6 +67,9 @@ export const api = {
   stopCare: (id: string) => call<Care>('POST', `/tanks/${id}/care/stop`),
   firmware: () => call<{ firmware: Firmware[] }>('GET', '/firmware'),
   uploadFirmware: (file: Blob, version: string, sig: string, notes = '') => call('POST', `/firmware?version=${encodeURIComponent(version)}&notes=${encodeURIComponent(notes)}`, file, { 'X-Firmware-Signature': sig }),
+  pending: () => call<{ pending: Pending[] }>('GET', '/pending'),
+  acceptPending: (id: string, name: string) => call('POST', `/pending/${id}/accept`, { name }),
+  rejectPending: (id: string) => call('DELETE', `/pending/${id}`),
   otaHistory: () => call<{ history: (EventRow & { tank_id: string; tank: string })[] }>('GET', '/firmware/history'),
   delFirmware: (version: string, force = false) => call('DELETE', `/firmware/${version}${force ? '?force=true' : ''}`),
   startOta: (id: string, version: string) => call('POST', `/tanks/${id}/ota`, { version }),

@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY, pw TEXT);
 CREATE TABLE IF NOT EXISTS sessions(sid TEXT PRIMARY KEY, user TEXT, csrf TEXT, expires REAL);
 CREATE TABLE IF NOT EXISTS api_tokens(name TEXT PRIMARY KEY, sid TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS firmware(version TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, sig TEXT, token TEXT, created REAL);
+CREATE TABLE IF NOT EXISTS pending(id TEXT PRIMARY KEY, address TEXT, token TEXT, mac TEXT, fw TEXT, state TEXT, created REAL, seen REAL);
 CREATE TABLE IF NOT EXISTS tank_care(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS samples(tank_id TEXT, ts INTEGER, water_temp REAL, tds REAL, flags INTEGER, PRIMARY KEY(tank_id, ts));
@@ -94,6 +95,11 @@ class Store:
         rows = self.q("SELECT e.id, e.tank_id, COALESCE(t.name, e.tank_id) tank, e.t, e.type, e.data FROM events e LEFT JOIN tanks t ON t.id=e.tank_id WHERE e.type LIKE 'ota\\_%' ESCAPE '\\' ORDER BY e.id DESC LIMIT ?", (limit,))
         return [{**r, "data": json.loads(r["data"] or "{}")} for r in rows]
     def del_firmware(self, version): self.q("DELETE FROM firmware WHERE version=?", (version,))
+
+    def pending(self, id=None): return self.q("SELECT * FROM pending WHERE ?1 IS NULL OR id=?1 ORDER BY created", (id,))
+    def put_pending(self, id, address, token, mac, fw, created): self.q("INSERT OR REPLACE INTO pending VALUES(?,?,?,?,?,'pending',?,?)", (id, address, token, mac, fw, created, time.time()))
+    def reject_pending(self, id): self.q("UPDATE pending SET state='rejected' WHERE id=?", (id,))
+    def del_pending(self, id): self.q("DELETE FROM pending WHERE id=?", (id,))
 
     def care(self, id):
         r = self.q("SELECT data FROM tank_care WHERE tank_id=?", (id,)); return json.loads(r[0]["data"]) if r else {}

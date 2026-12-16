@@ -41,7 +41,10 @@ function PinSelect({ label, value, pins, onChange }: { label: string; value: num
   )
 }
 
-function RelayEditor({ relay, problems, onChange }: { relay: RelayDoc; problems: string[]; onChange: (r: RelayDoc) => void }) {
+type Live = Record<string, { on: boolean; override?: unknown }>
+type Test = { to: 'on' | 'off'; off: boolean; run: () => void }
+
+function RelayEditor({ relay, problems, test, onChange }: { relay: RelayDoc; problems: string[]; test?: Test; onChange: (r: RelayDoc) => void }) {
   const [{ clock }] = usePrefs()
   const name = cap(relay.name), windows = relay.schedule?.windows ?? []
   const setWindows = (ws: Window[]) => onChange({ ...relay, schedule: ws.length ? { ...relay.schedule, windows: ws } : null })
@@ -52,6 +55,7 @@ function RelayEditor({ relay, problems, onChange }: { relay: RelayDoc; problems:
       <CardContent className="flex flex-col gap-4 p-4">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><Icon className="size-5 text-muted-foreground" aria-hidden />{name}</h2>
         {relay.gpio != null && <PinSelect label={`${name} output pin`} value={relay.gpio} pins={RELAY_PINS} onChange={(gpio) => onChange({ ...relay, gpio })} />}
+        {test && <Button variant="outline" size="lg" className="w-fit" disabled={test.off} onClick={test.run}>Test: turn {name} {test.to} for 3 s</Button>}
         {relay.mode === 'manual' && <p className="rounded-lg bg-warning/15 p-3 text-sm text-warning">Held manually on the device, so the schedule is not being used.</p>}
 
         {windows.length > 0 ? <Week windows={windows} name={name} /> : (
@@ -115,9 +119,9 @@ function RelayEditor({ relay, problems, onChange }: { relay: RelayDoc; problems:
   )
 }
 
-type Props = { doc: ConfigDoc; blocked: string | null; saving: boolean; onSave: (doc: ConfigDoc) => void }
+type Props = { doc: ConfigDoc; blocked: string | null; saving: boolean; onSave: (doc: ConfigDoc) => void; relays?: Live; onTest?: (name: string, to: 'on' | 'off') => void }
 
-export function ScheduleEditor({ doc, blocked, saving, onSave }: Props) {
+export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest }: Props) {
   const [draft, setDraft] = useState<{ base: string; doc: ConfigDoc } | null>(null)
   const current = JSON.stringify(doc)
   if (draft && JSON.stringify(draft.doc) === current) setDraft(null)          // saved (or undone by hand): follow the server again
@@ -144,7 +148,8 @@ export function ScheduleEditor({ doc, blocked, saving, onSave }: Props) {
     <div className="flex flex-col gap-4">
       <div className="grid items-start gap-4 lg:grid-cols-2">
         {shown.relays.map((r, i) => (
-          <RelayEditor key={r.name} relay={r} problems={problems[i]} onChange={(next) => setDraft({ base: draft?.base ?? current, doc: { ...shown, relays: shown.relays.map((x, j) => (j === i ? next : x)) } })} />
+          <RelayEditor key={r.name} relay={r} problems={problems[i]}
+            test={relays?.[r.name] && onTest ? { to: relays[r.name].on ? 'off' : 'on', off: !!blocked || !!relays[r.name].override || r.gpio !== doc.relays[i]?.gpio, run: () => onTest(r.name, relays[r.name].on ? 'off' : 'on') } : undefined} onChange={(next) => setDraft({ base: draft?.base ?? current, doc: { ...shown, relays: shown.relays.map((x, j) => (j === i ? next : x)) } })} />
         ))}
       </div>
       {tds && (
