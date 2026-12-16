@@ -258,6 +258,11 @@ int relay_index(const char* name) {
   return -1;
 }
 bool relay_latched(int i) { return g_core.relay(i).latched || (cut_latch & (1u << i)); }
+bool control_busy() {
+  Lock l;
+  for (int i = 0; i < g_cfg.core.n_relays; i++) if (relay_latched(i) || g_core.relay(i).override_active) return true;
+  return false;
+}
 
 static const char* const REASONS[] = {"cutoff_latched", "config_invalid", "override", "manual_hold", "fail_safe", "schedule", "default"};
 

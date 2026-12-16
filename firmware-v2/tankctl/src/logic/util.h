@@ -90,6 +90,10 @@ inline int64_t event_time(int64_t stamped, int64_t now, uint64_t ms_ago, int64_t
 // Feeding again within 10 s is refused, so a repeated request cannot empty the hopper.
 inline bool feed_allowed(uint64_t now_ms, uint64_t last_ms /*0 = never*/) { return !last_ms || now_ms - last_ms >= 10000; }
 
+// Self-restart after losing Wi-Fi: only if it had been up since boot (so a router that stays down cannot cause a restart
+// loop), and only when a restart would undo nothing (`busy`: a manual switch, a tripped cutoff, someone on the setup hotspot).
+inline bool wifi_restart_due(bool was_up, bool connected, uint64_t down_ms, bool busy) { return was_up && !connected && !busy && down_ms >= 600000; }
+
 // Joining the hub (04 "Joining by hello"): what to do after each /hello or /announce call.
 struct JoinStep { bool accepted; uint32_t delay_s; };
 inline JoinStep join_next(bool was_announce, int http_code, const char* status /*hello reply*/) {

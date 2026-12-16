@@ -12,6 +12,34 @@ String g_device_id, g_mac;
 bool g_portal;
 
 static std::atomic<bool> announce_now;
+static std::atomic<int> lost_reason;                   // why the link first dropped (wifi_err_reason_t), 0 while up
+
+// Survives esp_restart(), not a power cut.
+struct WifiRestart { uint32_t magic; int reason; uint32_t down_s; bool clock_ok; };
+static RTC_NOINIT_ATTR WifiRestart restarted;
+static const uint32_t kRestartMagic = 0x57694669;
+
+static void restart_for_wifi(uint32_t down_s) {
+  bool clock_ok;
+  { Lock l; clock_ok = g_core.time_trusted(); }
+  restarted = {kRestartMagic, lost_reason.load(), down_s, clock_ok};
+  Serial.printf("WiFi gone for %us (reason %d): restarting\n", (unsigned)down_s, restarted.reason);
+  delay(200);
+  esp_restart();
+}
+
+void wifi_restart_boot() {
+  if (esp_reset_reason() != ESP_RST_SW || restarted.magic != kRestartMagic) return;
+  restarted.magic = 0;
+  // The system clock runs on through a software restart. Without this, a board with no clock chip would stop following
+  // its schedules until the internet came back.
+  if (restarted.clock_ok && time(nullptr) >= TANKCTL_BUILD_UTC) time_set_manual(time(nullptr));
+  JsonDocument d;
+  d["reason"] = restarted.reason;
+  d["down_s"] = restarted.down_s;
+  d["restarted"] = true;
+  emit_event("wifi_lost", d);
+}
 
 static void start_portal() { if (!g_portal) { portal_start(); g_portal = true; } }
 static void stop_portal() { if (g_portal) { portal_stop(); g_portal = false; } }
@@ -39,10 +67,12 @@ static void on_connected() {
 static void net_task(void*) {
   const NetCfg net = store_net();
   uint64_t down_since = mono_ms(), pressed_at = 0;
-  bool up = false, outage_portal = false;               // portal opened only because WiFi was unreachable
+  bool up = false, was_up = false, outage_portal = false;               // portal opened only because WiFi was unreachable
   IPAddress ip;
   pinMode(0, INPUT_PULLUP);                            // BOOT button: 5 s = setup portal, 15 s = factory reset
   if (!net.ssid.length()) start_portal();
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) { if (!lost_reason) lost_reason = info.wifi_sta_disconnected.reason; },
+               ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   uint32_t ticks = 0;
   for (;;) {
     const uint64_t now = mono_ms();
@@ -55,7 +85,7 @@ static void net_task(void*) {
     const bool connected = WiFi.status() == WL_CONNECTED;
     if (connected && (!up || WiFi.localIP() != ip)) {
       const bool first = !up;
-      up = true; ip = WiFi.localIP();
+      up = was_up = true; ip = WiFi.localIP(); lost_reason = 0;
       on_connected();
       if (first) { JsonDocument d; d["rssi"] = WiFi.RSSI(); emit_event("wifi_connected", d); }
       announce_now = true;
@@ -63,6 +93,7 @@ static void net_task(void*) {
     } else if (!connected && up) {
       up = false; down_since = now;
       JsonDocument d;
+      d["reason"] = lost_reason.load();
       emit_event("wifi_lost", d);
     }
     if (!connected && net.ssid.length()) {
@@ -70,6 +101,8 @@ static void net_task(void*) {
       static uint64_t retry_at;
       if (now > retry_at) { retry_at = now + 30000; if (now - down_since > 20000) WiFi.reconnect(); }
     }
+    const bool busy = control_busy() || (g_portal && (!outage_portal || WiFi.softAPgetStationNum() > 0));
+    if (tc::wifi_restart_due(was_up, connected, now - down_since, busy)) restart_for_wifi((uint32_t)((now - down_since) / 1000));
     if (g_portal) portal_poll();
     if (++ticks % 40 == 0) ota_poll();                // every 2 s: longer than the control period
     vTaskDelay(pdMS_TO_TICKS(50));

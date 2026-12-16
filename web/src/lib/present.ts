@@ -37,6 +37,7 @@ export function describeEvent({ type, data }: { type: string; data: Record<strin
     case 'time_trusted': return out('Clock is trusted again')
     case 'time_untrusted': return out('Clock is not trusted', 'Schedules are paused', 'warning')
     case 'wifi_connected': return out('Wi-Fi connected')
+    case 'wifi_lost': return data.restarted ? out('Restarted itself after losing Wi-Fi', `Offline for ${Math.round(Number(data.down_s) / 60)} min (reason ${data.reason})`, 'warning') : out('Wi-Fi lost', data.reason ? `Reason ${data.reason}` : '', 'warning')
     case 'device_online': return out('Device came online')
     case 'boot': return out('Device started', data.fw ? `Firmware ${data.fw}` : '')
     case 'alert_fired': return out(`Alert: ${data.rule}`, String(data.message ?? ''), 'warning')

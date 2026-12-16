@@ -181,5 +181,13 @@ int main(int argc, char** argv) {
   CHECK(canon("{\"a\":1}x") == "");
   CHECK(canon(std::string(20, '[') + std::string(20, ']')) == "");
 
+
+  // ---- self-restart after losing Wi-Fi ----
+  CHECK(tc::wifi_restart_due(true, false, 600000, false));
+  CHECK(!tc::wifi_restart_due(true, false, 599999, false));      // not yet ten minutes
+  CHECK(!tc::wifi_restart_due(false, false, 3600000, false));    // never connected since boot: restarting would only loop
+  CHECK(!tc::wifi_restart_due(true, true, 3600000, false));      // connected
+  CHECK(!tc::wifi_restart_due(true, false, 3600000, true));      // something a restart would undo
+
   return DONE();
 }

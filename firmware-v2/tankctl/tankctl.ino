@@ -23,6 +23,7 @@ void setup() {
     d["fw"] = TANKCTL_FW;
     emit_event("boot", d);
     if (ok) apply_config(c, json, hash);
+    wifi_restart_boot();
   }
   control_start();                                     // 5. relays follow arbitration
   ota_boot();

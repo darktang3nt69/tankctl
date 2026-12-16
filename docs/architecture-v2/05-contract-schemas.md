@@ -171,7 +171,7 @@ Per-type `data` payloads:
 | `time_trusted` | `{source}` |
 | `time_corrected` | `{delta_s}` |
 | `sensor_invalid` / `sensor_ok` | `{sensor, cause?}` |
-| `wifi_connected` / `wifi_lost` | `{rssi?, reason?}` |
+| `wifi_connected` / `wifi_lost` | `{rssi?, reason?, down_s?, restarted?}` — `restarted`: the device rebooted itself after 10 min without Wi-Fi (only if Wi-Fi had been up, and no manual switch or tripped cutoff was in force) |
 | `ota_*` | `{version, error?}` |
 | `heap_low` | `{free, min}` |
 | `warning` | `{code, message}` |

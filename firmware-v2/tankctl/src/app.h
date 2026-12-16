@@ -51,6 +51,8 @@ void relay_json(int i, JsonObject out);  // state.relays[name]; caller holds Loc
 void state_json(JsonObject out);         // GET /state; caller holds Lock
 void info_json(JsonObject out);
 void emit_event(const char* type, JsonDocument& data);
+bool control_busy();                     // a manual switch or a tripped cutoff is in force: RAM only, a restart would undo it
+void wifi_restart_boot();                // after a Wi-Fi self-restart: keep the clock, say what happened
 std::string events_json(uint32_t boot_id, uint32_t since_seq, int max);
 std::string history_json(int64_t since, int64_t until, int max);
 void time_set_manual(int64_t utc);
