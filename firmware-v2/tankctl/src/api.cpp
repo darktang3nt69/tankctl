@@ -93,15 +93,19 @@ static void send_hello(int fd) {
   if (xQueueSend(ws_q, &m, pdMS_TO_TICKS(100)) != pdTRUE) { delete m.text; ws_close(fd); }
 }
 
+// Tracks a new socket; false when all four places are taken.
+static bool ws_add(int fd) {
+  bool ok = false;
+  portENTER_CRITICAL(&ws_mux);
+  for (const WsClient& c : clients) ok |= c.fd == fd;
+  for (WsClient& c : clients) if (!ok && !c.fd) { c = {fd, false, mono_ms()}; ok = true; }
+  portEXIT_CRITICAL(&ws_mux);
+  return ok;
+}
+
 static esp_err_t ws_handler(httpd_req_t* r) {
   const int fd = httpd_req_to_sockfd(r);
-  if (r->method == HTTP_GET) {                     // handshake done
-    bool ok = false;
-    portENTER_CRITICAL(&ws_mux);
-    for (WsClient& c : clients) if (!c.fd) { c = {fd, false, mono_ms()}; ok = true; break; }
-    portEXIT_CRITICAL(&ws_mux);
-    return ok ? ESP_OK : ESP_FAIL;                 // 5th client is dropped
-  }
+  if (r->method == HTTP_GET) return ws_add(fd) ? ESP_OK : ESP_FAIL;   // older IDF calls us after the handshake
   httpd_ws_frame_t f{};
   uint8_t buf[257];
   if (httpd_ws_recv_frame(r, &f, 0) != ESP_OK || f.len > 256) { ws_drop(fd); return ESP_FAIL; }
@@ -109,6 +113,7 @@ static esp_err_t ws_handler(httpd_req_t* r) {
   if (f.len && httpd_ws_recv_frame(r, &f, f.len) != ESP_OK) { ws_drop(fd); return ESP_FAIL; }
   buf[f.len] = 0;
   if (f.type != HTTPD_WS_TYPE_TEXT) return ESP_OK;
+  if (!ws_add(fd)) return ESP_FAIL;                  // IDF 5.5 does not call us for the handshake: first seen here
   for (WsClient& c : clients) if (c.fd == fd && !c.authed) {
     JsonDocument d;
     deserializeJson(d, (const char*)buf);
