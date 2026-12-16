@@ -1,7 +1,7 @@
 # TankCtl v2 firmware (ESP32)
 
 The pure core from `../core`, wrapped in the device API of `docs/architecture-v2/03` and `04`.
-**Not yet run on a board**: it compiles and its platform-free parts are host-tested.
+Runs on a real board. Its platform-free parts are also host-tested.
 
 ## Build and flash
 
@@ -84,7 +84,7 @@ pwsh ../core/run_tests.ps1          # the core itself
 
 ## Not done
 
-- Nothing has run on hardware: pins, WebSocket load, TLS against the real hub, OTA and rollback all need a bench test.
+- Not yet tried on hardware: over-the-air update and rollback, power cuts, loss of Wi-Fi or of the clock.
 - Not implemented from doc 04: `/token/rotate`, `/wifi`, `/diag/log`, `/diag/coredump`, `/metrics`, the mini-UI.
   `/diag` is minimal and `state` has no `next_edge`.
 - The image is about 1.4 MB: it fits the 1.5 MB slot but is over the 1.3 MB budget of 03 §16.

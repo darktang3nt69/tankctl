@@ -9,7 +9,32 @@ flowchart LR
     Web["web/ (React)"] -->|HTTP + live socket| Hub["hub/ (FastAPI + SQLite)"]
     Hub -->|HTTP + WebSocket| Board["firmware-v2/ (ESP32)"]
     Board --> IO["relays, feeder, sensors"]
+    Hub -->|ntfy, Discord, webhook| Phone["your phone"]
 ```
+
+## What it does
+
+- **Timers** for the light, pump and other relays, with several windows a day and chosen weekdays. A light set to Always on is not cut off.
+- **Manual switches** that end by themselves and then hand control back to the timer.
+- **Safety:** an auto-off limit per output, a safe position when the clock is not set, and the same rules with or without the hub.
+- **Feeding** by button or at set times, pausing the pump while it happens. **Maintenance** mode pauses the pump and feeding.
+- **Readings:** water temperature and TDS, if the sensors are fitted, with history.
+- **Alerts** that say what happened, what it means and what to do.
+- **Firmware updates** over the network, signed, with rollback if the new one does not start properly.
+
+## What you need
+
+- An ESP32, a relay module and, if wanted, a DS18B20 temperature probe, TDS probe, DS3231 clock and servo feeder.
+- Somewhere to run the hub: a Kubernetes cluster (manifests included) or any machine that runs the container, served over HTTPS.
+
+## Set up a tank
+
+1. Deploy the hub and sign in (see below).
+2. Wire the board and flash it over USB (see below).
+3. Join the board's `TankCtl-XXXX` Wi-Fi from a phone, open `http://192.168.4.1/`, and enter your Wi-Fi and the hub's `https://` address.
+4. Accept the new tank in the web app, then choose its pins and timers under **Schedule and pins**.
+
+Test a power cut before you rely on it. Pins 2, 5 and 12 are read while the board starts, so a relay wired there can stop it booting; prefer another pin.
 
 | Folder | What it holds |
 |---|---|
@@ -23,7 +48,7 @@ flowchart LR
 
 ## Run it locally
 
-No hardware needed: two simulated tanks run the real device logic.
+No hardware needed: two simulated tanks run the real device logic. Needs Python 3, Node 24 and PowerShell 7.
 
 ```powershell
 pip install -r hub/requirements.txt ziglang
