@@ -132,8 +132,9 @@ int main(int argc, char** argv) {
   CHECK(tc::join_next(true, -1, "").accepted && tc::join_next(true, -1, "").delay_s == 30);
 
   // ---- a failed clock read is retried well inside the core's 60 s grace ----
-  CHECK(tc::rtc_poll_every_s(true) == 60);
-  CHECK(tc::rtc_poll_every_s(false) * 3 < 60);
+  CHECK(tc::rtc_poll_every_s(true, true) == 60);
+  CHECK(tc::rtc_poll_every_s(false, false) == 60);         // no clock module fitted: do not hammer the bus
+  CHECK(tc::rtc_poll_every_s(false, true) * 3 < 60);
 
   // ---- anti-chatter and minimum on/off times ----
   CHECK(tc::next_output(true, false, false, 0, 0, 0, 0));          // first output: free

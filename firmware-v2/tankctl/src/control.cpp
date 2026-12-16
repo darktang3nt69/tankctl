@@ -583,7 +583,7 @@ static void io_task(void*) {
   bool heap_warned = false;
   for (;;) {
     handle_sntp();
-    if (s && s % tc::rtc_poll_every_s(rtc_ok) == 0) rtc_poll();
+    if (s && s % tc::rtc_poll_every_s(rtc_ok, g_rtc_present) == 0) rtc_poll();
     if (s % 10 == 0) { read_sensors(); sample_frame(); }
     if (s % 60 == 30) history_add();
     if (s % 10 == 5) {

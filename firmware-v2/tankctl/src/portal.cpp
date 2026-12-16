@@ -2,6 +2,7 @@
 #include "app.h"
 #include <DNSServer.h>
 #include <WiFi.h>
+#include <esp_mac.h>
 #include <esp_http_server.h>
 #include <lwip/sockets.h>
 #include "logic/util.h"
@@ -13,7 +14,7 @@ void portal_start() {
   const NetCfg net = store_net();
   WiFi.mode(net.ssid.length() ? WIFI_AP_STA : WIFI_AP);
   uint8_t mac[6];
-  WiFi.macAddress(mac);
+  esp_read_mac(mac, ESP_MAC_WIFI_STA);
   char name[16];
   snprintf(name, sizeof name, "TankCtl-%02X%02X", mac[4], mac[5]);
   const String pin = store_ap_pin();

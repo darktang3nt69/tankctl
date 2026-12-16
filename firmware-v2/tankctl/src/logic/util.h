@@ -71,7 +71,7 @@ inline std::string history_line(const char* iso, int16_t temp_c100, uint16_t tds
 }
 
 // A good clock is read once a minute. A failed read is retried soon, so one glitch cannot outlast the core's 60 s grace.
-inline uint32_t rtc_poll_every_s(bool last_read_ok) { return last_read_ok ? 60 : 5; }
+inline uint32_t rtc_poll_every_s(bool last_read_ok, bool ever_seen) { return last_read_ok || !ever_seen ? 60 : 5; }
 
 // Output stage (03 §7): the schedule and override paths switch a relay at most once every 2 s, and respect
 // min_on_s / min_off_s. `urgent` (cutoff, fail-safe, invalid config) is never delayed.
