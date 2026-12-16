@@ -130,7 +130,7 @@ export function ScheduleEditor({ doc, blocked, saving, onSave, relays, onTest, o
   const stale = dirty && draft.base !== current
   const [confirming, setConfirming] = useState(false)
   const problems = shown.relays.map((r) => [...pinProblems(shown, r.name), ...relayProblems(r, shown.ack?.generic_unbounded)])
-  const tds = shown.sensors?.find((s) => s.kind === 'tds'), tdsProblems = tds ? pinProblems(shown, tds.id) : []
+  const tds = shown.sensors?.find((s) => s.kind === 'tds_adc'), tdsProblems = tds ? pinProblems(shown, tds.id) : []
   const moved = pinChanges(doc, shown)
   const feeder = shown.feeder, feederBad = feeder ? [...pinProblems(shown, 'feeder'), ...feederProblems(feeder)] : []
   const edit = (next: ConfigDoc) => setDraft({ base: draft?.base ?? current, doc: next })

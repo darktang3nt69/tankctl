@@ -4,7 +4,7 @@ import type { ConfigDoc } from '@/lib/edit'
 import { ScheduleEditor } from './ScheduleEditor'
 
 const relay = (name: 'light' | 'pump', gpio: number) => ({ name, kind: name, gpio, default_state: 'on' as const, ceiling_s: name === 'pump' ? null : 3600, mode: 'auto' as const, schedule: null })
-const doc: ConfigDoc = { device: { tz: 'IST-5:30' }, relays: [relay('light', 26), relay('pump', 27)], sensors: [{ id: 'water_temp', kind: 'ds18b20', gpio: 23 }, { id: 'tds', kind: 'tds', gpio: 34 }] }
+const doc: ConfigDoc = { device: { tz: 'IST-5:30' }, relays: [relay('light', 26), relay('pump', 27)], sensors: [{ id: 'water_temp', kind: 'ds18b20', gpio: 23 }, { id: 'tds', kind: 'tds_adc', gpio: 34 }] }
 const setup = () => { const onSave = vi.fn(); render(<ScheduleEditor doc={doc} blocked={null} saving={false} onSave={onSave} />); return onSave }
 const pick = (label: string, gpio: number) => fireEvent.change(screen.getByLabelText(label), { target: { value: String(gpio) } })
 

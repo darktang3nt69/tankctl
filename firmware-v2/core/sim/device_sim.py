@@ -113,7 +113,7 @@ class SimDevice:
         """Only sensors in the config are reported; before there is a config, both (the simulator has both)."""
         if not self.nvs: return ["water_temp", "tds"]
         kinds = {s["kind"] for s in self.nvs["doc"]["sensors"]}
-        return [k for k, kind in (("water_temp", "ds18b20"), ("tds", "tds")) if kind in kinds]
+        return [k for k, kind in (("water_temp", "ds18b20"), ("tds", "tds_adc")) if kind in kinds]
 
     def feed(self):
         f = (self.nvs or {}).get("doc", {}).get("feeder")

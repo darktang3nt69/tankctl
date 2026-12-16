@@ -40,6 +40,10 @@ class Care(unittest.TestCase):
         d = T.doc(); d["rev"] = 2; d["sensors"] = []
         self.assertEqual(self.put(d).json()["state"], "applied")
         self.assertEqual(self.simget("/api/v1/state")["sensors"], {})
+    def test_a_fitted_tds_sensor_is_reported(self):
+        self.ready(); d = T.doc(); d["rev"] = 2; d["sensors"].append({"id": "tds", "kind": "tds_adc", "gpio": 34})
+        self.assertEqual(self.put(d).json()["state"], "applied")
+        self.assertEqual(sorted(self.simget("/api/v1/state")["sensors"]), ["tds", "water_temp"])
     def test_a_reading_with_one_sensor_is_stored(self):
         import asyncio
         self.ready(); c = self.hub.app.state.hub.conns["tank1"]; c.state = {"sensors": {}}
