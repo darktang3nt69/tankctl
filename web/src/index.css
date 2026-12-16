@@ -21,6 +21,8 @@
   --success: #166534; --success-foreground: #ffffff;
   --border: #d3e2ec; --input: #b6cddd; --ring: #0369a1;
   --radius: 0.75rem;
+  --shadow-card: 0 1px 2px rgb(11 34 54 / 6%), 0 8px 24px -12px rgb(11 34 54 / 14%);
+  --glow: rgb(3 105 161 / 7%);
 }
 .dark {
   --background: #081a2b; --foreground: #eef6fb;
@@ -33,6 +35,8 @@
   --destructive: #f87171; --warning: #fbbf24;
   --success: #4ade80; --success-foreground: #062033;
   --border: #1f4160; --input: #2b5578; --ring: #e0f2fe;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 4%), 0 12px 28px -16px rgb(0 0 0 / 60%);
+  --glow: rgb(56 189 248 / 9%);
 }
 
 @theme inline {
@@ -46,6 +50,7 @@
   --color-destructive: var(--destructive); --color-warning: var(--warning);
   --color-success: var(--success); --color-success-foreground: var(--success-foreground);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --shadow-surface: var(--shadow-card);
   --font-sans: "Fira Sans", system-ui, sans-serif;
   --font-mono: "Fira Code Variable", ui-monospace, monospace;
   --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px);
@@ -54,11 +59,15 @@
 
 @layer base {
   * { border-color: var(--border); }
-  body { margin: 0; min-height: 100dvh; background: var(--background); color: var(--foreground); font-family: var(--font-sans); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; min-height: 100dvh; background: radial-gradient(120% 60% at 50% -10%, var(--glow), transparent 70%) fixed, var(--background); color: var(--foreground); font-family: var(--font-sans); line-height: 1.5; -webkit-font-smoothing: antialiased; }
   html { color-scheme: light; }
   html.dark { color-scheme: dark; }                       /* native scrollbars and time pickers follow the theme */
   a, button, input, summary, label { touch-action: manipulation; }
   h1, h2, h3 { text-wrap: balance; }
+  h1 { letter-spacing: -0.015em; }
+  select { cursor: pointer; }
+  select option { background: var(--popover); color: var(--popover-foreground); }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
   [role="dialog"] { overscroll-behavior: contain; }
   button:not(:disabled), summary, label[for], [role="button"] { cursor: pointer; }
 }

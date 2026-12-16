@@ -34,7 +34,7 @@ function Sidebar() {
   const { pathname } = useLocation()
   const tanks = Object.values(useTanks().data ?? {})
   const link = (to: string, label: string, Icon: typeof Bell) => (
-    <Link key={to} to={to} aria-current={pathname === to ? 'page' : undefined} className={cn('flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-3 text-sm font-medium', pathname === to ? 'bg-muted' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+    <Link key={to} to={to} aria-current={pathname === to ? 'page' : undefined} className={cn('relative flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60', pathname === to ? 'bg-primary/12 text-foreground before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-full before:bg-primary [&_svg]:text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
       <Icon className="size-4 shrink-0" aria-hidden /><span className="truncate">{label}</span>
     </Link>
   )

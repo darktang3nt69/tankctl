@@ -30,10 +30,14 @@ export function CareBar({ id, disabled }: { id: string; disabled: boolean }) {
       </div>
     )
   }
+  const tile = 'h-auto min-h-16 justify-start gap-3 rounded-xl px-4 py-3 text-left whitespace-normal shadow-surface [&_svg]:size-5!'
+  const two = (title: string, detail: string) => (
+    <span className="flex flex-col leading-tight"><span className="text-base font-semibold">{title}</span><span className="text-sm font-normal opacity-85">{detail}</span></span>
+  )
   return (
-    <div className="flex flex-wrap gap-3">
-      <Button size="lg" disabled={disabled || act.isPending} onClick={() => act.mutate('feed')}><Fish aria-hidden />Feed: {list(feed.relays)} off {feed.minutes} min</Button>
-      <Button size="lg" variant="outline" disabled={disabled || act.isPending} onClick={() => act.mutate('maintenance')}><Wrench aria-hidden />Start maintenance: {list(maintenance.relays)} off {maintenance.minutes} min</Button>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Button size="lg" className={tile} disabled={disabled || act.isPending} aria-label={`Feed: ${list(feed.relays)} off ${feed.minutes} min`} onClick={() => act.mutate('feed')}><Fish aria-hidden />{two('Feed', `${list(feed.relays)} off ${feed.minutes} min`)}</Button>
+      <Button size="lg" variant="outline" className={tile} disabled={disabled || act.isPending} aria-label={`Start maintenance: ${list(maintenance.relays)} off ${maintenance.minutes} min`} onClick={() => act.mutate('maintenance')}><Wrench aria-hidden />{two('Start maintenance', `${list(maintenance.relays)} off ${maintenance.minutes} min`)}</Button>
     </div>
   )
 }

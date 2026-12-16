@@ -31,7 +31,7 @@ const SKIP = 'tankctl-setup-skipped'
 /** First-run checklist; disappears once every step is done. */
 function Setup({ steps, onAdd, onSkip }: { steps: ReturnType<typeof setupSteps>; onAdd: () => void; onSkip: () => void }) {
   return (
-    <section aria-labelledby="setup" className="flex flex-col gap-3 rounded-xl border p-4">
+    <section aria-labelledby="setup" className="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-surface ring-1 ring-foreground/10">
       <div className="flex items-center justify-between gap-3"><h2 id="setup" className="text-lg font-semibold">Get set up</h2><Button variant="ghost" onClick={onSkip}>Skip setup</Button></div>
       <ol className="flex flex-col gap-1">
         {steps.map((s) => (
@@ -51,14 +51,14 @@ function TankCard({ t }: { t: TankView }) {
   const c = connectivity(t, Date.now() / 1000)
   return (
     <Link to={`/tanks/${t.id}`} className="block h-full rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
-      <Card className={cn('h-full py-0 transition-shadow duration-200 hover:ring-foreground/30', !!t.alerts?.length && 'ring-destructive/70')}>
-        <CardContent className="flex h-full flex-col gap-4 p-4">
+      <Card className={cn('h-full py-0 transition duration-200 hover:ring-primary/60 motion-safe:hover:-translate-y-0.5', !!t.alerts?.length && 'ring-destructive/70')}>
+        <CardContent className="flex h-full flex-col gap-4 p-5">
           <div className="flex items-start justify-between gap-2"><h2 className="min-w-0 break-words text-lg font-semibold">{t.name}</h2><StatusBadge conn={c} /></div>
           <dl className="grid grid-cols-2 gap-3">
             {readings(t.state?.sensors, prefs.unit).map((r) => (
               <div key={r.key}>
                 <dt className="flex items-center gap-1 text-sm text-muted-foreground"><r.Icon className="size-4" aria-hidden />{r.short}</dt>
-                <dd className="font-mono text-2xl font-semibold tabular-nums">{r.value}<span className="ml-1 text-sm font-normal text-muted-foreground">{r.unit}</span></dd>
+                <dd className="font-mono text-4xl font-semibold tabular-nums">{r.value}<span className="ml-1 text-sm font-normal text-muted-foreground">{r.unit}</span></dd>
               </div>
             ))}
           </dl>

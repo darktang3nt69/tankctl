@@ -38,17 +38,17 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
   const next = !relay.override && !relay.latched && relay.mode !== 'manual' && clock ? nextChangeText(plan.windows, clock.sod, clock.dow, clockPref) : null
   const Icon = RELAY_ICON[relayKind(name)]
   return (
-    <Card className={cn('py-0 transition-colors duration-200', relay.latched ? 'ring-destructive' : undefined)}>
+    <Card className={cn('py-0 transition-colors duration-200', relay.latched ? 'ring-destructive' : relay.on && 'bg-linear-to-br from-success/12 to-card to-60% ring-success/35')}>
       <CardContent className="flex h-full flex-col gap-4 p-4">
         <div className="flex items-start gap-3">
-          <span className={cn('grid size-11 shrink-0 place-items-center rounded-lg transition-colors duration-200', relay.on ? 'bg-success text-success-foreground' : 'bg-muted text-muted-foreground')}>
-            <Icon className="size-5" aria-hidden />
+          <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl transition-colors duration-200', relay.on ? 'bg-success text-success-foreground' : 'bg-muted text-muted-foreground')}>
+            <Icon className="size-6" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-semibold capitalize">{title}</h3>
             <p className="text-sm text-muted-foreground">{reasonText(relay.reason)}</p>
           </div>
-          <span className={cn('font-mono text-2xl font-semibold', relay.on ? 'text-success' : 'text-muted-foreground')}>{relay.on ? 'On' : 'Off'}</span>
+          <span className={cn('rounded-full px-3 py-0.5 font-mono text-lg font-semibold', relay.on ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground')}>{relay.on ? 'On' : 'Off'}</span>
         </div>
 
         <div className="flex min-h-5 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">

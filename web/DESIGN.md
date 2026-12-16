@@ -82,3 +82,9 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 - **Sensors not fitted** are not shown, charted or alerted on. While a tank is offline both readings show as dashes.
 - **Feeder** (optional, Schedule and pins): servo pin, rotation in degrees, portions, and a test button. When set, the Feed button also dispenses food.
 - **First setup:** a tank with no settings shows "Set up this tank": which relays, their pins and NO/NC, the relay board's trigger level, and the temperature probe.
+
+## Look pass (2026-12-16)
+
+- One elevation for everything you can read or press as a unit (`shadow-surface` + a hairline ring) over a faint water-blue glow at the top of the page.
+- A running relay tints its card green, so the state reads across the room; the word On/Off stays.
+- Tank page: name and page links on one line, Feed and maintenance as two large tiles, Activity beside the controls from 1280 px, with an icon per kind of event and the first 8 shown.
