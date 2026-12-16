@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { RELAY_PINS, type ConfigDoc, type RelayDoc } from '@/lib/edit'
+import { feederProblems, RELAY_PINS, type ConfigDoc, type FeederDoc, type PinTest, type RelayDoc } from '@/lib/edit'
+import { FeederFields } from './FeederFields'
 
 type Wiring = { name: 'light' | 'pump'; label: string; gpio: number; rest: 'on' | 'off'; ceiling_s: number | null }
 const RELAYS: Wiring[] = [
@@ -12,17 +13,20 @@ const select = 'h-11 w-full rounded-lg border border-input bg-transparent px-3 t
 const check = 'flex min-h-11 items-center gap-2 text-sm'
 
 /** A tank that was just accepted has no settings: ask only what depends on its wiring. */
-export function FirstSetup({ id, tz, saving, onSave }: { id: string; tz: string; saving: boolean; onSave: (doc: ConfigDoc) => void }) {
+export function FirstSetup({ id, tz, saving, onSave, onTry }: { id: string; tz: string; saving: boolean; onSave: (doc: ConfigDoc) => void; onTry?: (t: PinTest) => void }) {
   const [relays, setRelays] = useState(RELAYS.map((r) => ({ ...r, on: true, pin: r.gpio, contact: 'NO' })))
   const [coil, setCoil] = useState('LOW')
   const [temp, setTemp] = useState(false)
+  const [feeder, setFeeder] = useState<FeederDoc | null>(null)
   const patch = (i: number, p: Partial<(typeof relays)[number]>) => setRelays(relays.map((r, j) => (j === i ? { ...r, ...p } : r)))
   const used = relays.filter((r) => r.on)
-  const problem = !used.length ? 'Pick at least one relay.' : new Set(used.map((r) => r.pin)).size < used.length ? 'Two relays are on the same pin.' : null
+  const pins = [...used.map((r) => r.pin), ...(feeder ? [feeder.gpio] : []), ...(temp ? [23] : [])]
+  const problem = !used.length ? 'Pick at least one relay.' : new Set(pins).size < pins.length ? 'Two things are on the same pin.' : (feeder && feederProblems(feeder)[0]) || null
 
   const doc = () => ({
     schema: 1, device: { id, tz },
     relays: used.map((r): RelayDoc => ({ name: r.name, kind: r.name, gpio: r.pin, coil_active: coil, contact: r.contact, default_state: r.rest, fail_safe: r.rest, ceiling_s: r.ceiling_s, mode: 'auto', schedule: null }) as RelayDoc),
+    ...(feeder ? { feeder } : {}),
     sensors: temp ? [{ id: 'water_temp', kind: 'ds18b20', gpio: 23 }] : [],
   })
 
@@ -48,6 +52,7 @@ export function FirstSetup({ id, tz, saving, onSave }: { id: string; tz: string;
                 </label>
               </div>
             )}
+            {r.on && onTry && <Button type="button" variant="outline" size="lg" className="w-fit" onClick={() => onTry({ type: 'relay', gpio: r.pin, coil_active: coil, contact: r.contact })}>Test {r.label.toLowerCase()}</Button>}
           </fieldset>
         ))}
         <label className="flex flex-col gap-1 text-sm text-muted-foreground">Relay board switches on when the pin is
@@ -56,6 +61,11 @@ export function FirstSetup({ id, tz, saving, onSave }: { id: string; tz: string;
           </select>
         </label>
         <label className={check}><input type="checkbox" className="size-4 accent-primary" checked={temp} onChange={(e) => setTemp(e.target.checked)} />Temperature probe (GPIO 23)</label>
+        {onTry && <p className="text-sm text-muted-foreground">Test switches it for about 6 seconds. With the right choices it comes on once, for 3 seconds. If it is on before and after instead, change LOW/HIGH or NO/NC.</p>}
+        <fieldset className="flex flex-col gap-2 rounded-lg border p-3">
+          <label className={check}><input type="checkbox" className="size-4 accent-primary" checked={!!feeder} onChange={(e) => setFeeder(e.target.checked ? { gpio: 25, start: 0, angle: 90, portions: 1 } : null)} />Feeder servo</label>
+          {feeder && <FeederFields feeder={feeder} onChange={setFeeder} onTry={onTry} />}
+        </fieldset>
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
         <Button size="lg" className="w-fit" disabled={saving || !!problem} onClick={() => onSave(doc())}>Set up this tank</Button>
       </CardContent>

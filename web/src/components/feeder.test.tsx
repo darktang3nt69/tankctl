@@ -11,7 +11,7 @@ it('adds a feeder with its pin and rotation', () => {
   fireEvent.click(screen.getByLabelText('This tank has a feeder servo'))
   fireEvent.change(screen.getByLabelText('Rotation (degrees)'), { target: { value: '120' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-  expect(onSave.mock.calls[0][0].feeder).toEqual({ gpio: 13, angle: 120, portions: 1 })
+  expect(onSave.mock.calls[0][0].feeder).toEqual({ gpio: 13, start: 0, angle: 120, portions: 1 })
 })
 it('will not save a rotation a servo cannot do', () => {
   render(<ScheduleEditor doc={{ ...doc, feeder: { gpio: 25, angle: 90, portions: 1 } }} blocked={null} saving={false} onSave={vi.fn()} />)

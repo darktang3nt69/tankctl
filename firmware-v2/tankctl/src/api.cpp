@@ -307,6 +307,31 @@ static esp_err_t api(httpd_req_t* r) {
     time_set_manual(utc);
     return reply(r, 200, "{\"ok\":true}");
   }
+  if (path == "test" && post) {                              // try wiring before it is saved
+    JsonDocument d;
+    if (deserializeJson(d, body)) return error(r, 400, "bad_json", "body is not JSON");
+    const char* type = d["type"] | "";
+    const long gpio = d["gpio"] | -1L;
+    int status = 422;
+    if (gpio >= 0 && gpio < 40 && !strcmp(type, "relay")) {
+      tc::Pin p{};
+      p.gpio = gpio;
+      p.active_high = !strcmp(d["coil_active"] | "LOW", "HIGH");
+      p.nc = !strcmp(d["contact"] | "NO", "NC");
+      status = pin_try_relay(p);
+    } else if (gpio >= 0 && gpio < 40 && !strcmp(type, "feeder")) {
+      const long start = d["start"] | 0L, angle = d["angle"] | 0L, portions = d["portions"] | 1L;
+      if (start >= 0 && start <= 179 && angle >= 1 && angle <= 180 && portions >= 1 && portions <= 5)
+        status = pin_try_servo({(uint8_t)gpio, (uint8_t)angle, (uint8_t)portions, (uint8_t)start});
+    }
+    switch (status) {
+      case 200: return reply(r, 200, "{\"testing\":true}");
+      case 409: return error(r, 409, "pin_in_use", "that pin is already in use; use that item's own test");
+      case 429: return error(r, 429, "too_many_requests", "a test or a feed is still running");
+      case 503: return error(r, 503, "overloaded", "not enough memory");
+      default: return error(r, 422, "validation_failed", "type must be relay or feeder, on an output pin");
+    }
+  }
   if (path == "feeder" && post) {
     switch (feeder_feed()) {
       case 200: return reply(r, 200, "{\"fed\":true}");

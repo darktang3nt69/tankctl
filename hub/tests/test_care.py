@@ -34,6 +34,22 @@ class Care(unittest.TestCase):
         self.assertEqual(self.put(d).json()["state"], "applied")
         self.assertEqual(self.post("start", kind="feed").json()["active"]["fed"], True)
         self.assertEqual(self.hub.post("/api/v1/tanks/tank1/feeder").status_code, 200)
+    def test_nothing_feeds_during_maintenance(self):
+        self.ready(); d = T.doc(); d["rev"] = 2; d["feeder"] = {"gpio": 25, "start": 10, "angle": 90, "portions": 2}
+        self.assertEqual(self.put(d).json()["state"], "applied")
+        self.assertEqual(self.post("start", kind="maintenance").status_code, 200)
+        self.assertEqual(self.post("start", kind="feed").status_code, 409)
+        self.assertEqual(self.hub.post("/api/v1/tanks/tank1/feeder").status_code, 409)
+        servo = {"type": "feeder", "gpio": 25, "start": 0, "angle": 45, "portions": 1}
+        self.assertEqual(self.hub.post("/api/v1/tanks/tank1/pintest", json=servo).status_code, 409)
+    def test_pins_can_be_tried_before_anything_is_saved(self):
+        self.online()
+        relay = {"type": "relay", "gpio": 26, "coil_active": "LOW", "contact": "NO"}
+        self.assertEqual(self.hub.post("/api/v1/tanks/tank1/pintest", json=relay).status_code, 200)
+        self.assertEqual(self.hub.post("/api/v1/tanks/tank1/pintest", json={**relay, "gpio": 5}).status_code, 422)
+        self.assertEqual(self.put(T.doc()).json()["state"], "applied")
+        used = self.simget("/api/v1/state") and T.doc()["relays"][0]["gpio"]
+        self.assertEqual(self.hub.post("/api/v1/tanks/tank1/pintest", json={**relay, "gpio": used}).status_code, 409)
     def test_no_feeder_no_complaint_and_no_sensors_no_readings(self):
         self.ready(); self.assertIsNone(self.post("start", kind="feed").json()["active"]["fed"])
         self.assertEqual(self.hub.post("/api/v1/tanks/tank1/feeder").status_code, 404)

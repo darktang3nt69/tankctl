@@ -63,6 +63,12 @@ def register(app, hub, B, conn_or_404, err):
             except Exception: failed.append(r)
         return failed
 
+    def paused(id):
+        """True while maintenance runs: nothing may feed the tank then."""
+        a = load(id)["active"]
+        return bool(a and a["kind"] == "maintenance" and a["until"] > time.time())
+    hub.feeding_paused = paused
+
     @app.get(B + "/tanks/{id}/care")
     def get_care(id: str): conn_or_404(id); return view(id)
 

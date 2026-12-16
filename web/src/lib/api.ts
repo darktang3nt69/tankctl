@@ -1,3 +1,4 @@
+import type { PinTest } from './edit'
 import type { DeviceState, Relay, TankView } from './status'
 import type { ConfigDoc } from './edit'
 import type { Sample } from './present'
@@ -69,6 +70,7 @@ export const api = {
   firmware: () => call<{ firmware: Firmware[] }>('GET', '/firmware'),
   uploadFirmware: (file: Blob, version: string, sig: string, notes = '') => call('POST', `/firmware?version=${encodeURIComponent(version)}&notes=${encodeURIComponent(notes)}`, file, { 'X-Firmware-Signature': sig }),
   feeder: (id: string) => call('POST', `/tanks/${id}/feeder`),
+  pinTest: (id: string, b: PinTest) => call('POST', `/tanks/${id}/pintest`, b),
   pending: () => call<{ pending: Pending[] }>('GET', '/pending'),
   acceptPending: (id: string, name: string) => call('POST', `/pending/${id}/accept`, { name }),
   rejectPending: (id: string) => call('DELETE', `/pending/${id}`),

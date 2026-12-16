@@ -70,6 +70,14 @@ class Hub(unittest.TestCase):
         self.online(); r = self.put(doc)
         self.assertEqual((r.status_code, r.json()["state"]), (200, "applied"), r.text)
         self.assertEqual(sorted(self.simget("/api/v1/state")["relays"]), ["light", "pump"])
+    def test_events_from_before_the_tank_knew_the_time_are_not_dated_1970(self):
+        st = self.hub.app.state.hub.store
+        st.add_event("tank1", 7, 1, "1970-01-01T00:00:00Z", "boot", {}, "device")
+        st.q("INSERT INTO events(tank_id,boot_id,seq,t,type,data,source) VALUES('tank1',6,1,'1970-01-01T00:00:04Z','wifi_connected','{}','device')")   # stored by an older hub
+        st.add_event("tank1", 6, 2, "2030-01-01T00:00:00Z", "time_trusted", {}, "device")
+        st.migrate()
+        self.assertEqual([e for e in st.events("tank1") if e["t"] < "2025"], [])
+        self.assertEqual({e["t"] for e in st.events("tank1", type="wifi_connected")}, {"2030-01-01T00:00:00Z"})
     def test_online_and_events(self):
         self.online()
         s = self.hub.get("/api/v1/tanks/tank1/state").json()

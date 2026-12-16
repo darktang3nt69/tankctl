@@ -257,6 +257,15 @@ POST {hub}/api/v1/hello
 - `feeder` is optional in the config: `{ "gpio": <relay pin list>, "angle": 1-180, "portions": 1-5 }`. The servo pin must not clash with a relay or sensor pin (reject the config). Without a `feeder`, the firmware does not drive any servo.
 - `POST /api/v1/feeder` (token): sweep from rest to `angle` and back, `portions` times; `200 {"fed": true}` and event `fed{angle, portions}`. `404 no_feeder` when not configured. Ignore repeats within 10 s with `429`, so a repeated request cannot empty the hopper. The servo rests unpowered and never moves on boot.
 
+### Feeder start position, and trying a pin
+
+- `feeder.start` (optional, 0-179, default 0) is where the servo rests; a feed goes to `start`, swings to `start + angle` and back, `portions` times. Reject `start + angle > 180`.
+- `POST /api/v1/test` (token) tries wiring **before** it is saved, answers at once and runs in the background:
+  `{"type":"relay","gpio":26,"coil_active":"LOW","contact":"NO"}` drives the load off 1.5 s, on 3 s, off 1.5 s, then releases the pin;
+  `{"type":"feeder","gpio":25,"start":0,"angle":90,"portions":1}` runs the servo once with those values.
+  `409 pin_in_use` for a pin the applied config uses (the feeder's own pin is allowed for a feeder test), `429` while another test or feed runs.
+- The hub refuses feeding, and feeder tests, while maintenance runs.
+
 ## 12. OTA API
 
 `POST /api/v1/ota`:

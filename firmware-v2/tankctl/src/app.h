@@ -87,6 +87,8 @@ extern std::atomic<bool> g_authed_seen;  // some authenticated request arrived s
 // ---- feeder.cpp ----  optional servo; no pulses except while feeding
 void feeder_release(int next_gpio);      // stop a sweep; let go of the old pin if the feeder moves or goes
 void feeder_rest(int gpio);              // hold the signal line low (0 = no feeder)
+int pin_try_relay(const tc::Pin&);        // POST /test: 200, 409 pin in use, 422, 429, 503
+int pin_try_servo(const tc::Feeder&);
 int feeder_feed();                       // POST /feeder: 200, 404 (no feeder), 429 (within 10 s), 503
 
 // ---- portal.cpp ----

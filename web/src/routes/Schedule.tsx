@@ -6,7 +6,7 @@ import { CareSettings } from '@/components/CareSettings'
 import { FirstSetup } from '@/components/FirstSetup'
 import { ScheduleEditor } from '@/components/ScheduleEditor'
 import { api, ApiError } from '@/lib/api'
-import { posixTz, type ConfigDoc } from '@/lib/edit'
+import { posixTz, type ConfigDoc, type PinTest } from '@/lib/edit'
 import { useTanks } from '@/lib/live-provider'
 
 export function Schedule() {
@@ -26,7 +26,7 @@ export function Schedule() {
     onSuccess: (_d, { name, to }) => toast.info(`${name} is ${to} for 3 seconds. Watch the tank.`),
     onError: (e) => toast.error(e.message),
   })
-  const feed = useMutation({ mutationFn: () => api.feeder(id), onSuccess: () => toast.success('Fed once. Check the amount.'), onError: (e) => toast.error(e.message) })
+  const tryPin = useMutation({ mutationFn: (b: PinTest) => api.pinTest(id, b), onSuccess: () => toast.info('Testing now. Watch the tank.'), onError: (e) => toast.error(e.message) })
   if (tanks.isPending || config.isPending) return <Loading />
   const t = tanks.data?.[id], intent = config.data?.intent
   const blocked = t?.status !== 'online' && t?.status !== 'degraded' ? 'The tank is offline, so changes cannot be saved.'
@@ -44,8 +44,8 @@ export function Schedule() {
           <ul>{error.errors?.map((e, i) => <li key={i}>{[e.pointer, e.message ?? e.code].filter(Boolean).join(': ')}</li>)}</ul>
         </div>
       )}
-      {intent ? <ScheduleEditor doc={intent.doc} blocked={blocked} saving={save.isPending} onSave={(doc) => save.mutate(doc)} relays={t?.state?.relays} onTest={(name, to) => test.mutate({ name, to })} onTestFeeder={() => feed.mutate()} />
-        : !config.error && !blocked && !config.data?.device_rev ? <FirstSetup id={id} tz={posixTz(new Date().getTimezoneOffset())} saving={save.isPending} onSave={(doc) => save.mutate(doc)} />
+      {intent ? <ScheduleEditor doc={intent.doc} blocked={blocked} saving={save.isPending} onSave={(doc) => save.mutate(doc)} relays={t?.state?.relays} onTest={(name, to) => test.mutate({ name, to })} onTry={(b) => tryPin.mutate(b)} />
+        : !config.error && !blocked && !config.data?.device_rev ? <FirstSetup id={id} tz={posixTz(new Date().getTimezoneOffset())} saving={save.isPending} onSave={(doc) => save.mutate(doc)} onTry={(b) => tryPin.mutate(b)} />
         : <p className="text-sm text-muted-foreground">{config.error ? `Could not load settings: ${config.error.message}` : blocked ?? 'This tank has no settings on the hub yet. Check the tank page.'}</p>}
       {care.data && <CareSettings id={id} care={care.data} relays={Object.keys(t?.state?.relays ?? {})} />}
     </div>

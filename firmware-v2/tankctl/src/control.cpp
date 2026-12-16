@@ -113,7 +113,7 @@ static void cutoff_task(void*) {
 void cutoff_start() { xTaskCreatePinnedToCore(cutoff_task, "cutoff", 3072, nullptr, 21, nullptr, 1); }
 
 // ---------------------------------------------------------------- events ring
-struct Ev { uint32_t seq; int64_t t; const char* type; char data[120]; };
+struct Ev { uint32_t seq; int64_t t; uint64_t at_ms; const char* type; char data[120]; };
 static Ev ring[64];
 static uint32_t next_seq = 1;
 
@@ -122,6 +122,7 @@ void emit_event(const char* type, JsonDocument& data) {
   Ev& e = ring[next_seq % 64];
   e.seq = next_seq++;
   e.t = time(nullptr);
+  e.at_ms = mono_ms();
   e.type = type;
   if (serializeJson(data, e.data, sizeof e.data) >= sizeof e.data - 1) strcpy(e.data, "{}");
   JsonDocument m;
@@ -143,7 +144,7 @@ std::string events_json(uint32_t boot_id, uint32_t since_seq, int max) {
   for (uint32_t s = first; s < next_seq && (int)out.size() < max; s++) {
     const Ev& e = ring[s % 64];
     JsonObject o = out.add<JsonObject>();
-    o["seq"] = e.seq; o["t"] = iso_utc(e.t); o["type"] = e.type; o["data"] = serialized((const char*)e.data);
+    o["seq"] = e.seq; o["t"] = iso_utc(tc::event_time(e.t, time(nullptr), mono_ms() - e.at_ms, TANKCTL_BUILD_UTC)); o["type"] = e.type; o["data"] = serialized((const char*)e.data);
   }
   std::string s;
   serializeJson(d, s);

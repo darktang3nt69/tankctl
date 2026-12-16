@@ -245,7 +245,15 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.post(B + "/tanks/{id}/relays/{name}/rearm")
     async def rearm(id: str, name: str): return await proxy(conn_or_404(id), "POST", f"/relays/{name}/rearm")
     @app.post(B + "/tanks/{id}/feeder")
-    async def feeder(id: str): return await proxy(conn_or_404(id), "POST", "/feeder")
+    async def feeder(id: str):
+        c = conn_or_404(id)
+        if hub.feeding_paused(id): return err(409, "maintenance", "feeding is paused during maintenance")
+        return await proxy(c, "POST", "/feeder")
+    @app.post(B + "/tanks/{id}/pintest")                       # try wiring before it is saved (04 "Trying a pin")
+    async def pintest(id: str, request: Request):
+        b = await request.json(); c = conn_or_404(id)
+        if b.get("type") == "feeder" and hub.feeding_paused(id): return err(409, "maintenance", "feeding is paused during maintenance")
+        return await proxy(c, "POST", "/test", json=b)
     @app.post(B + "/tanks/{id}/reboot")
     async def reboot(id: str): return await proxy(conn_or_404(id), "POST", "/reboot")
     ota.register(app, hub, B, pathlib.Path(firmware_dir) if firmware_dir else None, public_url, conn_or_404, proxy, err)

@@ -34,6 +34,8 @@ class Store:
 
     def migrate(self):
         self.db.executescript(SCHEMA)
+        # rows an older hub stored as 1970: take the date of the next event this tank recorded once it had a clock
+        self.q("UPDATE events SET t = COALESCE((SELECT e.t FROM events e WHERE e.tank_id=events.tank_id AND e.id>events.id AND e.t>='2025' ORDER BY e.id LIMIT 1), t) WHERE source='device' AND t<'2025'")
         if "notes" not in {r[1] for r in self.db.execute("PRAGMA table_info(firmware)")}:      # table first shipped without it
             self.db.execute("ALTER TABLE firmware ADD COLUMN notes TEXT DEFAULT ''")
 
@@ -138,6 +140,7 @@ class Store:
 
     # events (device: unique on (boot_id, seq); hub: seq NULL)
     def add_event(self, id, boot_id, seq, t, type, data, source):
+        if t < "2025": t = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())     # the device had no clock yet: date it on arrival
         self.q("INSERT OR IGNORE INTO events(tank_id,boot_id,seq,t,type,data,source) VALUES(?,?,?,?,?,?,?)", (id, boot_id, seq, t, type, json.dumps(data), source))
     def last_device_event(self, id):
         r = self.q("SELECT boot_id, seq FROM events WHERE tank_id=? AND source='device' ORDER BY id DESC LIMIT 1", (id,)); return r[0] if r else None

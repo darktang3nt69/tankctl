@@ -121,6 +121,16 @@ class SimDevice:
         self.emit("fed", {"angle": f["angle"], "portions": f["portions"]})
         return {"fed": True}
 
+    def pintest(self, body):
+        kind, gpio = body.get("type"), body.get("gpio")
+        if kind not in ("relay", "feeder") or gpio not in (13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33):
+            raise ApiError(422, "validation_failed", "type must be relay or feeder, on an output pin")
+        doc = (self.nvs or {}).get("doc", {})
+        used = [x["gpio"] for x in doc.get("relays", []) + doc.get("sensors", [])]
+        if kind == "relay" and doc.get("feeder"): used.append(doc["feeder"]["gpio"])
+        if gpio in used: raise ApiError(409, "pin_in_use", f"GPIO {gpio} is already in use; use that item's own test")
+        return {"testing": True}
+
     # -- API operations -----------------------------------------------------------------------------------------------
     def info(self):
         return {"id": self.id, "mac": "24:6F:28:00:00:01", "fw": "3.0.0-sim", "schema": 1, "api": 1, "capabilities": ["relays", "ds18b20", "tds", "history", "ws"],
@@ -207,6 +217,10 @@ def create_app(token="tok", device_id="tank1", start_utc=None, autorun=False, sp
         try: doc = await request.json()
         except ValueError: raise ApiError(400, "bad_json", "body is not JSON")
         with dev.lock: return dev.put_config(doc)
+    @app.post(f"{B}/test")
+    async def pintest(request: Request):
+        body = await request.json()
+        with dev.lock: return dev.pintest(body)
     @app.post(f"{B}/feeder")
     def feeder():
         with dev.lock: return dev.feed()

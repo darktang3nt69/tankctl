@@ -19,7 +19,7 @@ it('feeds with one tap', async () => {
 it('shows what is off while running, and finishes it', async () => {
   api.care.mockResolvedValue({ ...base, active: { kind: 'maintenance', relays: ['pump'], until: Date.now() / 1000 + 90 } })
   show(<CareBar id="t1" disabled={false} />)
-  expect(await screen.findByRole('status')).toHaveTextContent('Maintenance: pump off, back in 1:')
+  expect(await screen.findByRole('status')).toHaveTextContent('Maintenance: pump off, feeding paused, back in 1:')
   fireEvent.click(screen.getByRole('button', { name: 'Finish maintenance' }))
   await waitFor(() => expect(api.stopCare).toHaveBeenCalledWith('t1'))
 })

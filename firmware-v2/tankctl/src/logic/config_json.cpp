@@ -71,10 +71,7 @@ const char* const CONTACTS[] = {"NO", "NC"};
 const char* const MODES[] = {"auto", "manual"};
 const uint8_t OUTPUT_PINS[] = {13, 14, 16, 17, 18, 19, 25, 26, 27, 32, 33};
 
-bool output_pin(JsonVariantConst gpio) {
-  for (uint8_t allowed : OUTPUT_PINS) if (gpio.is<int>() && gpio.as<int>() == allowed) return true;
-  return false;
-}
+bool output_pin(JsonVariantConst gpio);
 
 void relay(V& v, JsonObjectConst r, int i, DeviceCfg& out) {
   tankctl::RelaySpec& s = out.core.relays[i];
@@ -162,18 +159,32 @@ void sensor(V& v, JsonObjectConst o, int i, DeviceCfg& out) {
 
 void feeder(V& v, JsonVariantConst f, DeviceCfg& out) {
   JsonObjectConst o = f;
-  if (o.isNull() || !only(o, "gpio angle portions")) { v.fail("type", "/feeder"); return; }
+  if (o.isNull() || !only(o, "gpio start angle portions")) { v.fail("type", "/feeder"); return; }
   if (!output_pin(o["gpio"])) v.fail("pin_not_allowed", "/feeder/gpio");
   if (!int_in(o["angle"], 1, 180)) v.fail("range", "/feeder/angle");
   if (!int_in(o["portions"], 1, 5)) v.fail("range", "/feeder/portions");
-  out.feeder = {(uint8_t)(o["gpio"] | 0), (uint8_t)(o["angle"] | 0), (uint8_t)(o["portions"] | 0)};
+  if (!o["start"].isUnbound() && (!int_in(o["start"], 0, 179) || (o["start"] | 0) + (o["angle"] | 0) > 180)) v.fail("range", "/feeder/start");
+  out.feeder = {(uint8_t)(o["gpio"] | 0), (uint8_t)(o["angle"] | 0), (uint8_t)(o["portions"] | 0), (uint8_t)(o["start"] | 0)};
   bool clash = false;
   for (int i = 0; i < out.core.n_relays; i++) clash |= out.core.relays[i].gpio == out.feeder.gpio;
   for (int i = 0; i < out.core.n_sensors; i++) clash |= out.core.sensors[i].gpio == out.feeder.gpio;
   if (clash) v.fail("dup_gpio", "/feeder/gpio");
 }
 
+bool output_pin(JsonVariantConst gpio) { return gpio.is<int>() && is_output_pin(gpio.as<int>()); }
+
 }  // namespace
+
+bool is_output_pin(int gpio) {
+  for (uint8_t allowed : OUTPUT_PINS) if (gpio == allowed) return true;
+  return false;
+}
+
+bool pin_in_use(const DeviceCfg& c, int gpio, bool for_feeder) {
+  for (int i = 0; i < c.core.n_relays; i++) if (c.core.relays[i].gpio == gpio) return true;
+  for (int i = 0; i < c.core.n_sensors; i++) if (c.core.sensors[i].gpio == gpio) return true;
+  return !for_feeder && c.feeder.gpio && c.feeder.gpio == gpio;
+}
 
 bool parse_config(const char* json, size_t len, DeviceCfg& out, Errors& err) {
   out = DeviceCfg{};

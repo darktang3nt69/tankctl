@@ -9,7 +9,7 @@ namespace tc {
 struct Pin { char name[17]; uint8_t gpio, active_high, nc, fail_safe_on, kind; uint32_t ceiling_s; };
 struct PinTable { uint8_t n; Pin p[8]; };          // stored on its own in NVS so boot can drive fail-safe before JSON parsing
 
-struct Feeder { uint8_t gpio /*0 = none fitted*/, angle, portions; };
+struct Feeder { uint8_t gpio /*0 = none fitted*/, angle, portions, start /*resting position, degrees*/; };
 
 struct DeviceCfg {
   uint32_t rev;
@@ -27,6 +27,10 @@ struct Errors { int n; FieldError e[8]; };
 
 // True if valid. On false, `err` says why (JSON pointers like the hub's).
 bool parse_config(const char* json, size_t len, DeviceCfg& out, Errors& err);
+
+bool is_output_pin(int gpio);
+// True if the applied config drives or reads `gpio`; a feeder test may use the feeder's own pin.
+bool pin_in_use(const DeviceCfg& c, int gpio, bool for_feeder);
 
 // --- relay output stage (02 §3) ---
 inline bool pin_level(bool logical_on, const Pin& p) { return (logical_on != (bool)p.nc) ? p.active_high : !p.active_high; }

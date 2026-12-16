@@ -82,6 +82,11 @@ inline bool next_output(bool want, bool current, bool seen, uint64_t since_chang
   return since_change_ms >= hold ? want : current;
 }
 
+// An event stamped before the clock was set gets its real time once the clock is good.
+inline int64_t event_time(int64_t stamped, int64_t now, uint64_t ms_ago, int64_t build_utc) {
+  return stamped < build_utc && now >= build_utc ? now - (int64_t)(ms_ago / 1000) : stamped;
+}
+
 // Feeding again within 10 s is refused, so a repeated request cannot empty the hopper.
 inline bool feed_allowed(uint64_t now_ms, uint64_t last_ms /*0 = never*/) { return !last_ms || now_ms - last_ms >= 10000; }
 

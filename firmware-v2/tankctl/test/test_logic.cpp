@@ -156,6 +156,24 @@ int main(int argc, char** argv) {
     CHECK(cfg.min_on_s[0] == 90 && cfg.min_off_s[0] == 30 && cfg.min_on_s[1] == 0);
   }
 
+  // ---- events recorded before the clock was set are dated afterwards from the uptime ----
+  CHECK(tc::event_time(4, 2000000000, 30000, 1700000000) == 1999999970);
+  CHECK(tc::event_time(1999999000, 2000000000, 30000, 1700000000) == 1999999000);     // already good
+  CHECK(tc::event_time(4, 34, 30000, 1700000000) == 4);                              // still no clock
+
+  {   // feeder start position, and which pins a test may drive
+    std::string s = fixture("config.valid.starter.json");
+    const size_t at = s.find("\"sensors\"");
+    s.insert(at, "\"feeder\": {\"gpio\": 25, \"start\": 20, \"angle\": 90, \"portions\": 2}, ");
+    CHECK(parse(s));
+    CHECK(cfg.feeder.start == 20 && cfg.feeder.angle == 90);
+    CHECK(tc::pin_in_use(cfg, 26, false) && tc::pin_in_use(cfg, 25, false) && !tc::pin_in_use(cfg, 14, false));
+    CHECK(!tc::pin_in_use(cfg, 25, true) && tc::pin_in_use(cfg, 26, true));        // the feeder's own pin may be tried as a feeder
+    s.replace(s.find("\"start\": 20"), 11, "\"start\": 99");
+    CHECK(!parse(s));                                                             // 99 + 90 is past the end of the servo
+    CHECK(tc::is_output_pin(26) && !tc::is_output_pin(5) && !tc::is_output_pin(34));
+  }
+
   // ---- canonical JSON ----
   auto canon = [](const std::string& s) { return tc::canonical(s.data(), s.size(), "rev"); };
   CHECK(canon("{ \"b\": 1.50, \"rev\": 3, \"a\": [0.0, {\"d\": null, \"c\": true}] }") == "{\"a\":[0.0,{\"c\":true,\"d\":null}],\"b\":1.50}");

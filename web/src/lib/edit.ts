@@ -6,7 +6,9 @@ export type RelayDoc = {
   mode: 'auto' | 'manual'; schedule: { windows: Window[] } | null
 }
 export type SensorDoc = { id: string; kind: string; gpio: number }
-export type FeederDoc = { gpio: number; angle: number; portions: number }
+export type FeederDoc = { gpio: number; angle: number; portions: number; start?: number }
+/** Wiring to try on the device before it is saved (04 "trying a pin"). */
+export type PinTest = { type: 'relay'; gpio: number; coil_active: string; contact: string } | ({ type: 'feeder' } & FeederDoc)
 export type ConfigDoc = { schema?: number; feeder?: FeederDoc; device: { id?: string; tz: string }; relays: RelayDoc[]; sensors?: SensorDoc[]; ack?: { generic_unbounded?: boolean } }
 
 // mirrors contract/config.schema.json and the core's hard_limit_s
@@ -37,7 +39,8 @@ export function longestOnMin(ws: Window[]): number {
 
 export const feederProblems = (f: FeederDoc) => [
   ...(Number.isInteger(f.angle) && f.angle >= 1 && f.angle <= 180 ? [] : ['Rotation must be 1 to 180 degrees.']),
-  ...(Number.isInteger(f.portions) && f.portions >= 1 && f.portions <= 5 ? [] : ['Portions must be 1 to 5.']),
+  ...(Number.isInteger(f.portions) && f.portions >= 1 && f.portions <= 5 ? [] : ['Swings per feed must be 1 to 5.']),
+  ...((f.start ?? 0) >= 0 && (f.angle > 180 || (f.start ?? 0) + f.angle <= 180) ? [] : ['Start position plus rotation must stay within 180 degrees.']),
 ]
 
 // mirrors contract/config.schema.json; the temperature probe's pin is fixed there
