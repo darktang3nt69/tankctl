@@ -1,8 +1,9 @@
+import { PageHeader } from '@/components/Water'
 import { Button } from '@/components/ui/button'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useLocation, Link } from 'react-router-dom'
-import { BellRing, Database, Info, KeyRound, Monitor, Server, Cpu } from 'lucide-react'
+import { BellRing, Database, Info, KeyRound, Monitor, Server, Cpu, Settings2 } from 'lucide-react'
 import { Loading } from '@/components/bits'
 import { AboutCard, DataCard, DisplayCard, PasswordForm, Section, SignOutAll, TanksCard, TimingForm, TokensCard } from '@/components/settings'
 import { api } from '@/lib/api'
@@ -19,7 +20,7 @@ export function Settings() {
   if (s.error && !s.data) return <p role="alert" className="text-destructive">Could not load settings: {s.error.message}</p>
   return (
     <div className="flex max-w-2xl flex-col gap-8">
-      <div><h1 className="text-2xl font-semibold">Settings</h1><p className="text-sm text-muted-foreground">Your account, your tanks, and how the hub behaves.</p></div>
+      <PageHeader Icon={Settings2} title="Settings">Your account, your tanks, and how the hub behaves.</PageHeader>
       <nav aria-label="Sections" className="sticky top-16 z-10 -mx-4 flex gap-1 overflow-x-auto border-b bg-background px-4 py-2">
         {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">{label}</a>)}
       </nav>

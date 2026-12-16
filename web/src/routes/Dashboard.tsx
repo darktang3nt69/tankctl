@@ -1,13 +1,14 @@
 import { usePrefs } from '@/lib/prefs'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Database, Plus, XOctagon } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Database, Plus, XOctagon, Fish } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AddTank } from '@/components/AddTank'
 import { Loading, readings } from '@/components/bits'
 import { RELAY_ICON } from '@/components/icons'
 import { StaleNote, StatusBadge } from '@/components/StatusBadge'
-import { Water } from '@/components/Water'
+import { PageHeader, Water } from '@/components/Water'
+import { Activity } from '@/components/Activity'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { api } from '@/lib/api'
@@ -101,14 +102,12 @@ export function Dashboard() {
   const nudge = tanks.length > 0 && !(showSetup && lastDownload() == null) ? backupNudge(about.data, lastDownload(), Date.now() / 1000) : null     // the checklist already asks for a first download
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Overview</h1>
-        {(tanks.length > 0 || !showSetup) && <Button variant="outline" onClick={() => setAdding(true)}><Plus aria-hidden />Add tank</Button>}
-      </div>
+      <PageHeader Icon={Fish} title="Overview" actions={(tanks.length > 0 || !showSetup) ? <Button variant="outline" onClick={() => setAdding(true)}><Plus aria-hidden />Add tank</Button> : undefined} />
       {tanks.length > 0 && v && <Verdict v={v} />}
       {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings#data" className="font-medium underline underline-offset-4">Back up</Link></p>}
       {showSetup && <Setup steps={steps} onAdd={() => setAdding(true)} onSkip={() => { localStorage.setItem(SKIP, '1'); setSkipped(true) }} />}
       {tanks.length > 0 && <ul className={cn('enter-list grid gap-5', tanks.length > 1 && 'md:grid-cols-2')}>{tanks.map((t) => <li key={t.id}><TankCard t={t} /></li>)}</ul>}
+      {tanks.length === 1 && <Activity id={tanks[0].id} />}
       <AddTank open={adding} onClose={() => setAdding(false)} />
     </div>
   )

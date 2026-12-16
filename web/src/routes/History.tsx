@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/Water'
 import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
 import { useQuery } from '@tanstack/react-query'
 import { useParams, useSearchParams } from 'react-router-dom'
@@ -6,7 +7,7 @@ import { fitted, Loading } from '@/components/bits'
 import { api } from '@/lib/api'
 import { tempLimits } from '@/lib/band'
 import { RANGES, chartModel, customRange, toCsv, type RangeId } from '@/lib/chart'
-import { Download } from 'lucide-react'
+import { Download, LineChart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -35,10 +36,7 @@ export function History() {
   const opt = { from: picked?.from ?? now - r.secs, to: picked?.to ?? now, step: r.step, w: 300, h: 100, notes: (notes.data?.events ?? []).map((e) => Date.parse(e.t) / 1000), marks: (fired.data?.events ?? []).map((e) => Date.parse(e.t) / 1000) }
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold">History</h1>
-        <p className="text-sm text-muted-foreground">{tank.data?.name ?? id}, averaged over {Math.round(r.step / 60)} minutes.</p>
-      </div>
+      <PageHeader Icon={LineChart} title="History">{tank.data?.name ?? id}, averaged over {Math.round(r.step / 60)} minutes.</PageHeader>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <RangePicker value={range} onChange={setRange} />
         <Button variant="outline" size="lg" disabled={!q.data.samples.length} onClick={() => download(`${id}-${iso(new Date())}.csv`, toCsv(q.data.samples, prefs.unit))}><Download aria-hidden />Download CSV</Button>

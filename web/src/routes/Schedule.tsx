@@ -1,3 +1,5 @@
+import { CalendarClock } from 'lucide-react'
+import { PageHeader } from '@/components/Water'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -34,10 +36,7 @@ export function Schedule() {
   const error = save.error as ApiError | null
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Schedule and pins</h1>
-        {intent && <p className="text-sm text-muted-foreground">Times are in the tank's own time zone ({intent.doc.device.tz}). Settings revision {intent.rev}.</p>}
-      </div>
+      <PageHeader Icon={CalendarClock} title="Schedule and pins">{intent && `Times are in the tank's own time zone (${intent.doc.device.tz}). Settings revision ${intent.rev}.`}</PageHeader>
       {error && (
         <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
           <p>{error.message}</p>

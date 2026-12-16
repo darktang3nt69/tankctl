@@ -1,3 +1,4 @@
+import type { Waves } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import { relayKind } from '@/lib/present'
 import type { Relay } from '@/lib/status'
@@ -19,5 +20,21 @@ export function Water({ relays, still, className, children }: { relays?: Record<
       ))}
       {children}
     </div>
+  )
+}
+
+/** The top of every page: a strip of calm water with the page's name. */
+export function PageHeader({ Icon, title, children, actions }: { Icon: typeof Waves; title: string; children?: ReactNode; actions?: ReactNode }) {
+  return (
+    <Water className="rounded-2xl p-5 pb-9 shadow-surface">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/12 ring-1 ring-white/20"><Icon className="size-6" aria-hidden /></span>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-semibold">{title}</h1>
+          {children && <p className="text-sm text-sky-100/80">{children}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap gap-2 text-foreground *:bg-card! *:shadow-md">{actions}</div>}
+      </div>
+    </Water>
   )
 }

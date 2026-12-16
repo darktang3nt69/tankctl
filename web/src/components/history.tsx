@@ -33,7 +33,7 @@ export function SeriesChart({ title, unit, model, secs = 86_400, limitLabels = [
     setIdx(p ? pts.indexOf(p) : null)
   }
   return (
-    <section className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10" aria-label={title}>
+    <section className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-surface ring-1 ring-foreground/10" aria-label={title}>
       <h2 className="text-lg font-semibold">{title}</h2>
       {!model ? <p className="text-sm text-muted-foreground">No readings in this period yet.</p> : (
         <>
@@ -47,6 +47,8 @@ export function SeriesChart({ title, unit, model, secs = 86_400, limitLabels = [
                 {model.marks.map((x) => <line key={`m${x}`} x1={x} x2={x} y1={0} y2={100} className="stroke-destructive" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />)}
                 {model.notes.map((x) => <line key={`n${x}`} x1={x} x2={x} y1={80} y2={100} className="stroke-success" strokeWidth="2" vectorEffect="non-scaling-stroke" />)}
                 {model.lines.map((l, i) => <line key={`l${i}`} x1={0} x2={300} y1={l.y} y2={l.y} className="stroke-warning" strokeWidth="1" strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />)}
+                <defs><linearGradient id={`fill-${title.replace(/\W/g, '')}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity="0.35" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
+                {model.paths.map((d) => { const n = d.match(/[\d.]+/g)!; return <path key={`a${d}`} d={`${d} L${n[n.length - 2]},100 L${n[0]},100 Z`} fill={`url(#fill-${title.replace(/\W/g, '')})`} stroke="none" /> })}
                 {model.paths.map((d) => <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth="1.75" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
               </svg>
               {at && (
