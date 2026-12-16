@@ -23,6 +23,12 @@ it('shows what is off while running, and finishes it', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Finish maintenance' }))
   await waitFor(() => expect(api.stopCare).toHaveBeenCalledWith('t1'))
 })
+it('reads sensibly when nothing needed switching off', async () => {
+  cleanup()
+  api.care.mockResolvedValue({ ...base, active: { kind: 'feed', relays: [], fed: true, until: Date.now() / 1000 + 90 } })
+  show(<CareBar id="t1" disabled={false} />)
+  expect(await screen.findByRole('status')).toHaveTextContent('Feeding: food dispensed, ends in 1:')
+})
 it('saves the chosen relays and a weekly reminder', async () => {
   show(<CareSettings id="t1" care={base} relays={['light', 'pump']} />)
   fireEvent.click(screen.getByLabelText('Remind me on a schedule'))

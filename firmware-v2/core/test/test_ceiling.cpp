@@ -6,6 +6,7 @@ using namespace tankctl;
 int main() {
   // C3: hard limits clamp config; null (0) falls back to the hard limit; pump may be unbounded
   CHECK(effective_ceiling_s(Kind::Light, 0) == 57600);
+  CHECK(effective_ceiling_s(Kind::Light, kNoCeiling) == 0);      // the pin table's way of saying "this one stays on"
   CHECK(effective_ceiling_s(Kind::Light, 90000) == 57600);
   CHECK(effective_ceiling_s(Kind::Light, 3600) == 3600);
   CHECK(effective_ceiling_s(Kind::Co2, 0) == 28800);

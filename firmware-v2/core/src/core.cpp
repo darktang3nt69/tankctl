@@ -71,7 +71,7 @@ void Core::tick(const TickIn& in) {
     const RelayCfg rc{sp.default_on, sp.fail_safe_on, sp.manual, sp.manual_on, sp.has_schedule, sp.sched};
     const RelayCtx x{r.ceil.latched, cfg_ok_, r.ov.active, r.ov.on, tt_.trusted, in.local_sod_s, in.local_dow};
     Decision d = arbitrate(rc, x);
-    if (ceiling_update(r.ceil, d.on, in.mono_ms, effective_ceiling_s(sp.kind, sp.ceiling_s))) {
+    if (ceiling_update(r.ceil, d.on, in.mono_ms, relay_ceiling_s(sp))) {
       d = {false, Reason::CutoffLatched}; push(EvType::CutoffTripped, i, false, 0);
     }
     r.st = {d.on, d.reason, r.ceil.latched, r.ov.active};

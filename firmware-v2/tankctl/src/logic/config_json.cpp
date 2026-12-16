@@ -125,7 +125,8 @@ void relay(V& v, JsonObjectConst r, int i, DeviceCfg& out) {
     }
   }
   p.gpio = s.gpio; p.active_high = level == 1; p.nc = contact == 1; p.fail_safe_on = s.fail_safe_on;
-  p.kind = (uint8_t)s.kind; p.ceiling_s = s.ceiling_s;
+  p.kind = (uint8_t)s.kind;
+  const uint32_t limit = tankctl::relay_ceiling_s(s); p.ceiling_s = limit ? limit : tankctl::kNoCeiling;
 }
 
 void sensor(V& v, JsonObjectConst o, int i, DeviceCfg& out) {

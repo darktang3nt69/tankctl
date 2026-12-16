@@ -106,7 +106,7 @@ function RelayEditor({ relay, problems, test, onChange }: { relay: RelayDoc; pro
         </Button>
 
         <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          Auto-off after (hours, up to {maxLimitHours(relay.kind)}). The device switches this off after this long, even if the schedule says on.{relay.kind === 'pump' && ' Leave empty for no limit.'}
+          Auto-off after (hours, up to {maxLimitHours(relay.kind)}). The device switches this off after this long, even if the schedule says on.{relay.kind === 'pump' && ' Leave empty for no limit.'}{relay.kind === 'light' && ' A light set to Always on is not cut off at 16 hours.'}
           <Input type="number" inputMode="decimal" min="0.5" step="0.5" max={maxLimitHours(relay.kind)} className="h-11 w-32 font-mono text-foreground" aria-label={`${name} auto-off in hours`}
             value={relay.ceiling_s == null ? '' : relay.ceiling_s / 3600} onChange={(e) => onChange({ ...relay, ceiling_s: e.target.value === '' ? null : Math.round(Number(e.target.value) * 3600) })} />
         </label>

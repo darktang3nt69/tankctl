@@ -279,7 +279,7 @@ void relay_json(int i, JsonObject o) {
   o["latched"] = out_latched[i];
   const uint32_t on_for = out_on[i] ? (now - on_since[i]) / 1000 : 0;
   o["on_for_s"] = on_for;
-  const uint32_t ceiling = effective_ceiling_s(s.kind, s.ceiling_s);
+  const uint32_t ceiling = relay_ceiling_s(s);
   if (ceiling) o["ceiling_s"] = ceiling; else o["ceiling_s"] = nullptr;
   if (ceiling && out_on[i]) o["ceiling_remaining_s"] = ceiling > on_for ? ceiling - on_for : 0;
   else o["ceiling_remaining_s"] = nullptr;
@@ -309,7 +309,7 @@ static void collect() {
         d["state"] = e[k].on ? "on" : "off"; d["ttl_s"] = ov_meta[i].ttl_s; d["source"] = (const char*)ov_meta[i].source;
         emit_event("override_started", d); break;
       case EvType::OverrideEnded: d["reason"] = e[k].reason ? "cancelled" : "expired"; emit_event("override_ended", d); break;
-      case EvType::CutoffTripped: d["source"] = "core"; d["ceiling_s"] = effective_ceiling_s(g_cfg.core.relays[i].kind, g_cfg.core.relays[i].ceiling_s); emit_event("cutoff_tripped", d); break;
+      case EvType::CutoffTripped: d["source"] = "core"; d["ceiling_s"] = relay_ceiling_s(g_cfg.core.relays[i]); emit_event("cutoff_tripped", d); break;
       case EvType::CutoffRearmed: cut_latch &= ~(1u << i); cut_restart |= 1u << i; emit_event("cutoff_rearmed", d); break;
       case EvType::TimeTrusted: d["source"] = sntp_fresh() ? "sntp" : manual_time ? "manual" : "rtc"; emit_event("time_trusted", d); break;
       case EvType::TimeUntrusted: emit_event("time_untrusted", d); break;

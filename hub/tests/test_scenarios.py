@@ -48,14 +48,13 @@ class Day(unittest.TestCase):
         self.assertEqual(self.care("start", kind="feed").status_code, 409)
         self.care("stop"); self.assertTrue(self.pump()["on"])
 
-    @unittest.expectedFailure
     def test_feeding_does_not_shorten_a_pump_off_i_set_by_hand(self):
         self.hub.post("/api/v1/tanks/tank1/relays/pump/override", json={"state": "off", "ttl_s": 3600})
         self.assertFalse(self.pump()["on"])
         self.care("start", kind="feed")
         self.assertGreater(self.pump()["override"]["remaining_s"], 3000, "the hour off became the 10 minute feeding pause")
+        self.care("stop"); self.assertFalse(self.pump()["on"], "ending the feeding must not undo my own off")
 
-    @unittest.expectedFailure
     def test_a_second_time_inside_the_pump_pause_is_not_silently_lost(self):
         self.times(self.slot, self.slot + 300)
         self.tick(self.slot + 5); self.fed(1)
@@ -63,7 +62,12 @@ class Day(unittest.TestCase):
         self.tick(min(self.slot + 305, a["until"] - 1))
         self.assertEqual(self.count("fed") + self.count("feed_missed"), 2)
 
-    @unittest.expectedFailure
+    def test_a_tap_on_feed_just_before_a_set_time_counts_as_that_feeding(self):
+        self.times(self.slot); self.care("start", kind="feed")
+        until = self.hub.app.state.hub.store.care("tank1")["active"]["until"]
+        self.tick(min(self.slot + 5, until - 1))
+        self.assertEqual((self.count("fed"), self.count("feed_missed")), (1, 0))
+
     def test_a_feeding_missed_while_the_hub_was_down_all_night_is_recorded(self):
         self.times(self.slot); self.tick(self.slot + 7 * 3600)
         self.assertEqual(self.count("feed_missed"), 1)

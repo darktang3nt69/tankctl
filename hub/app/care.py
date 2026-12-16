@@ -99,26 +99,30 @@ def register(app, hub, B, conn_or_404, err):
         if feeding(clean["feed"]) != feeding(d["feed"]): d["feed_since"] = time.time()                           # a time set just now never fires for earlier today
         st.set_care(id, {**d, **clean}); return view(id)
 
-    async def run(c, id, kind, source):
-        """Start a window. Returns the error response, or None when it is running."""
+    async def run(c, id, kind, source, again=False):
+        """Start a window. Returns the error response, or None when it is running. again: a second set time inside a running feed."""
         async with c.lock:
             d = load(id); a = d["active"]
             if a and a["until"] > time.time() and a["kind"] != kind: return err(409, "busy", f"{a['kind']} is still running; finish it first")
             cfg, run_id = d[kind], uuid.uuid4().hex[:8]
             done = []
+            try: relays = (await c.call("GET", "/state")).json().get("relays", {})       # asked now: a hand switch just made must count
+            except Exception: return err(503, "device_unreachable", f"{id} is {c.status}")
             for r in cfg["relays"]:
+                o = relays.get(r, {}).get("override")
+                if o and o.get("state") == "off" and o.get("remaining_s", 0) > cfg["minutes"] * 60: continue     # already off for longer: leave it alone
                 try: res = await c.call("POST", f"/relays/{r}/override", json={"state": "off", "ttl_s": cfg["minutes"] * 60, "id": f"{kind}-{run_id}-{r}"})
                 except Exception: await cancel(c, done); return err(503, "device_unreachable", f"{id} is {c.status}")
                 if res.status_code >= 400:
                     await cancel(c, done); return JSONResponse(res.json(), status_code=res.status_code)
                 done.append(r)
             fed = None                                                             # None: no feeder on this tank
-            if kind == "feed" and not (a and a["until"] > time.time()):             # once per feeding, not on a repeated tap
+            if kind == "feed" and (again or not (a and a["until"] > time.time())):   # once per feeding, not on a repeated tap
                 try:
                     code = (await c.call("POST", "/feeder")).status_code
                     if code != 404: fed = code < 300
                 except Exception: fed = False
-            d["active"] = {"kind": kind, "until": int(time.time()) + cfg["minutes"] * 60, "relays": done, "fed": fed}; st.set_care(id, d)
+            d["active"] = {"kind": kind, "until": int(time.time()) + cfg["minutes"] * 60, "relays": done, "fed": fed, "auto": source == "hub"}; st.set_care(id, d)
             if kind == "maintenance": hub.engine.maint.add(id)                    # water changes upset the readings; do not page anyone for that
             st.add_event(id, 0, None, now_iso(), "care_started", {"kind": kind, "relays": done, "minutes": cfg["minutes"]}, source)
         hub.bus.publish(id, "care", {"active": d["active"]})
@@ -137,7 +141,7 @@ def register(app, hub, B, conn_or_404, err):
     def missed(t, reason): tell(t, "feed_missed", "Feeding missed", f"A feeding was missed: {reason}.", {"reason": reason})
 
     async def auto_feed(c, t):
-        failed = await run(c, t["id"], "feed", "hub")
+        failed = await run(c, t["id"], "feed", "hub", again=True)
         a = load(t["id"])["active"]
         if failed: missed(t, "the tank did not answer" if failed.status_code == 503 else "the tank refused")
         elif not a or a.get("fed") is not True: missed(t, "the feeder did not respond")
@@ -146,13 +150,14 @@ def register(app, hub, B, conn_or_404, err):
         a = d["active"]; marks = d.get("fed_slots", {})
         for hhmm in d["feed"].get("times", []):
             slot = slot_before(hhmm, d["feed"].get("utc_offset_min", 0), now)
-            if marks.get(hhmm) == slot or slot < d.get("feed_since", 0) or now - slot >= LATE_S: continue
+            if marks.get(hhmm) == slot or slot < d.get("feed_since", 0): continue
             c = hub.conns.get(t["id"]); late = now - slot >= FEED_GRACE_S
             if not late and not (a and a["until"] > now) and not (c and c.status in ("online", "degraded")): continue      # may still come back in time
             d["fed_slots"] = marks = {**marks, hhmm: slot}; st.set_care(t["id"], d)                                      # marked before trying: never twice
-            if a and a["until"] > now and a["kind"] == "feed": continue                                                  # someone is feeding right now
-            if a and a["until"] > now: missed(t, "maintenance was running")
-            elif late: missed(t, "the tank or the hub was not reachable in time")
+            running = a["kind"] if a and a["until"] > now else None
+            if running == "feed" and not a.get("auto"): continue                                                         # someone just fed by hand
+            if late: missed(t, "the tank or the hub was not reachable in time")
+            elif running == "maintenance": missed(t, "maintenance was running")
             else:
                 task = asyncio.create_task(auto_feed(c, t)); hub.tasks.add(task); task.add_done_callback(hub.tasks.discard)
 

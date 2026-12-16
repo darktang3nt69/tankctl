@@ -12,6 +12,7 @@ uint32_t hard_limit_s(Kind k) {
 }
 
 uint32_t effective_ceiling_s(Kind k, uint32_t cfg) {
+  if (cfg == kNoCeiling) return 0;
   const uint32_t hard = hard_limit_s(k);
   if (cfg == 0) return hard;
   return (hard && hard < cfg) ? hard : cfg;

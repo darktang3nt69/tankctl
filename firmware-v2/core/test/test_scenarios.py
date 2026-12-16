@@ -132,10 +132,17 @@ class Day(unittest.TestCase):
     def test_pump_is_never_cut(self):
         self.boot((0, 1)); self.to(0, 1, days=3); self.assertTrue(self.on("pump"))
 
-    @unittest.expectedFailure
     def test_a_light_set_to_always_on_stays_on(self):
-        self.boot((9, 0), doc(windows=None, light={"default_state": "on"}))   # the live tank's light: no timer, "Always on"
+        self.boot((9, 0), doc(windows=None, light={"default_state": "on", "ceiling_s": 16 * H}))   # the live tank's light: no timer, "Always on"
         self.adv(17 * H)                                                      # the light's hard limit is 16 h
         self.assertTrue(self.on())
+
+    def test_an_always_on_light_still_honours_a_shorter_auto_off(self):
+        self.boot((9, 0), doc(windows=None, light={"default_state": "on", "ceiling_s": H})); self.adv(H + 5)
+        self.assertFalse(self.on())
+
+    def test_an_always_on_heater_is_still_cut(self):
+        d = doc(windows=None, light={"name": "heat", "kind": "heater", "default_state": "on", "ceiling_s": 21600})
+        self.boot((9, 0), d); self.adv(6 * H + 5); self.assertFalse(self.on("heat"))
 
 if __name__ == "__main__": unittest.main()
