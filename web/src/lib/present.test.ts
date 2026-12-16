@@ -78,3 +78,7 @@ describe('display preferences', () => {
 describe('describeEvent: notes', () => {
   it('names the kind of note and shows its text', () => expect(describeEvent({ type: 'note', data: { kind: 'water_change', text: '30%' } })).toEqual({ title: 'Water change', detail: '30%', tone: 'normal' }))
 })
+
+describe('describeEvent: address change', () => {
+  it('says where the device moved', () => expect(describeEvent({ type: 'address_changed', data: { from: 'http://a', to: 'http://b' } })).toEqual({ title: 'Device moved to a new address', detail: 'http://b', tone: 'normal' }))
+})

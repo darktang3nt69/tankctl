@@ -7,6 +7,22 @@ Base path `/api/v1`. Content-Type `application/json; charset=utf-8`. All times a
 - Hostname: `tankctl-<id>.local`; service `_tankctl._tcp` port 80; TXT: `id=<id>`, `fw=<version>`, `schema=1`, `api=1`, `enrolled=0|1`.
 - The hub also supports static addresses (`address` field) when mDNS is blocked.
 
+### Address report (device → hub)
+
+The hub runs where mDNS does not reach, so **the device reports its own address**: after WiFi connects, whenever its IP changes, and then every 5 minutes (a missed report heals itself).
+
+```
+POST {hub}/api/v1/announce
+Authorization: Bearer <device token>
+{ "id": "tank1", "ip": "192.168.2.55", "port": 80 }        // port optional, default 80
+→ 200 { "address": "http://192.168.2.55", "changed": true }
+```
+
+- The token is the one the hub already holds for this tank. An unknown tank and a wrong token both answer `401`; more than 20 failures a minute from one source answer `429`.
+- `ip` must be a private IPv4 address (not loopback or link-local), else `422`: the hub sends the token to whatever address is stored.
+- On a change the hub reconnects, records an `address_changed` event and tells open web pages.
+- **Firmware must use HTTPS and verify the hub's certificate** for this call, or the token can be read in transit.
+
 ## 2. Endpoint summary
 
 | Method | Path | Auth | Purpose |

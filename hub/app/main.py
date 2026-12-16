@@ -1,4 +1,4 @@
-import asyncio, contextlib, logging, os, pathlib, re, shutil, sqlite3, tempfile, time
+import asyncio, contextlib, hmac, ipaddress, logging, os, pathlib, re, shutil, sqlite3, tempfile, time
 from urllib.parse import urlparse
 from collections import deque
 from fastapi import WebSocket, WebSocketDisconnect
@@ -81,7 +81,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.middleware("http")
     async def guard(request: Request, call_next):
         p = request.url.path
-        if not auth_on or not p.startswith(B) or p == B + "/auth/login": return await call_next(request)
+        if not auth_on or not p.startswith(B) or p in (B + "/auth/login", B + "/announce"): return await call_next(request)     # announce checks the device's own token
         a = request.headers.get("authorization", "")
         if a.startswith("Bearer hub_"):
             if hub.store.token_ok(sha(a[7:])): request.state.user, request.state.csrf, request.state.sid = "token", None, None; return await call_next(request)
@@ -253,6 +253,35 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             hub.store.update_tank(id, **{k: b[k] for k in ("name", "address", "token") if k in b})
             if t := hub.store.tank(id): hub.conns[id] = c = Conn(hub, t); c.start()
         return view(hub.conns[id]) if id in hub.conns else err(404, "unknown_tank", f"no tank {id}")
+
+    @app.post(B + "/announce")
+    async def announce(request: Request):
+        """A device reporting its current address, proved with its own token (04 §1). The hub follows it."""
+        b, src, now = await request.json(), request.client.host if request.client else "?", time.time()
+        q = attempts.setdefault(("announce", src), deque())
+        while q and now - q[0] > 60: q.popleft()
+        if len(q) >= 20: return err(429, "rate_limited", "too many failed reports; wait a minute")
+        t, a = hub.store.tank(str(b.get("id", ""))), request.headers.get("authorization", "")
+        if not (t and a.startswith("Bearer ") and hmac.compare_digest(a[7:].encode(), t["token"].encode())):
+            q.append(now); return err(401, "unauthorized", "unknown tank or wrong token")
+        try:                                                        # the token is sent wherever this points: home-network IPv4 only
+            if not isinstance(b.get("ip"), str): raise ValueError
+            ip = ipaddress.IPv4Address(b["ip"])
+        except ValueError: return err(422, "validation_failed", "ip must be an IPv4 address")
+        if not ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_unspecified: return err(422, "validation_failed", "ip must be on the home network")
+        port = b.get("port", 80)
+        if type(port) is not int or not 0 < port < 65536: return err(422, "validation_failed", "port must be 1-65535")
+        address = f"http://{ip}" + ("" if port == 80 else f":{port}")
+        async with restoring:
+            t = hub.store.tank(t["id"])
+            if not t or t["address"] == address: return {"address": address, "changed": False}
+            old = hub.conns.pop(t["id"], None)
+            if old: await old.stop()
+            hub.store.update_tank(t["id"], address=address)
+            hub.store.add_event(t["id"], 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "address_changed", {"from": t["address"], "to": address}, "hub")
+            hub.conns[t["id"]] = c = Conn(hub, hub.store.tank(t["id"])); c.start()
+        hub.bus.publish(t["id"], "tank_address", {"address": address})
+        return {"address": address, "changed": True}
 
     NOTE_KINDS = ("water_change", "feeding", "filter_clean", "dosing", "other")
     @app.post(B + "/tanks/{id}/notes", status_code=201)

@@ -29,6 +29,7 @@ export function applyMessage(tanks: Tanks, m: ServerMsg): Tanks {
       for (const k of ['water_temp', 'tds']) if (d[k]) sensors[k] = { ...sensors[k], value: d[k].v, valid: d[k].valid }
       return put({ state: { ...t.state, sensors, net: d.rssi != null ? { ...t.state.net, rssi: d.rssi } : t.state.net }, last_seen: seen ?? t.last_seen })
     }
+    case 'tank_address': return put({ address: d.address })
     case 'config_pending': return put({ config: { phase: 'pending', rev: d.rev } })
     case 'config_applied':
       return put({ config: { phase: 'applied', rev: d.rev }, state: t.state && { ...t.state, config: { ...t.state.config, rev: d.rev, hash: d.hash, valid: true } } })

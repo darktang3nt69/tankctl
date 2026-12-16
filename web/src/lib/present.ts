@@ -41,6 +41,7 @@ export function describeEvent({ type, data }: { type: string; data: Record<strin
     case 'alert_fired': return out(`Alert: ${data.rule}`, String(data.message ?? ''), 'warning')
     case 'alert_resolved': return out(`Resolved: ${data.rule}`)
     case 'notify_failed': return out('Notification could not be sent', String(data.target ?? ''), 'warning')
+    case 'address_changed': return out('Device moved to a new address', String(data.to ?? ''))
     case 'note': return out(NOTE_KINDS[String(data.kind)] ?? 'Note', String(data.text ?? ''))
     default: return out(cap(type))
   }
