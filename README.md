@@ -69,4 +69,4 @@ The build command is at the top of `deploy/hub.Dockerfile`. Kubernetes manifests
 
 ## The old system
 
-The MQTT and Postgres backend (v1) has been removed. It is in git history. `firmware/` and `tankctl-web/` are its board firmware and web app and no longer have a server to talk to.
+The MQTT and Postgres version (v1) has been removed, with its firmware, web app and documents. All of it is in git history.

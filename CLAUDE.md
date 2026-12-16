@@ -9,7 +9,8 @@ TankCtl is a self-hosted water-tank controller: an ESP32 that runs its own timer
 ## Layout
 
 - `firmware-v2/core` (pure C++ rules, plus `sim/device_sim.py`), `firmware-v2/tankctl` (ESP32 sketch), `hub/`, `web/`, `contract/`, `deploy/`.
-- `firmware/`, `tankctl-web/`, `.github/agents/` and most of `docs/` outside `architecture-v2/` describe the removed v1 system. Do not build on them.
+- `docs/backlog.md` lists what was left for later.
+- The v1 system (MQTT, Postgres, its firmware and docs) is only in git history.
 
 ## Commands
 
