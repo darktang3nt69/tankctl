@@ -10,6 +10,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { FileInput } from '@/components/FileInput'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, type About, type HubSettings } from '@/lib/api'
@@ -312,7 +313,7 @@ export function RestoreCard() {
       )}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="restore-file">From a file you downloaded</Label>
-        <Input id="restore-file" type="file" accept=".db" className="h-11 w-full max-w-sm py-2" onChange={(e) => setUpload(e.target.files?.[0] ?? null)} />
+        <FileInput id="restore-file" accept=".db" className="w-full max-w-sm" onChange={(e) => setUpload(e.target.files?.[0] ?? null)} />
         {upload && upload.size > MAX_BACKUP && <p role="alert" className="text-sm text-destructive">That file is {bytes(upload.size)}. A TankCtl backup is never over 256 MB.</p>}
         <Button variant="outline" size="lg" className="w-fit" disabled={!upload || upload.size > MAX_BACKUP || go.isPending} onClick={() => upload && setAsk({ what: upload.name, run: () => api.restoreFile(upload) })}>Restore from this file</Button>
       </div>

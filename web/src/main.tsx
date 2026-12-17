@@ -1,5 +1,6 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, Cpu, Fish, LogOut, PanelLeftClose, PanelLeftOpen, Send, Settings as Gear, Waves } from 'lucide-react'
+import { MotionConfig } from 'motion/react'
 import { ThemeProvider, useTheme } from 'next-themes'
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -185,7 +186,7 @@ createRoot(document.getElementById('root')!).render(
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <ThemeColor />
       <QueryClientProvider client={qc}>
-        <BrowserRouter><App /></BrowserRouter>
+        <MotionConfig reducedMotion="user"><BrowserRouter><App /></BrowserRouter></MotionConfig>
         <Toaster position="top-center" />
       </QueryClientProvider>
     </ThemeProvider>

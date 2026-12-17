@@ -1,3 +1,4 @@
+import NumberFlow from '@number-flow/react'
 import { Check, Snowflake, Thermometer, Flame } from 'lucide-react'
 import { bandAt, type Limits } from '@/lib/band'
 import { toUnit, unitLabel, type Prefs } from '@/lib/prefs'
@@ -13,7 +14,7 @@ export function TempBand({ value, limits, unit = 'C' }: { value: number | null; 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-baseline gap-2">
-        <span className="font-mono text-5xl font-semibold tabular-nums sm:text-6xl">{value == null ? '—' : toUnit(value, unit).toFixed(1)}</span>
+        <span className="font-mono text-5xl font-semibold tabular-nums sm:text-6xl">{value == null ? '—' : <NumberFlow data-slot="number-flow" value={toUnit(value, unit)} format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }} />}</span>
         <span className="font-mono text-xl text-muted-foreground">{u}</span>
         {word && Icon && <span className={cn('ml-auto flex items-center gap-1.5 self-center text-base font-medium', tone)}><Icon className="size-5" aria-hidden />{word}</span>}
       </div>

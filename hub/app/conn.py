@@ -151,6 +151,20 @@ class Conn:
         self.state = {**s, "uptime_at": time.time()}
         if before is None or before.get("relays") != self.state.get("relays"): self.hub.bus.publish(self.id, "state", self.state)
 
+    def announce(self, type, data):
+        """Everyday activity to the notify targets: light and pump switching, feedings."""
+        if type == "relay_changed":
+            relay, state = data["relay"], "on" if data["on"] else "off"
+            why = {"schedule": ", on its timer", "override": ", switched by hand", "default": ", back to its normal setting", "fail_safe": ", its safe setting"}
+            name, message = f"{relay.capitalize()} {state}", f"The {relay} turned {state}{why.get(data.get('reason'), '')}."
+        elif type == "fed":
+            p = data.get("portions", 1)
+            name, message = "Fed", f"The feeder dropped food ({p} portion{'' if p == 1 else 's'})."
+        else: return
+        n = {"kind": "firing", "tank_id": self.id, "tank_name": self.tank["name"] or self.id, "message": message, "ts": int(time.time()),
+             "rule": {"id": 0, "name": name, "type": "relay", "severity": "info", "notify_targets": None}}
+        task = asyncio.create_task(self.hub.notifier.dispatch(n)); self.hub.tasks.add(task); task.add_done_callback(self.hub.tasks.discard)
+
     # -- ingest (06 §4) -------------------------------------------------------------------------------------------
     async def on_frame(self, m):
         t, d, st = m["type"], m.get("data", {}), self.hub.store
@@ -162,6 +176,7 @@ class Conn:
         elif t == "relay" and self.state: self.state.setdefault("relays", {})[d["name"]] = {k: v for k, v in d.items() if k != "name"}
         elif t == "event":
             st.add_event(self.id, m["boot_id"], d["seq"], d["t"], d["type"], d["data"], "device")
+            self.announce(d["type"], d["data"])     # live events only: history fetched after an outage is not replayed to the phone
             await self.refresh_state()      # deltas only carry on/off changes: not the clock, a new countdown or a new auto-off
             self.hub.bus.publish(self.id, t, d)
         elif t == "sample":

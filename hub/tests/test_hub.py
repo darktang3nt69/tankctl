@@ -177,6 +177,23 @@ class Hub(unittest.TestCase):
         self.assertEqual(len(seqs), len(set(seqs)))                                          # dedup by (boot_id, seq)
         wait(lambda: self.hub.get("/api/v1/tanks/tank1/history").json()["samples"], "ws sample")
 
+    def test_light_pump_and_feeding_send_a_message(self):
+        self.online(); sent = []
+        async def grab(n): sent.append((n["rule"]["name"], n["message"]))
+        self.hub.app.state.hub.notifier.dispatch = grab
+        c = self.hub.app.state.hub.conns["tank1"]
+        wait(lambda: c.streaming, "live socket"); time.sleep(0.2); sent.clear()
+        def event(seq, type, data):
+            self.hub.portal.call(c.on_frame, {"type": "event", "boot_id": 7, "data": {"seq": seq, "t": "2026-12-16T08:30:00Z", "type": type, "data": data}})
+        event(901, "relay_changed", {"relay": "light", "on": True, "reason": "schedule"})
+        event(902, "relay_changed", {"relay": "pump", "on": False, "reason": "override"})
+        event(903, "fed", {"angle": 90, "portions": 2})
+        event(904, "override_started", {"relay": "pump"})
+        time.sleep(0.2)
+        self.assertEqual(sent, [("Light on", "The light turned on, on its timer."),
+                                ("Pump off", "The pump turned off, switched by hand."),
+                                ("Fed", "The feeder dropped food (2 portions).")])
+
     def test_identity_mismatch_never_pushes(self):
         self.add(id="tank9"); wait(lambda: self.status("tank9") == "identity_mismatch", "mismatch")
         d = doc(); d["device"]["id"] = "tank9"

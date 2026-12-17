@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { FileInput } from '@/components/FileInput'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
@@ -37,7 +38,7 @@ export function EditTank({ tank, onClose }: { tank: { id: string; name: string; 
         <div className="flex flex-col gap-2 border-t pt-3">
           <Label htmlFor="edit-photo">Picture shown behind the tank's name</Label>
           {tank.photo && <img src={photoUrl(tank)} alt={`Current picture of ${tank.name}`} className="h-28 w-full rounded-lg object-cover" />}
-          <Input id="edit-photo" type="file" accept="image/*" disabled={photo.isPending} className="h-11" onChange={(e) => { const f = e.target.files?.[0]; if (f) photo.mutate(f); e.target.value = '' }} />
+          <FileInput id="edit-photo" accept="image/*" disabled={photo.isPending} onChange={(e) => { const f = e.target.files?.[0]; if (f) photo.mutate(f); e.target.value = '' }} />
           {tank.photo && <Button variant="outline" size="lg" className="w-fit" loading={photo.isPending} onClick={() => photo.mutate(null)}>Remove picture</Button>}
         </div>
       </DialogContent>
