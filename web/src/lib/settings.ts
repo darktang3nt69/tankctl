@@ -59,7 +59,7 @@ export function setupSteps(x: { tanks: number; targets: number; downloaded: bool
   return [
     { key: 'tank', label: 'Add your first tank', done: x.tanks > 0, to: null },
     { key: 'alerts', label: 'Get alerts on your phone', done: x.targets > 0, to: '/alerts/notifications' },
-    { key: 'backup', label: 'Download a backup', done: x.downloaded, to: '/settings#data' },
+    { key: 'backup', label: 'Download a backup', done: x.downloaded, to: '/settings/data' },
   ] as const
 }
 

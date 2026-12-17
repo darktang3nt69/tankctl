@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ThemeProvider } from 'next-themes'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Settings } from './Settings'
 
@@ -23,17 +23,20 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/api', () => ({ api }))
 
-const page = () => render(<QueryClientProvider client={new QueryClient()}><ThemeProvider attribute="class"><MemoryRouter><Settings /></MemoryRouter></ThemeProvider></QueryClientProvider>)
+const page = (section = '') => render(<QueryClientProvider client={new QueryClient()}><ThemeProvider attribute="class"><MemoryRouter initialEntries={[`/settings/${section}`]}><Routes><Route path="/settings/:section?" element={<Settings />} /></Routes></MemoryRouter></ThemeProvider></QueryClientProvider>)
 beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); vi.stubGlobal('matchMedia', () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} })) })
 
-it('shows every section', async () => {
-  page()
-  for (const h of ['Display', 'Tanks', 'Alert timing', 'Data and backup', 'Account', 'About this hub']) expect(await screen.findByRole('heading', { name: h })).toBeInTheDocument()
-  expect(screen.getByText('0.1.3')).toBeInTheDocument(); expect(screen.getByText('3.0.0')).toBeInTheDocument()
+it('gives each section its own page', async () => {
+  for (const [section, heading] of [['', 'Display'], ['tanks', 'Tanks'], ['alerts', 'Alert timing'], ['account', 'Account'], ['data', 'Data and backup'], ['about', 'About this hub']]) {
+    const view = page(section)
+    expect(await screen.findByRole('heading', { level: 2, name: heading })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
+    view.unmount()
+  }
 })
 
 it('will not send a password change that is wrong, and says why', async () => {
-  page()
+  page('account')
   const form = within(await screen.findByRole('form', { name: 'Change password' }))
   fireEvent.change(form.getByLabelText('Current password'), { target: { value: 'old-password' } })
   fireEvent.change(form.getByLabelText('New password'), { target: { value: 'abcdefgh' } })
@@ -46,7 +49,7 @@ it('will not send a password change that is wrong, and says why', async () => {
 })
 
 it('shows a new token once, and refuses a name that is taken', async () => {
-  page()
+  page('account')
   const name = await screen.findByLabelText('Name')
   fireEvent.change(name, { target: { value: 'laptop' } })
   expect(screen.getByRole('alert')).toHaveTextContent('exists already'); expect(screen.getByRole('button', { name: /Create token/ })).toBeDisabled()
@@ -58,7 +61,7 @@ it('shows a new token once, and refuses a name that is taken', async () => {
 })
 
 it('saves quiet hours only after a change', async () => {
-  page()
+  page('alerts')
   const save = (await screen.findAllByRole('button', { name: 'Save' }))[0]
   expect(save).toBeDisabled()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Quiet hours' }))
@@ -67,7 +70,7 @@ it('saves quiet hours only after a change', async () => {
 })
 
 it('asks before deleting old readings', async () => {
-  page()
+  page('data')
   fireEvent.click(await screen.findByRole('button', { name: /Delete now/ }))
   expect(api.prune).not.toHaveBeenCalled()
   const go = await screen.findByRole('button', { name: 'Yes, delete them' })
@@ -77,7 +80,7 @@ it('asks before deleting old readings', async () => {
 })
 
 it('asks before shortening how long readings are kept', async () => {
-  page()
+  page('data')
   fireEvent.change(await screen.findByLabelText(/How long to keep readings/), { target: { value: '30' } })
   expect(api.saveSettings).not.toHaveBeenCalled()
   fireEvent.click(await screen.findByRole('button', { name: 'Yes, keep less' }))
@@ -91,7 +94,7 @@ it('keeps display choices in this browser', async () => {
 })
 
 it('restores a chosen backup only after a clear warning', async () => {
-  page()
+  page('data')
   fireEvent.change(await screen.findByLabelText("From the hub's own backups"), { target: { value: 'hub-20261214.db' } })
   fireEvent.click(screen.getByRole('button', { name: 'Restore this one' }))
   expect(api.restoreNamed).not.toHaveBeenCalled()
@@ -101,7 +104,7 @@ it('restores a chosen backup only after a clear warning', async () => {
 })
 
 it('restores from an uploaded file after confirming', async () => {
-  page()
+  page('data')
   const f = new File(['x'], 'mine.db')
   fireEvent.change(await screen.findByLabelText('From a file you downloaded'), { target: { files: [f] } })
   fireEvent.click(screen.getByRole('button', { name: 'Restore from this file' }))
@@ -109,17 +112,15 @@ it('restores from an uploaded file after confirming', async () => {
   await waitFor(() => expect(api.restoreFile).toHaveBeenCalledWith(f))
 })
 
-it('lists sections with Data and backup second to last, and Backup before Restore', async () => {
-  page()
-  await screen.findByRole('heading', { name: 'Display' })
-  const h2 = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-  expect(h2).toEqual(['Display', 'Tanks', 'Firmware', 'Alert timing', 'Account', 'Data and backup', 'About this hub'])
+it('puts Backup before Restore', async () => {
+  page('data')
+  await screen.findByRole('heading', { name: 'Data and backup' })
   const h3 = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
   expect(h3.indexOf('Backup')).toBeGreaterThan(-1); expect(h3.indexOf('Backup')).toBeLessThan(h3.indexOf('Restore'))
 })
 
 it('tells the browser the password form belongs to the signed-in user, and separates old from new', async () => {
-  page()
+  page('account')
   const form = within(await screen.findByRole('form', { name: 'Change password' }))
   expect(form.getByText('Confirm it is you')).toBeInTheDocument(); expect(form.getByText('Choose a new password')).toBeInTheDocument()
   expect(form.getByLabelText('Current password')).toHaveAttribute('autocomplete', 'current-password')
@@ -130,13 +131,13 @@ it('lets you restart a degraded tank but not an unreachable one', async () => {
   api.tanks.mockResolvedValueOnce({ tanks: [
     { id: 'a', name: 'Alpha', address: 'http://a', status: 'degraded', last_seen: Date.now() / 1000, drift: null, state: { time: { trusted: true }, config: { rev: 1, valid: true }, relays: {} } },
     { id: 'b', name: 'Beta', address: 'http://b', status: 'offline', last_seen: 1, drift: null } ] } as never)
-  page()
+  page('tanks')
   const buttons = await screen.findAllByRole('button', { name: /Restart device/ })
   expect(buttons[0]).toBeEnabled(); expect(buttons[1]).toBeDisabled()
 })
 
 it('makes you type the tank name before deleting its history', async () => {
-  page()
+  page('tanks')
   fireEvent.click(await screen.findByRole('button', { name: /^Remove$/ }))
   const del = await screen.findByRole('button', { name: 'Remove and delete its history' })
   expect(del).toBeDisabled()
@@ -144,7 +145,9 @@ it('makes you type the tank name before deleting its history', async () => {
   fireEvent.click(del); await waitFor(() => expect(api.delTank).toHaveBeenCalledWith('tank1', true))
 })
 
-it('has a jump bar to every section', async () => {
-  page(); const nav = await screen.findByRole('navigation', { name: 'Sections' })
-  expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#display', '#tanks', '#firmware', '#alerts', '#account', '#data', '#about'])
+it('links to every section page and marks the one you are on', async () => {
+  page('tanks'); const nav = await screen.findByRole('navigation', { name: 'Sections' })
+  const links = within(nav).getAllByRole('link')
+  expect(links.map((a) => a.getAttribute('href'))).toEqual(['/settings/display', '/settings/tanks', '/settings/alerts', '/settings/account', '/settings/data', '/settings/about', '/updates'])
+  expect(within(nav).getByRole('link', { name: 'Tanks' })).toHaveAttribute('aria-current', 'page')
 })

@@ -177,7 +177,7 @@ export function TanksCard() {
   return (
     <>
       {list.length === 0 && <p className="text-sm text-muted-foreground">No tanks yet.</p>}
-      <ul className="flex flex-col gap-4">
+      <ul className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {list.map((t) => {
           const c = connectivity(t, now)
           return (

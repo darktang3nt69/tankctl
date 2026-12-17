@@ -24,4 +24,6 @@ describe('titleFor', () => {
     expect(titleFor('/nope')).toBe('Not found · TankCtl')
   })
 })
-it('titles and back link for settings', () => { expect(titleFor('/settings')).toBe('Settings · TankCtl'); expect(backTarget('/settings')).toBeNull() })
+it('titles and back link for settings', () => {
+  for (const p of ['/settings', '/settings/tanks']) { expect(titleFor(p)).toBe('Settings · TankCtl'); expect(backTarget(p)).toBeNull() }
+})
