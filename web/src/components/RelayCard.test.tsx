@@ -25,6 +25,12 @@ describe('RelayCard', () => {
     expect(screen.getByText('19:00 to 21:00, Sat Sun')).toBeInTheDocument()
   })
 
+  it('says what a relay with no schedule does instead of leaving a blank', () => {
+    render(<RelayCard {...props()} plan={{ windows: null, defaultState: 'on' }} />)
+    expect(screen.getByText('Normally on, day and night')).toBeInTheDocument()
+    expect(screen.getByText('No schedule set')).toBeInTheDocument()
+  })
+
   it('override dialog says what happens at expiry and sends the command', () => {
     const p = props(); render(<RelayCard {...p} />)
     fireEvent.click(screen.getByRole('button', { name: 'Turn on' }))

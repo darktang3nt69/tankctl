@@ -62,6 +62,7 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
               {plan.windows.map((w) => <li key={`${w.on}${w.off}${w.days}`}>{`${hhmm(w.on, clockPref)} to ${hhmm(w.off, clockPref)}, ${days(w.days)}`}</li>)}
             </ul>
           )}
+          {!plan.windows?.length && <><span className="text-foreground">{plan.defaultState === 'on' ? 'Normally on, day and night' : 'Normally off'}</span><span>No schedule set</span></>}
           {next && <span>{next}</span>}
           {relay.override && <span className="flex items-center gap-1 text-foreground"><Timer className="size-4" aria-hidden />{until ? `Forced ${relay.override.state}, ${leftText(until - Date.now() / 1000)}` : `Switched ${relay.override.state} manually for ${hours(relay.override.ttl_s)}`}</span>}
           {relay.ceiling_s != null && <span>Auto-off after {hours(relay.ceiling_s)}</span>}
