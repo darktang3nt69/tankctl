@@ -55,8 +55,8 @@ export function TankTile({ t }: { t: TankView }) {
         <dl className="flex flex-wrap gap-x-5">
           {readings(t.state?.sensors, prefs.unit).map((r) => (
             <div key={r.key} className="flex items-baseline gap-1.5">
-              <dt className="self-center text-white/80"><r.Icon className="size-4" aria-hidden /><span className="sr-only">{r.short}</span></dt>
-              <dd className="font-mono text-2xl font-semibold">{r.value}<span className="ml-1 text-xs font-normal text-white/80">{r.unit}</span></dd>
+              <dt className="self-center text-sky-100/80"><r.Icon className="size-4" aria-hidden /><span className="sr-only">{r.short}</span></dt>
+              <dd className="font-mono text-2xl font-semibold">{r.value}<span className="ml-1 text-xs font-normal text-sky-100/80">{r.unit}</span></dd>
             </div>
           ))}
         </dl>

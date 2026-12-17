@@ -74,7 +74,7 @@ export function Tank() {
             {config.data && <Button asChild variant="outline"><Link to={`/tanks/${id}/schedule`}><CalendarClock aria-hidden />{config.data.intent ? 'Schedule and pins' : 'Set up this tank'}</Link></Button>}
           </div>
         </div>
-        {note && <p className="mt-2 text-sm text-white/80 first-letter:uppercase">{note}</p>}
+        {note && <p className="mt-2 text-sm text-sky-100/80 first-letter:uppercase">{note}</p>}
       </Water>
 
       {t.alerts?.map((a) => (

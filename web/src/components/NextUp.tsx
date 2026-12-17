@@ -33,7 +33,7 @@ export function NextUp({ plans, feed, now }: Props) {
   if (!events.length) return null
   const [first] = events
   return (
-    <section aria-label="Coming up" className="grid gap-4 sm:grid-cols-[2fr_3fr]">
+    <section aria-label="Coming up" className={events.length > 1 ? 'grid gap-4 sm:grid-cols-[2fr_3fr]' : 'grid gap-4'}>
       <div className="flex flex-col justify-center rounded-2xl bg-card p-5 shadow-surface">
         <p className="text-sm text-muted-foreground">{first.what} · {hhmm(first.at, style)}</p>
         <p className="text-6xl font-extrabold tracking-tight text-warning">{span(first.inMin)}</p>
