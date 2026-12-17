@@ -6,7 +6,6 @@ import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { fitted, Loading, readings, Trend } from '@/components/bits'
 import { CareBar } from '@/components/CareBar'
-import { NextUp } from '@/components/NextUp'
 import { TempBand } from '@/components/TempBand'
 import { tempLimits } from '@/lib/band'
 import { RelayCard, type RelayPlan } from '@/components/RelayCard'
@@ -38,7 +37,6 @@ export function Tank() {
   const [confirming, setConfirming] = useState(false)
   const history = useQuery({ queryKey: ['history', id], queryFn: () => api.history(id, Math.floor(Date.now() / 1000) - 86400), refetchInterval: 60_000 })
   const t = tanks.data?.[id]
-  const care = useQuery({ queryKey: ['care', id], queryFn: () => api.care(id) })
   const events = useQuery({ queryKey: ['events', id], queryFn: () => api.events(id) })
   const fail = (e: Error) => toast.error(e.message)
 
@@ -112,7 +110,6 @@ export function Tank() {
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
       <section aria-labelledby="controls" className="flex flex-col gap-4">
-        {usable && <NextUp plans={relays.map(([name]) => ({ name, windows: plan(name).windows }))} feed={care.data?.feed} now={now} />}
         <CareBar id={id} disabled={!usable} />
         <h2 id="controls" className="flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
         {!usable && !t.cached && <p className="rounded-2xl bg-warning/10 p-3 text-sm">The buttons are off because the hub cannot reach this tank. Check that the board has power and Wi-Fi.</p>}
