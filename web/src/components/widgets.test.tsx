@@ -16,3 +16,7 @@ it('shows only the facts it has', () => {
   expect(screen.getByText('2 h 0 min')).toBeInTheDocument()
   expect(screen.queryByText('Last fed')).not.toBeInTheDocument()
 })
+it('numbers the dial so it is not read as a 12 hour clock', () => {
+  render(<DayDial windows={null} always="on" dow={0} sod={9 * 3600} />)
+  for (const hour of ['0', '6', '12', '18']) expect(screen.getByText(hour)).toBeInTheDocument()
+})

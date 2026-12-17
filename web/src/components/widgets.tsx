@@ -8,20 +8,21 @@ const R = 42, C = 2 * Math.PI * R
 const arc = (from: number, to: number) => ({ strokeDasharray: `${(to - from) * C} ${C}`, strokeDashoffset: -from * C })   // fractions of a turn, from the top
 const hm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 
-/** Midnight at the top, clockwise; blue is when the schedule has it on, the dot is now. */
+/** A 24 hour dial: midnight at the top, clockwise; blue is when the schedule has it on, the dot is now. */
 export function DayDial({ windows, always, dow, sod }: { windows: Window[] | null; always: 'on' | 'off'; dow: number; sod: number }) {
   const segs: [number, number][] = windows?.length ? daySegments(windows, dow) : always === 'on' ? [[0, 1440]] : []
   const label = !windows?.length ? `Always ${always}` : segs.length ? `Today on ${segs.map(([a, b]) => `${hm(a)} to ${hm(b)}`).join(', ')}` : 'Off all day today'
   const a = (sod / 86400) * 2 * Math.PI
   return (
-    <svg role="img" aria-label={label} viewBox="0 0 100 100" className="size-24 shrink-0">
+    <svg role="img" aria-label={label} viewBox="0 0 100 100" className="size-28 shrink-0">
       <title>{label}</title>
       <g transform="rotate(-90 50 50)" fill="none" strokeWidth="9">
-        <circle cx="50" cy="50" r={R} className="stroke-muted" />
+        <circle cx="50" cy="50" r={R} className="stroke-foreground/12" />
         {segs.map(([from, to]) => <circle key={from} cx="50" cy="50" r={R} className="stroke-primary" strokeLinecap={to - from < 1440 ? 'round' : 'butt'} style={arc(from / 1440, to / 1440)} />)}
       </g>
       <circle cx={50 + R * Math.sin(a)} cy={50 - R * Math.cos(a)} r="6" className="fill-foreground stroke-card" strokeWidth="2.5" />
-      <text x="50" y="56" textAnchor="middle" className="fill-foreground font-mono text-[18px] font-semibold">{hm(Math.floor(sod / 60))}</text>
+      {[['0', 50, 23], ['6', 80, 53], ['12', 50, 83], ['18', 20, 53]].map(([hour, x, y]) => <text key={hour} x={x} y={y} textAnchor="middle" className="fill-muted-foreground font-mono text-[9px]">{hour}</text>)}
+      <text x="50" y="55" textAnchor="middle" className="fill-foreground font-mono text-[14px] font-semibold">{hm(Math.floor(sod / 60))}</text>
     </svg>
   )
 }
