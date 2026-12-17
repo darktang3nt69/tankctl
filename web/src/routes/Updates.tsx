@@ -13,6 +13,7 @@ export function Updates() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader Icon={Cpu} title="Updates">Tank firmware: what is installed, what you have uploaded, and what changed when.</PageHeader>
+      <div className="grid items-start gap-6 xl:grid-cols-2">
       <FirmwareCard />
       <section aria-labelledby="ota-history">
         <h2 id="ota-history" className="mb-3 text-lg font-semibold">Update history</h2>
@@ -30,6 +31,7 @@ export function Updates() {
           </ol>
         ) : <p className="text-sm text-muted-foreground">{history.isPending ? 'Loading…' : history.isError ? 'Could not load the history.' : 'No updates yet.'}</p>}
       </section>
+      </div>
     </div>
   )
 }

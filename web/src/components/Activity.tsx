@@ -25,7 +25,7 @@ export function Activity({ id }: { id: string }) {
       <div className="mb-3 flex items-center justify-between gap-3"><h2 id="activity" className="flex items-center gap-2 text-lg font-semibold"><HistoryIcon className="size-5 text-muted-foreground" aria-hidden />Activity</h2><Button variant="outline" onClick={() => setNoting(true)}><NotebookPen aria-hidden />Add note</Button></div>
       <AddNote tankId={id} open={noting} onClose={() => setNoting(false)} />
       {events.data?.events.length ? (
-        <div tabIndex={0} role="region" aria-label="Activity list" className="sm:max-h-[32rem] sm:overflow-y-auto sm:overscroll-contain rounded-2xl bg-card shadow-surface ring-1 ring-foreground/10 outline-none [scrollbar-width:thin] focus-visible:ring-3 focus-visible:ring-ring/60">
+        <div tabIndex={0} role="region" aria-label="Activity list" className="sm:max-h-[32rem] xl:max-h-[46rem] sm:overflow-y-auto sm:overscroll-contain rounded-2xl bg-card shadow-surface ring-1 ring-foreground/10 outline-none [scrollbar-width:thin] focus-visible:ring-3 focus-visible:ring-ring/60">
         <ol className="enter-list">
           {groupEvents(events.data.events).map(({ event: e, more }, i, all) => {
             const d = describeEvent(e), Icon = d.tone === 'critical' ? XOctagon : eventIcon(e.type, e.data), day = dayLabel(e.t, Date.now()), head = i === 0 || day !== dayLabel(all[i - 1].event.t, Date.now())

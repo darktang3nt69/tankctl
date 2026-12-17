@@ -1,3 +1,5 @@
+import { Activity } from '@/components/Activity'
+import { WeekSummary } from '@/components/WeekSummary'
 import { PageHeader } from '@/components/PageHeader'
 import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
 import { useQuery } from '@tanstack/react-query'
@@ -34,6 +36,13 @@ export function History() {
   if (q.error && !q.data) return <p role="alert" className="text-destructive">Could not load history: {q.error.message}</p>
   const now = Math.floor(Date.now() / 1000), lim = tempLimits(rules.data?.rules ?? [], id)
   const opt = { from: picked?.from ?? now - r.secs, to: picked?.to ?? now, step: r.step, w: 300, h: 100, notes: (notes.data?.events ?? []).map((e) => Date.parse(e.t) / 1000), marks: (fired.data?.events ?? []).map((e) => Date.parse(e.t) / 1000) }
+  if (tank.data && !fitted(tank.data.state?.sensors, 'water_temp') && !fitted(tank.data.state?.sensors, 'tds')) return (
+    <div className="flex flex-col gap-6">
+      <PageHeader Icon={LineChart} title="History">{tank.data.name ?? id} has no water sensors, so there is nothing to chart. This is what it has been doing.</PageHeader>
+      <WeekSummary id={id} />
+      <Activity id={id} />
+    </div>
+  )
   return (
     <div className="flex flex-col gap-4">
       <PageHeader Icon={LineChart} title="History">{tank.data?.name ?? id}, averaged over {Math.round(r.step / 60)} minutes.</PageHeader>

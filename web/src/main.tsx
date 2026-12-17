@@ -149,9 +149,9 @@ function Shell() {
       </header>
       <div className="flex">
       <Sidebar />
-      <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl px-4 pt-6 pb-24 outline-none lg:px-6 lg:pb-8">
+      <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[100rem] px-4 pt-6 pb-24 outline-none lg:px-6 lg:pb-8">
         <PendingTanks />
-        {back && <div className="lg:hidden"><BackLink to={back.to}>{back.label}</BackLink></div>}
+        {back && <BackLink to={back.to}>{back.label}</BackLink>}
         <div key={pathname} className="enter">
         <Routes>
           <Route path="/" element={<Dashboard />} />

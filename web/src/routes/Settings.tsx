@@ -24,6 +24,7 @@ export function Settings() {
       <nav aria-label="Sections" className="sticky top-16 z-10 -mx-4 flex gap-1 overflow-x-auto border-b bg-background px-4 py-2">
         {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">{label}</a>)}
       </nav>
+      <div className="gap-6 xl:columns-2 [&>section]:mb-6 [&>section]:break-inside-avoid">
       <Section id="display" title="Display" Icon={Monitor}><DisplayCard /></Section>
       <Section id="tanks" title="Tanks" Icon={Server}><TanksCard /></Section>
       <Section id="firmware" title="Firmware" Icon={Cpu}><Button asChild variant="outline" size="lg" className="w-fit"><Link to="/updates">Open Updates</Link></Button></Section>
@@ -31,6 +32,7 @@ export function Settings() {
       <Section id="account" title="Account" Icon={KeyRound}><PasswordForm /><TokensCard /><SignOutAll /></Section>
       <Section id="data" title="Data and backup" Icon={Database}><DataCard s={data} about={about.data} /></Section>
       <Section id="about" title="About this hub" Icon={Info}><AboutCard about={about.data} failed={about.isError} /></Section>
+      </div>
     </div>
   )
 }

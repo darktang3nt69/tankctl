@@ -110,7 +110,7 @@ export function Tank() {
       </section>
       )}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
       <section aria-labelledby="controls" className="flex flex-col gap-4">
         <CareBar id={id} disabled={!usable} />
         <h2 id="controls" className="flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
@@ -130,12 +130,10 @@ export function Tank() {
           next={edge ? `${label(edge.name)} ${edge.on ? 'on' : 'off'} ${hhmm(edge.at, prefs.clock)}` : null}
           lastFed={fed ? `${dayLabel(fed.t, Date.now())} ${new Date(fed.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : null} />
       )}
+        <WeekSummary id={id} />
       </section>
 
-      <div className="flex flex-col gap-6">
-        <WeekSummary id={id} />
-        <Activity id={id} />
-      </div>
+      <Activity id={id} />
       </div>
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
