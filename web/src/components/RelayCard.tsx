@@ -6,6 +6,7 @@ import { DayDial } from '@/components/widgets'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { hhmm } from '@/lib/prefs'
 import { expiryText, PRESETS, ttlFor, type PresetKey } from '@/lib/override'
 import { leftText, nextChangeText, reasonText, relayKind } from '@/lib/present'
 import type { Window } from '@/lib/schedule'
@@ -18,6 +19,7 @@ type Props = {
   disabled: boolean; busy: boolean
   onOverride: (state: 'on' | 'off', ttlSec: number) => void; onCancel: () => void; onRearm: () => void
 }
+const days = (bits: number) => (bits === 127 ? 'every day' : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].filter((_, i) => (bits >> i) & 1).join(' '))
 const hours = (s: number) => (s >= 3600 ? `${Math.round((s / 3600) * 10) / 10} h` : `${Math.round(s / 60)} min`)
 
 export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, onCancel, onRearm }: Props) {
@@ -55,6 +57,12 @@ export function RelayCard({ name, relay, plan, now, disabled, busy, onOverride, 
         <div className="flex items-center gap-4">
         {clock && <DayDial windows={plan.windows} always={plan.defaultState} dow={clock.dow} sod={clock.sod} />}
         <div className="flex min-h-5 min-w-0 flex-1 flex-col gap-1 text-sm text-muted-foreground">
+          {!!plan.windows?.length && (
+            <ul aria-label="Schedule" className="mb-1 flex flex-col gap-0.5 font-mono text-foreground">
+              {plan.windows.map((w) => <li key={`${w.on}${w.off}${w.days}`}>{`${hhmm(w.on, clockPref)} to ${hhmm(w.off, clockPref)}, ${days(w.days)}`}</li>)}
+            </ul>
+          )}
+          {!plan.windows?.length && <><span className="text-foreground">{plan.defaultState === 'on' ? 'Normally on, day and night' : 'Normally off'}</span><span>No schedule set</span></>}
           {next && <span>{next}</span>}
           {relay.override && <span className="flex items-center gap-1 text-foreground"><Timer className="size-4" aria-hidden />{until ? `Forced ${relay.override.state}, ${leftText(until - Date.now() / 1000)}` : `Switched ${relay.override.state} manually for ${hours(relay.override.ttl_s)}`}</span>}
           {relay.ceiling_s != null && <span>Auto-off after {hours(relay.ceiling_s)}</span>}

@@ -1,4 +1,4 @@
-import { hhmm, toUnit, unitLabel, usePrefs } from '@/lib/prefs'
+import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CalendarClock, LineChart, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
@@ -21,7 +21,7 @@ import { Activity } from '@/components/Activity'
 import { useTanks } from '@/lib/live-provider'
 import { useCommand } from '@/lib/use-command'
 import { trend } from '@/lib/present'
-import { nextEdge, tankNow } from '@/lib/schedule'
+import { tankNow } from '@/lib/schedule'
 import { connectivity, dayLabel, uptimeNow } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
@@ -58,8 +58,6 @@ export function Tank() {
   }
   const now = () => (t.state?.time.trusted ? tankNow(t.state.time.local, Date.now()) : null)
   const relays = Object.entries(t.state?.relays ?? {})
-  const clock = now()
-  const edge = clock ? relays.flatMap(([name]) => { const e = nextEdge(plan(name).windows ?? [], clock.sod, clock.dow); return e ? [{ name, ...e }] : [] }).sort((a, b) => a.inMin - b.inMin)[0] : undefined
   const fed = events.data?.events.find((e) => e.type === 'fed')
   const note = [c.detail ?? c.reasons.join(' · '), c.stale && 'readings may be out of date'].filter(Boolean).join(' · ')
   return (
@@ -110,7 +108,7 @@ export function Tank() {
       </section>
       )}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
       <section aria-labelledby="controls" className="flex flex-col gap-4">
         <CareBar id={id} disabled={!usable} />
         <h2 id="controls" className="flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
@@ -127,15 +125,12 @@ export function Tank() {
         )}
       {usable && (
         <StatTiles rssi={t.state?.net?.rssi} uptime={uptimeNow(t.state, Date.now() / 1000)}
-          next={edge ? `${label(edge.name)} ${edge.on ? 'on' : 'off'} ${hhmm(edge.at, prefs.clock)}` : null}
           lastFed={fed ? `${dayLabel(fed.t, Date.now())} ${new Date(fed.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : null} />
       )}
+        <WeekSummary id={id} />
       </section>
 
-      <div className="flex flex-col gap-6">
-        <WeekSummary id={id} />
-        <Activity id={id} />
-      </div>
+      <Activity id={id} />
       </div>
 
       <Dialog open={confirming} onOpenChange={setConfirming}>

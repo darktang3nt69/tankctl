@@ -46,7 +46,7 @@ export function Alerts() {
   const shown = usefulRules(rules.data!.rules, tanks.data?.tanks ?? [])
   const firing = active.data!.active.filter((a) => a.state === 'firing')
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <PageHeader Icon={Bell} title="Alerts" actions={<Button asChild variant="outline"><Link to="/alerts/notifications"><Settings2 aria-hidden />Notifications</Link></Button>}>What is wrong now, and what to watch.</PageHeader>
       {targets.data!.targets.length === 0 && (
         <p className="rounded-2xl bg-warning/15 p-4 text-sm">No notifications are set up, so you will only see alerts on this page. <Link className="font-medium underline" to="/alerts/notifications">Set up notifications</Link></p>
@@ -69,9 +69,9 @@ export function Alerts() {
 
       <section aria-labelledby="rules">
         <h2 id="rules" className="mb-3 flex items-center gap-2 text-lg font-semibold"><AlertTriangle className="size-5 text-muted-foreground" aria-hidden />What to watch</h2>
-        <ul className="divide-y rounded-2xl bg-card ring-1 ring-foreground/10">
+        <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {shown.map((r) => (
-            <li key={r.id} className="flex flex-col gap-3 px-4 py-3">
+            <li key={r.id} className="flex flex-col gap-3 rounded-2xl bg-card px-4 py-3 ring-1 ring-foreground/10">
               <div className="flex items-center justify-between gap-3">
                 <div><p className={cn('text-sm font-medium', !r.enabled && 'text-muted-foreground')}>{r.name}</p><p className="text-xs capitalize text-muted-foreground">{r.severity}</p></div>
                 <Switch checked={!!r.enabled} label={r.name} disabled={patch.isPending} onChange={(enabled) => patch.mutate({ id: r.id, body: { enabled } })} />

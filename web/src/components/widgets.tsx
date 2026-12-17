@@ -1,5 +1,5 @@
 /** Small glanceable pieces for the tank page: a 24 h dial per relay, fact tiles and a countdown ring. */
-import { CalendarClock, Fish, Timer, Wifi } from 'lucide-react'
+import { Fish, Timer, Wifi } from 'lucide-react'
 import { daySegments } from '@/lib/edit'
 import { uptimeText } from '@/lib/settings'
 import type { Window } from '@/lib/schedule'
@@ -8,29 +8,29 @@ const R = 42, C = 2 * Math.PI * R
 const arc = (from: number, to: number) => ({ strokeDasharray: `${(to - from) * C} ${C}`, strokeDashoffset: -from * C })   // fractions of a turn, from the top
 const hm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 
-/** Midnight at the top, clockwise; blue is when the schedule has it on, the dot is now. */
+/** A 24 hour dial: midnight at the top, clockwise; blue is when the schedule has it on, the dot is now. */
 export function DayDial({ windows, always, dow, sod }: { windows: Window[] | null; always: 'on' | 'off'; dow: number; sod: number }) {
   const segs: [number, number][] = windows?.length ? daySegments(windows, dow) : always === 'on' ? [[0, 1440]] : []
   const label = !windows?.length ? `Always ${always}` : segs.length ? `Today on ${segs.map(([a, b]) => `${hm(a)} to ${hm(b)}`).join(', ')}` : 'Off all day today'
   const a = (sod / 86400) * 2 * Math.PI
   return (
-    <svg role="img" aria-label={label} viewBox="0 0 100 100" className="size-24 shrink-0">
+    <svg role="img" aria-label={label} viewBox="0 0 100 100" className="size-28 shrink-0">
       <title>{label}</title>
-      <g transform="rotate(-90 50 50)" fill="none" strokeWidth="9">
-        <circle cx="50" cy="50" r={R} className="stroke-muted" />
-        {segs.map(([from, to]) => <circle key={from} cx="50" cy="50" r={R} className="stroke-primary" strokeLinecap={to - from < 1440 ? 'round' : 'butt'} style={arc(from / 1440, to / 1440)} />)}
+      <g transform="rotate(-90 50 50)" fill="none" strokeWidth="6">
+        <circle cx="50" cy="50" r={R} className="stroke-foreground/12" />
+        {segs.map(([from, to]) => <circle key={from} cx="50" cy="50" r={R} className="stroke-primary" style={arc(from / 1440, to / 1440)} />)}
       </g>
-      <circle cx={50 + R * Math.sin(a)} cy={50 - R * Math.cos(a)} r="6" className="fill-foreground stroke-card" strokeWidth="2.5" />
-      <text x="50" y="56" textAnchor="middle" className="fill-foreground font-mono text-[18px] font-semibold">{hm(Math.floor(sod / 60))}</text>
+      <circle cx={50 + R * Math.sin(a)} cy={50 - R * Math.cos(a)} r="4.5" className="fill-foreground stroke-card" strokeWidth="2" />
+      {[['0', 50, 19], ['6', 81, 50], ['12', 50, 81], ['18', 19, 50]].map(([hour, x, y]) => <text key={hour} x={x} y={y} textAnchor="middle" dominantBaseline="central" className="fill-muted-foreground font-mono text-[9px]">{hour}</text>)}
+      <text x="50" y="50" textAnchor="middle" dominantBaseline="central" className="fill-foreground font-mono text-[14px] font-semibold">{hm(Math.floor(sod / 60))}</text>
     </svg>
   )
 }
 
 const signal = (dbm: number) => (dbm >= -60 ? 'Good' : dbm >= -75 ? 'Fair' : 'Weak')
 
-export function StatTiles({ rssi, uptime, lastFed, next }: { rssi?: number; uptime?: number; lastFed: string | null; next: string | null }) {
+export function StatTiles({ rssi, uptime, lastFed }: { rssi?: number; uptime?: number; lastFed: string | null }) {
   const tiles = [
-    { Icon: CalendarClock, label: 'Next change', value: next, sub: null },
     { Icon: Fish, label: 'Last fed', value: lastFed, sub: null },
     { Icon: Wifi, label: 'Wi-Fi signal', value: rssi == null ? null : signal(rssi), sub: rssi == null ? null : `${rssi} dBm` },
     { Icon: Timer, label: 'Running for', value: uptime == null ? null : uptimeText(uptime), sub: null },
