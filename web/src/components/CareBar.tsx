@@ -1,4 +1,5 @@
 /** Feed and maintenance buttons for one tank, and the countdown while one is running. */
+import NumberFlow from '@number-flow/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fish, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -29,7 +30,7 @@ export function CareBar({ id, disabled, compact }: { id: string; disabled: boole
     return (
       <div role="status" className={cn('flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-warning/10 ring-1 ring-warning/40', compact ? 'p-2.5' : 'p-4')}>
         {!compact && <Ring part={left / ((active.kind === 'feed' ? feed.minutes : maintenance.minutes) * 60)} />}
-        <p className="min-w-0 flex-1 text-sm font-medium">{active.kind === 'feed' ? 'Feeding' : 'Maintenance'}: {[active.relays.length > 0 && `${list(active.relays)} off`, active.kind === 'maintenance' && 'feeding paused', active.fed === true && 'food dispensed'].filter(Boolean).join(', ')}{active.fed === false && <span className="text-destructive">, the feeder did not respond</span>}, {active.relays.length ? 'back' : 'ends'} in <span className="font-mono tabular-nums">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span></p>
+        <p className="min-w-0 flex-1 text-sm font-medium">{active.kind === 'feed' ? 'Feeding' : 'Maintenance'}: {[active.relays.length > 0 && `${list(active.relays)} off`, active.kind === 'maintenance' && 'feeding paused', active.fed === true && 'food dispensed'].filter(Boolean).join(', ')}{active.fed === false && <span className="text-destructive">, the feeder did not respond</span>}, {active.relays.length ? 'back' : 'ends'} in <span className="font-mono tabular-nums"><NumberFlow value={Math.floor(left / 60)} trend={-1} /><NumberFlow value={left % 60} trend={-1} prefix=":" format={{ minimumIntegerDigits: 2 }} /></span></p>
         <Button size={compact ? 'sm' : 'lg'} disabled={act.isPending} onClick={() => act.mutate('stop')}>{active.kind === 'feed' ? 'Done feeding' : 'Finish maintenance'}</Button>
       </div>
     )
