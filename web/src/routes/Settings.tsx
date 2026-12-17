@@ -1,5 +1,6 @@
 import { PageHeader } from '@/components/PageHeader'
 import { useQuery } from '@tanstack/react-query'
+import { Fragment } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { BellRing, Database, Info, KeyRound, Monitor, Server, Settings2 } from 'lucide-react'
 import { Loading } from '@/components/bits'
@@ -9,6 +10,7 @@ import { cn } from '@/lib/utils'
 
 const SECTIONS = [['display', 'Display', Monitor], ['tanks', 'Tanks', Server], ['alerts', 'Alert timing', BellRing], ['account', 'Account', KeyRound], ['data', 'Data and backup', Database], ['about', 'About', Info]] as const
 const tab = 'flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium'
+const idle = 'text-muted-foreground hover:bg-muted hover:text-foreground'
 
 export function Settings() {
   const { section } = useParams()
@@ -22,8 +24,12 @@ export function Settings() {
     <div className="flex flex-col gap-8">
       <PageHeader Icon={Settings2} title="Settings">Your account, your tanks, and how the hub behaves.</PageHeader>
       <nav aria-label="Sections" className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 py-2">
-        {SECTIONS.map(([key, name]) => <Link key={key} to={`/settings/${key}`} aria-current={key === id ? 'page' : undefined} className={cn(tab, key === id ? 'bg-primary/12 text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>{name}</Link>)}
-        <Link to="/updates" className={cn(tab, 'text-muted-foreground hover:bg-muted hover:text-foreground')}>Firmware</Link>
+        {SECTIONS.map(([key, name]) => (
+          <Fragment key={key}>
+            <Link to={`/settings/${key}`} aria-current={key === id ? 'page' : undefined} className={cn(tab, key === id ? 'bg-primary/12 text-foreground' : idle)}>{name}</Link>
+            {key === 'tanks' && <Link to="/updates" className={cn(tab, idle)}>Firmware</Link>}
+          </Fragment>
+        ))}
       </nav>
       <div className={id === 'tanks' ? undefined : 'max-w-3xl'}>
         <Section id={id} title={id === 'about' ? 'About this hub' : label} Icon={Icon}>

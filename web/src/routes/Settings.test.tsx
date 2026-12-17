@@ -148,6 +148,6 @@ it('makes you type the tank name before deleting its history', async () => {
 it('links to every section page and marks the one you are on', async () => {
   page('tanks'); const nav = await screen.findByRole('navigation', { name: 'Sections' })
   const links = within(nav).getAllByRole('link')
-  expect(links.map((a) => a.getAttribute('href'))).toEqual(['/settings/display', '/settings/tanks', '/settings/alerts', '/settings/account', '/settings/data', '/settings/about', '/updates'])
+  expect(links.map((a) => a.getAttribute('href'))).toEqual(['/settings/display', '/settings/tanks', '/updates', '/settings/alerts', '/settings/account', '/settings/data', '/settings/about'])
   expect(within(nav).getByRole('link', { name: 'Tanks' })).toHaveAttribute('aria-current', 'page')
 })
