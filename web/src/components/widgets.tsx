@@ -1,5 +1,5 @@
 /** Small glanceable pieces for the tank page: a 24 h dial per relay, fact tiles and a countdown ring. */
-import { CalendarClock, Fish, Timer, Wifi } from 'lucide-react'
+import { Fish, Timer, Wifi } from 'lucide-react'
 import { daySegments } from '@/lib/edit'
 import { uptimeText } from '@/lib/settings'
 import type { Window } from '@/lib/schedule'
@@ -28,9 +28,8 @@ export function DayDial({ windows, always, dow, sod }: { windows: Window[] | nul
 
 const signal = (dbm: number) => (dbm >= -60 ? 'Good' : dbm >= -75 ? 'Fair' : 'Weak')
 
-export function StatTiles({ rssi, uptime, lastFed, next }: { rssi?: number; uptime?: number; lastFed: string | null; next: string | null }) {
+export function StatTiles({ rssi, uptime, lastFed }: { rssi?: number; uptime?: number; lastFed: string | null }) {
   const tiles = [
-    { Icon: CalendarClock, label: 'Next change', value: next, sub: null },
     { Icon: Fish, label: 'Last fed', value: lastFed, sub: null },
     { Icon: Wifi, label: 'Wi-Fi signal', value: rssi == null ? null : signal(rssi), sub: rssi == null ? null : `${rssi} dBm` },
     { Icon: Timer, label: 'Running for', value: uptime == null ? null : uptimeText(uptime), sub: null },

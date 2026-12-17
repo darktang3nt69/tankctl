@@ -1,4 +1,4 @@
-import { hhmm, toUnit, unitLabel, usePrefs } from '@/lib/prefs'
+import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CalendarClock, LineChart, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { fitted, Loading, readings, Trend } from '@/components/bits'
 import { CareBar } from '@/components/CareBar'
+import { NextUp } from '@/components/NextUp'
 import { TempBand } from '@/components/TempBand'
 import { tempLimits } from '@/lib/band'
 import { RelayCard, type RelayPlan } from '@/components/RelayCard'
@@ -21,7 +22,7 @@ import { Activity } from '@/components/Activity'
 import { useTanks } from '@/lib/live-provider'
 import { useCommand } from '@/lib/use-command'
 import { trend } from '@/lib/present'
-import { nextEdge, tankNow } from '@/lib/schedule'
+import { tankNow } from '@/lib/schedule'
 import { connectivity, dayLabel, uptimeNow } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
@@ -37,6 +38,7 @@ export function Tank() {
   const [confirming, setConfirming] = useState(false)
   const history = useQuery({ queryKey: ['history', id], queryFn: () => api.history(id, Math.floor(Date.now() / 1000) - 86400), refetchInterval: 60_000 })
   const t = tanks.data?.[id]
+  const care = useQuery({ queryKey: ['care', id], queryFn: () => api.care(id) })
   const events = useQuery({ queryKey: ['events', id], queryFn: () => api.events(id) })
   const fail = (e: Error) => toast.error(e.message)
 
@@ -58,8 +60,6 @@ export function Tank() {
   }
   const now = () => (t.state?.time.trusted ? tankNow(t.state.time.local, Date.now()) : null)
   const relays = Object.entries(t.state?.relays ?? {})
-  const clock = now()
-  const edge = clock ? relays.flatMap(([name]) => { const e = nextEdge(plan(name).windows ?? [], clock.sod, clock.dow); return e ? [{ name, ...e }] : [] }).sort((a, b) => a.inMin - b.inMin)[0] : undefined
   const fed = events.data?.events.find((e) => e.type === 'fed')
   const note = [c.detail ?? c.reasons.join(' · '), c.stale && 'readings may be out of date'].filter(Boolean).join(' · ')
   return (
@@ -74,7 +74,7 @@ export function Tank() {
             {config.data && <Button asChild variant="outline"><Link to={`/tanks/${id}/schedule`}><CalendarClock aria-hidden />{config.data.intent ? 'Schedule and pins' : 'Set up this tank'}</Link></Button>}
           </div>
         </div>
-        {note && <p className="mt-2 text-sm text-sky-100/80 first-letter:uppercase">{note}</p>}
+        {note && <p className="mt-2 text-sm text-white/80 first-letter:uppercase">{note}</p>}
       </Water>
 
       {t.alerts?.map((a) => (
@@ -112,6 +112,7 @@ export function Tank() {
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
       <section aria-labelledby="controls" className="flex flex-col gap-4">
+        {usable && <NextUp plans={relays.map(([name]) => ({ name, windows: plan(name).windows }))} feed={care.data?.feed} now={now} />}
         <CareBar id={id} disabled={!usable} />
         <h2 id="controls" className="flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
         {!usable && !t.cached && <p className="rounded-2xl bg-warning/10 p-3 text-sm">The buttons are off because the hub cannot reach this tank. Check that the board has power and Wi-Fi.</p>}
@@ -127,7 +128,6 @@ export function Tank() {
         )}
       {usable && (
         <StatTiles rssi={t.state?.net?.rssi} uptime={uptimeNow(t.state, Date.now() / 1000)}
-          next={edge ? `${label(edge.name)} ${edge.on ? 'on' : 'off'} ${hhmm(edge.at, prefs.clock)}` : null}
           lastFed={fed ? `${dayLabel(fed.t, Date.now())} ${new Date(fed.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : null} />
       )}
         <WeekSummary id={id} />

@@ -94,7 +94,7 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 
 ## Aquarium theme (current)
 
-- Dark first. Surfaces: page `#0A0F14`, sidebar `#101820`, panel `#151F28`, interactive `#1C2933`. Accent teal `#36D6C3`; charts aqua `#55B8E8`. `#6F7D89` is not used for text: it fails contrast on panels.
+- Dark first. Surfaces: page `#122314`, sidebar `#16291A`, panel `#1C3320`, interactive `#273F2B`. Accent leaf green `#68EF3F` (dark green `#273F2B` in the light theme); amber `#FFB000` only for the countdown and things that need attention; charts `#A6E98C`.
 - Geist and Geist Mono, self-hosted, tabular numerals everywhere.
 - Overview is all tanks: a compact card each (readings, switches with today's timer drawn under each one that has a timer, a Set or Change times link, alerts, last heard). Detail, history and activity live on the tank page. Only what a tank reports.
 - Stopping a pump, air or heater from a switch asks first.

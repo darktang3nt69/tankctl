@@ -8,37 +8,37 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #f4f7f8; --foreground: #0d161d;
-  --card: #ffffff; --card-foreground: #0d161d;
-  --popover: #ffffff; --popover-foreground: #0d161d;
-  --primary: #0b6e65; --primary-foreground: #ffffff;
-  --secondary: #e6edef; --secondary-foreground: #0d161d;
-  --muted: #e6edef; --muted-foreground: #4b5a65;
-  --accent: #e6edef; --accent-foreground: #0d161d;
-  --destructive: #b4232c; --warning: #8a5208; --info: #1d5f99;
-  --success: #12663f; --success-foreground: #ffffff;
-  --chart: #1a6d99;
+  --background: #f2f5eb; --foreground: #223a26;
+  --card: #ffffff; --card-foreground: #223a26;
+  --popover: #ffffff; --popover-foreground: #223a26;
+  --primary: #273f2b; --primary-foreground: #ffffff;
+  --secondary: #e4ebd8; --secondary-foreground: #223a26;
+  --muted: #e4ebd8; --muted-foreground: #54604f;
+  --accent: #e4ebd8; --accent-foreground: #223a26;
+  --destructive: #b4232c; --warning: #7a5200; --info: #1d5f6e;
+  --success: #1d6b00; --success-foreground: #ffffff;
+  --chart: #3e5b43;
   --sidebar-bg: #ffffff;
-  --border: #dbe4e8; --input: #bccbd2; --ring: #0b6e65;
+  --border: #d9deca; --input: #bcc4aa; --ring: #273f2b;
+  --glow: rgb(39 63 43 / 5%);
   --radius: 0.625rem;
   --shadow-card: 0 1px 2px rgb(10 15 20 / 6%), 0 10px 24px -16px rgb(10 15 20 / 18%);
-  --glow: rgb(11 110 101 / 5%);
 }
 .dark {
-  --background: #0a0f14; --foreground: #f1f5f7;
-  --card: #151f28; --card-foreground: #f1f5f7;
-  --popover: #151f28; --popover-foreground: #f1f5f7;
-  --primary: #36d6c3; --primary-foreground: #06201d;
-  --secondary: #1c2933; --secondary-foreground: #f1f5f7;
-  --muted: #1c2933; --muted-foreground: #a1adb7;
-  --accent: #1c2933; --accent-foreground: #f1f5f7;
-  --destructive: #f16d75; --warning: #f0b45a; --info: #66a9e8;
-  --success: #36c98f; --success-foreground: #05211a;
-  --chart: #55b8e8;
-  --sidebar-bg: #101820;
-  --border: #22313c; --input: #33495a; --ring: #9ae6d3;
+  --background: #122314; --foreground: #f2f5eb;
+  --card: #1c3320; --card-foreground: #f2f5eb;
+  --popover: #1c3320; --popover-foreground: #f2f5eb;
+  --primary: #68ef3f; --primary-foreground: #122314;
+  --secondary: #273f2b; --secondary-foreground: #f2f5eb;
+  --muted: #273f2b; --muted-foreground: #b7bda5;
+  --accent: #273f2b; --accent-foreground: #f2f5eb;
+  --destructive: #ff8086; --warning: #ffb000; --info: #9bd7e4;
+  --success: #68ef3f; --success-foreground: #122314;
+  --chart: #a6e98c;
+  --sidebar-bg: #16291a;
+  --border: #2f4a34; --input: #46664b; --ring: #68ef3f;
+  --glow: rgb(104 239 63 / 5%);
   --shadow-card: inset 0 1px 0 rgb(255 255 255 / 3%), 0 14px 30px -20px rgb(0 0 0 / 70%);
-  --glow: rgb(54 214 195 / 6%);
 }
 
 @theme inline {
@@ -90,8 +90,8 @@
 .text-security { -webkit-text-security: disc; }
 
 /* The tank header (components/Water.tsx): deep water in both themes, so white text on it always reads */
-.water { background: linear-gradient(165deg, #0f5c63 0%, #0b3a48 45%, #08202b 100%); }
-.water[data-still="true"] { background: linear-gradient(165deg, #3f5468, #1d2b3a); }
+.water { background: linear-gradient(165deg, #34663a 0%, #21422a 45%, #0d1b0f 100%); }
+.water[data-still="true"] { background: linear-gradient(165deg, #56604f, #242b22); }
 .water > :not(.water-rays, .water-bubble, .water-wave, .water-photo) { position: relative; z-index: 1; }
 .water-rays { position: absolute; inset: -40% -10% 0; z-index: 0; opacity: 0; transition: opacity 0.8s; pointer-events: none;
   background: repeating-conic-gradient(from 160deg at 70% 0%, rgb(186 230 253 / 16%) 0deg 6deg, transparent 6deg 16deg); mask-image: linear-gradient(#000, transparent 85%); }
