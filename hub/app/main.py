@@ -92,6 +92,8 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     app = FastAPI(lifespan=lifespan); app.state.hub = hub
     B = "/api/v1"
     SAFE = ("GET", "HEAD", "OPTIONS")
+    HARDEN = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin",
+              "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"}      # no framing: a sibling site on the same domain could otherwise click for you
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -103,9 +105,16 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             return err(401, "unauthorized", "bad token")
         sid = sha(request.cookies.get("tc_session", "")); s = hub.store.session(sid)
         if not s: return err(401, "unauthorized", "login required")
-        if request.method not in SAFE and request.headers.get("x-tankctl-csrf") != s["csrf"]: return err(403, "csrf", "missing or wrong X-TankCtl-CSRF")
+        if request.method not in SAFE and not hmac.compare_digest(request.headers.get("x-tankctl-csrf", "").encode(), s["csrf"].encode()): return err(403, "csrf", "missing or wrong X-TankCtl-CSRF")
         request.state.user, request.state.csrf, request.state.sid = s["user"], s["csrf"], sid
         return await call_next(request)
+
+    # registered after guard, so it is the outermost layer and also covers the guard's own refusals
+    @app.middleware("http")
+    async def harden(request: Request, call_next):
+        r = await call_next(request)
+        for k, v in HARDEN.items(): r.headers.setdefault(k, v)
+        return r
 
     # -- auth -----------------------------------------------------------------------------------------------------
     @app.post(B + "/auth/login")
@@ -348,6 +357,8 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         if not patch or "type" in b:
             if b.get("type") not in TYPES: return None, err(422, "validation_failed", f"type must be one of {list(TYPES)}")
         if "severity" in b and b["severity"] not in ("info", "warning", "critical"): return None, err(422, "validation_failed", "bad severity")
+        t = b.get("notify_targets")
+        if t is not None and not (isinstance(t, list) and all(isinstance(i, int) and not isinstance(i, bool) for i in t)): return None, err(422, "validation_failed", "notify_targets must be a list of target ids")
         if "params" in b and not (isinstance(b["params"], dict) and all(isinstance(v, bool) if k == "notify_on_resolve" else (v is None and k in ("min_c", "max_c", "min", "max")) or (isinstance(v, (int, float)) and not isinstance(v, bool)) for k, v in b["params"].items())):
             return None, err(422, "validation_failed", "params must be an object of numbers")
         return b, None
