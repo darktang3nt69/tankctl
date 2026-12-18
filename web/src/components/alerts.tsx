@@ -12,6 +12,11 @@ const FIELDS: Record<string, { k: string; label: string; step?: string; pair?: b
   tds_range: [{ k: 'min', label: 'Alert below (ppm)', pair: true }, { k: 'max', label: 'Alert above (ppm)', pair: true }],
   wifi_weak: [{ k: 'rssi', label: 'Signal weaker than (dBm)' }],
 }
+// mirrors DEFAULT_PARAMS in hub/app/alerts/rules.py, so a box shows what is in force
+export const RULE_DEFAULTS: Record<string, Record<string, number>> = {
+  device_offline: { for_s: 60 }, connection_fault: { for_s: 0 }, temp_range: { min_c: 20, max_c: 30, for_s: 30 }, tds_range: { for_s: 60 }, sensor_invalid: { for_s: 120 },
+  cutoff_tripped: { for_s: 0 }, time_untrusted: { for_s: 300 }, config_invalid: { for_s: 0 }, wifi_weak: { rssi: -80, for_s: 300 },
+}
 const WAIT = { k: 'for_s', label: 'Wait before alerting (seconds)' }
 
 export function TempLimits({ type = 'temp_range', params, busy = false, unit = 'C', onSave, onChange }: { type?: string; params: Params; busy?: boolean; unit?: Prefs['unit']; onSave?: (p: Params, done: () => void) => void; onChange?: (p: Params | null, bad: boolean) => void }) {

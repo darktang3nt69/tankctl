@@ -25,6 +25,7 @@ import { Schedule } from './routes/Schedule'
 import { Settings } from './routes/Settings'
 import { Updates } from './routes/Updates'
 import { Tank } from './routes/Tank'
+import { TankSettings } from './routes/TankSettings'
 import './index.css'
 
 const qc = makeQueryClient()
@@ -163,6 +164,7 @@ function Shell() {
           <Route path="/updates" element={<Updates />} />
           <Route path="/alerts/notifications" element={<Notifications />} />
           <Route path="/tanks/:id/schedule" element={<Schedule />} />
+          <Route path="/tanks/:id/settings" element={<TankSettings />} />
           <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />
         </Routes>
         </div>

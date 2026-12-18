@@ -6,12 +6,13 @@ from ..settings import in_quiet
 def iso(t): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 class Engine:
-    def __init__(self, store): self.st, self.ui, self.maint, self.quiet, self.remind = store, [], set(), False, 0          # ui: firing/resolved notices for the browser, regardless of notify flags
+    def __init__(self, store): self.st, self.ui, self.maint, self.quiet, self.remind, self.snoozed = store, [], set(), False, 0, False          # ui: firing/resolved notices for the browser, regardless of notify flags
 
     def evaluate(self, tank, snap, now):
-        s = self.st.get_settings(); self.quiet, self.remind = in_quiet(s["quiet"], now), s["remind_after_min"]
-        rules = [r for r in self.st.rules() if r["enabled"] and r["tank_id"] in (None, tank)]
-        own = {r["type"] for r in rules if r["tank_id"] == tank}
+        s = self.st.settings_for(tank); self.quiet, self.remind, self.snoozed = in_quiet(s["quiet"], now), s["remind_after_min"], s["snooze_until"] > now
+        mine = [r for r in self.st.rules() if r["tank_id"] in (None, tank)]
+        own = {r["type"] for r in mine if r["tank_id"] == tank}                 # a tank's own rule wins over the global one, switched on or off
+        rules = [r for r in mine if r["enabled"]]
         out = []
         live = {r["id"] for r in rules if not (r["tank_id"] is None and r["type"] in own)}
         for a in self.st.active_alerts():                                     # a rule that was disabled, re-scoped, deleted or overridden can no longer clear its own alert
@@ -30,7 +31,7 @@ class Engine:
                 if sub not in cur: self._false(r, p, tank, sub, row, now, out)
         return out
 
-    def _held(self, r, tank): return (self.quiet or tank in self.maint) and r["severity"] != "critical"
+    def _held(self, r, tank): return self.snoozed or ((self.quiet or tank in self.maint) and r["severity"] != "critical")      # a snooze is the user's own call: it holds critical ones too
 
     def _notice(self, kind, r, tank, sub, msg, now, since=None):
         t = self.st.tank(tank) or {}
@@ -60,7 +61,7 @@ class Engine:
         if now - fs < p.get("resolve_s", 30): self.st.set_alert({**row, "false_since": fs}); return
         self.st.del_alert(r["id"], tank, sub)
         n = self._notice("resolved", r, tank, sub, f"Back to normal. This has cleared: {row['detail']}", now, row["since"]); self.ui.append(n)
-        if p.get("notify_on_resolve") and row["last_notified"] is not None: out.append(n)       # good news is not held, but only if the problem was ever announced
+        if p.get("notify_on_resolve") and row["last_notified"] is not None and not self.snoozed: out.append(n)       # good news is not held, but only if the problem was ever announced
         self.st.add_event(tank, 0, None, iso(now), "alert_resolved", {"rule": r["name"], "subject": sub}, "hub")
 
     def ack(self, rule_id, tank, subject=""): return self.st.ack_alert(rule_id, tank, subject)

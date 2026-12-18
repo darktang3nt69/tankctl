@@ -8,7 +8,7 @@ from starlette.background import BackgroundTask
 from .store import Store
 from .conn import Conn
 from .alerts.engine import Engine
-from . import care, hello, ota, extras
+from . import care, hello, ota, extras, tank_settings
 from .alerts.rules import TYPES, DEFAULT_PARAMS
 from .notify import Notifier
 from .bus import Bus
@@ -55,8 +55,10 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
 
     def daily():                                                 # once a day (and at start): backup, then drop samples older than the retention setting
         daily_backup()
-        days = hub.store.get_settings()["retention_days"]
-        if days: hub.store.prune_samples(time.time() - days * 86400)
+        days, own, now = hub.store.get_settings()["retention_days"], hub.store.retention_overrides(), time.time()
+        if days: hub.store.prune_samples(now - days * 86400, skip=tuple(own))             # tanks with their own retention are done below
+        for tank, d in own.items():
+            if d: hub.store.prune_samples(now - d * 86400, tank_id=tank)
     hub.daily = daily
 
     async def retry_saves():                                    # settings the tank would not take yet (asleep, or its hourly limit)
@@ -241,6 +243,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
 
     care.register(app, hub, B, conn_or_404, err)
     extras.register(app, hub, B, conn_or_404, err)
+    tank_settings.register(app, hub, B, err)
 
     # -- device commands (proxied through the tank's lock) ----------------------------------------------------------
     async def proxy(c, method, path, **kw):
@@ -354,7 +357,12 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     async def add_rule(request: Request):
         b, e = rule_body(await request.json())
         if e: return e
-        return {"id": hub.store.add_rule(b.get("name", b["type"]), b["type"], b.get("tank_id"), b.get("params", {}), b.get("severity", "warning"), b.get("cooldown_s", 600), b.get("notify_targets"))}
+        if b.get("tank_id") is not None:
+            if not hub.store.tank(b["tank_id"]): return err(422, "validation_failed", "unknown tank")
+            if any(r["tank_id"] == b["tank_id"] and r["type"] == b["type"] for r in hub.store.rules()): return err(409, "rule_exists", "this tank already has its own rule of that type")
+        rid = hub.store.add_rule(b.get("name", b["type"]), b["type"], b.get("tank_id"), b.get("params", {}), b.get("severity", "warning"), b.get("cooldown_s", 600), b.get("notify_targets"))
+        if b.get("enabled") is False: hub.store.update_rule(rid, enabled=False)                # a tank can start with the alert switched off
+        return {"id": rid}
     @app.patch(B + "/alerts/rules/{rid}")
     async def patch_rule(rid: int, request: Request):
         old = hub.store.rule_by_id(rid)

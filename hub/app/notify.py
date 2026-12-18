@@ -15,6 +15,7 @@ class Notifier:
 
     async def dispatch(self, n):
         want = n["rule"]["notify_targets"]
+        if want is None: want = self.st.settings_for(n["tank_id"])["notify_targets"]         # then the tank's own choice; None means everyone
         for t in self.st.targets():
             if t["enabled"] and (want is None or t["id"] in want): await self.send(t, n)
 
