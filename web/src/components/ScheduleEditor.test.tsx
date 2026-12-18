@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ScheduleEditor } from './ScheduleEditor'
 import type { ConfigDoc } from '@/lib/edit'
@@ -54,13 +54,30 @@ describe('ScheduleEditor', () => {
     expect(screen.getByLabelText('Light auto-off in hours')).toBeInTheDocument()
     expect(screen.getByTitle(/even if the schedule says on/)).toBeInTheDocument()
   })
-  it('asks before a link throws away unsaved edits', () => {
+  it('asks in an in-app dialog, not the browser, before a link throws away unsaved edits', () => {
     const confirm = vi.fn(() => false); vi.stubGlobal('confirm', confirm)
     setup()
-    const a = document.body.appendChild(Object.assign(document.createElement('a'), { href: '/elsewhere' }))
-    expect(fireEvent.click(a)).toBe(true); expect(confirm).not.toHaveBeenCalled()
+    const a = document.body.appendChild(Object.assign(document.createElement('a'), { href: '#elsewhere' }))
+    expect(fireEvent.click(a)).toBe(true)
     fireEvent.change(screen.getByLabelText('Light window 1 on'), { target: { value: '10:00' } })
-    expect(fireEvent.click(a)).toBe(false); expect(confirm).toHaveBeenCalledOnce()
+    expect(fireEvent.click(a)).toBe(false)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument()
+    const went = vi.fn(); a.addEventListener('click', went)
+    fireEvent.click(screen.getByRole('button', { name: 'Leave without saving' }))
+    expect(went).toHaveBeenCalledOnce()
+    a.remove()
+  })
+  it('keeps you on the page when you choose to keep editing', async () => {
+    setup()
+    const a = document.body.appendChild(Object.assign(document.createElement('a'), { href: '#elsewhere' }))
+    fireEvent.change(screen.getByLabelText('Light window 1 on'), { target: { value: '10:00' } })
+    fireEvent.click(a)
+    const went = vi.fn(); a.addEventListener('click', went)
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(went).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByLabelText('Light window 1 on')).toHaveValue('10:00')
     a.remove()
   })
 })

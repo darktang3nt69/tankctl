@@ -41,7 +41,7 @@ function Row({ title, summary, custom, onReset, busy, aside, card, children }: {
           </div>
           {summary && <p className="text-sm text-muted-foreground">{summary}</p>}
         </div>
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
           {custom && <Button variant="outline" size="sm" disabled={busy} aria-label={`Use the global setting for ${title}`} onClick={onReset}>Use global</Button>}
           {aside}
         </span>
@@ -91,7 +91,7 @@ export function TankSettings() {
 }
 
 function Overrides({ id }: { id: string }) {
-  const qc = useQueryClient(), [prefs] = usePrefs()
+  const qc = useQueryClient(), [prefs] = usePrefs(), [editing, setEditing] = useState<string | null>(null)
   const view = useQuery({ queryKey: ['tank-settings', id], queryFn: () => api.tankSettings(id) })
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const targets = useQuery({ queryKey: ['targets'], queryFn: api.targets })
@@ -111,25 +111,28 @@ function Overrides({ id }: { id: string }) {
   const reset = (k: string) => () => save.mutate({ [k]: null })
   const paused = v.snooze_until * 1000 > Date.now()
   const copy = (g: Rule, change: Record<string, unknown>) => api.addRule({ name: g.name, type: g.type, tank_id: id, severity: g.severity, params: g.params, ...change })
+  const until = new Date(v.snooze_until * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: prefs.clock === '12h' ? 'h12' : 'h23' })
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid items-start gap-6 xl:grid-cols-[3fr_2fr]">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
       <section aria-labelledby="ts-alerts" className="flex flex-col gap-3">
         <h2 id="ts-alerts" className="text-lg font-semibold">Alert limits</h2>
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className={LIST}>
           {globals.map((g) => {
-            const o = mine(g.type), r = o ?? g, params = { ...RULE_DEFAULTS[g.type], ...r.params }
+            const o = mine(g.type), r = o ?? g, params = { ...RULE_DEFAULTS[g.type], ...r.params }, open = editing === g.type
             return (
-              <Row key={g.id} card title={g.name} summary={limitSummary(g.type, params, prefs.unit)} custom={!!o} busy={busy} onReset={() => ruleCall.mutate(() => api.delRule(o!.id))}
-                aside={<Switch checked={r.enabled} label={g.name} disabled={busy} onChange={(enabled) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { enabled }) : copy(g, { enabled })))} />}>
-                <details>
-                  <summary className="flex min-h-9 w-fit cursor-pointer items-center text-sm font-medium text-primary">Edit limits</summary>
+              <Row key={g.id} title={g.name} summary={limitSummary(g.type, params, prefs.unit)} custom={!!o} busy={busy} onReset={() => ruleCall.mutate(() => api.delRule(o!.id))}
+                aside={<>
+                  <Button variant={open ? 'secondary' : 'ghost'} size="sm" aria-expanded={open} aria-label={`Edit limits for ${g.name}`} onClick={() => setEditing(open ? null : g.type)}>Edit</Button>
+                  <Switch checked={r.enabled} label={g.name} disabled={busy} onChange={(enabled) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { enabled }) : copy(g, { enabled })))} />
+                </>}>
+                {open && (
                   <div className="pt-2">
                     <TempLimits key={JSON.stringify([r.id, r.params])} type={g.type} params={params} unit={prefs.unit} busy={busy}
                       onSave={(p, done) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { params: p }) : copy(g, { params: { ...g.params, ...p } })), { onSuccess: done })} />
                   </div>
-                </details>
+                )}
               </Row>
             )
           })}
@@ -139,27 +142,17 @@ function Overrides({ id }: { id: string }) {
       <section aria-labelledby="ts-how" className="flex flex-col gap-3">
         <h2 id="ts-how" className="text-lg font-semibold">When and where</h2>
         <ul className={LIST}>
-          <Row title="Quiet hours" custom={own('quiet')} busy={busy} onReset={reset('quiet')}>
-            <Quiet key={JSON.stringify(v.effective.quiet)} q={v.effective.quiet} busy={busy} onSave={(quiet) => save.mutate({ quiet })} />
-          </Row>
-          <Row title="Remind again" custom={own('remind_after_min')} busy={busy} onReset={reset('remind_after_min')}
-            aside={<select aria-label="Remind again" className={cn(SELECT, 'w-48 text-foreground')} value={v.effective.remind_after_min} disabled={busy} onChange={(e) => save.mutate({ remind_after_min: Number(e.target.value) })}>{REMIND.map((m) => <option key={m} value={m}>{remindLabel(m)}</option>)}</select>} />
-          <Row title="Send alerts to" custom={own('notify_targets')} busy={busy} onReset={reset('notify_targets')}>
-            <Where key={JSON.stringify(v.effective.notify_targets)} chosen={v.effective.notify_targets} targets={targets.data!.targets} busy={busy} onSave={(notify_targets) => save.mutate({ notify_targets })} />
-          </Row>
-          <Row title="Pause alerts" custom={paused} busy={busy} onReset={() => save.mutate({ snooze_hours: 0 })}>
-            {paused ? (
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span>Paused until {new Date(v.snooze_until * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: prefs.clock === '12h' ? 'h12' : 'h23' })}.</span>
-                <Button variant="outline" disabled={busy} onClick={() => save.mutate({ snooze_hours: 0 })}>Cancel the pause</Button>
-              </div>
-            ) : <div className="flex flex-wrap gap-2">{PAUSES.map(([h, label]) => <Button key={h} variant="outline" disabled={busy} onClick={() => save.mutate({ snooze_hours: h })}>{label}</Button>)}</div>}
-            <p className="text-sm text-muted-foreground">Notifications for this tank are held, critical ones too. Alerts still show in the app, and one message goes out when the pause ends if the problem is still there.</p>
-          </Row>
-          <Row title="Keep readings" custom={own('retention_days')} busy={busy} onReset={reset('retention_days')}
-            aside={<select aria-label="Keep readings" className={cn(SELECT, 'w-48 text-foreground')} value={v.effective.retention_days} disabled={busy} onChange={(e) => save.mutate({ retention_days: Number(e.target.value) })}>{RETENTION.map((d) => <option key={d} value={d}>{retentionLabel(d)}</option>)}</select>}>
-            {v.effective.retention_days > 0 && <p className="text-sm text-muted-foreground">Readings older than that are deleted overnight. Events and notes stay.</p>}
-          </Row>
+          <Quiet key={JSON.stringify(v.effective.quiet)} q={v.effective.quiet} busy={busy} custom={own('quiet')} onReset={reset('quiet')} onSave={(quiet) => save.mutate({ quiet })} />
+          <Row title="Remind again" summary="While an alert stays open." custom={own('remind_after_min')} busy={busy} onReset={reset('remind_after_min')}
+            aside={<select aria-label="Remind again" className={cn(SELECT, 'w-44 text-foreground')} value={v.effective.remind_after_min} disabled={busy} onChange={(e) => save.mutate({ remind_after_min: Number(e.target.value) })}>{REMIND.map((m) => <option key={m} value={m}>{remindLabel(m)}</option>)}</select>} />
+          <Where key={JSON.stringify(v.effective.notify_targets)} chosen={v.effective.notify_targets} targets={targets.data!.targets} busy={busy} custom={own('notify_targets')} onReset={reset('notify_targets')} onSave={(notify_targets) => save.mutate({ notify_targets })} />
+          <Row title="Pause alerts" custom={false} busy={busy} onReset={() => {}}
+            summary={paused ? `Paused until ${until}. Alerts still show in the app.` : 'Holds notifications, critical ones too. Alerts still show in the app.'}
+            aside={paused
+              ? <Button variant="outline" size="sm" disabled={busy} onClick={() => save.mutate({ snooze_hours: 0 })}>Cancel the pause</Button>
+              : <div className="flex flex-wrap gap-1">{PAUSES.map(([h, label]) => <Button key={h} variant="outline" size="sm" disabled={busy} onClick={() => save.mutate({ snooze_hours: h })}>{label}</Button>)}</div>} />
+          <Row title="Keep readings" summary={v.effective.retention_days > 0 ? 'Older readings are deleted overnight; events stay.' : undefined} custom={own('retention_days')} busy={busy} onReset={reset('retention_days')}
+            aside={<select aria-label="Keep readings" className={cn(SELECT, 'w-44 text-foreground')} value={v.effective.retention_days} disabled={busy} onChange={(e) => save.mutate({ retention_days: Number(e.target.value) })}>{RETENTION.map((d) => <option key={d} value={d}>{retentionLabel(d)}</option>)}</select>} />
         </ul>
       </section>
       </div>
@@ -168,49 +161,51 @@ function Overrides({ id }: { id: string }) {
   )
 }
 
-function Quiet({ q, busy, onSave }: { q: TankSettingsView['effective']['quiet']; busy: boolean; onSave: (q: TankSettingsView['effective']['quiet']) => void }) {
-  const [d, setD] = useState(q), bad = d.enabled && d.start === d.end
+type Common = { busy: boolean; custom: boolean; onReset: () => void }
+
+function Quiet({ q, busy, custom, onReset, onSave }: Common & { q: TankSettingsView['effective']['quiet']; onSave: (q: TankSettingsView['effective']['quiet']) => void }) {
+  const [d, setD] = useState(q), bad = d.enabled && d.start === d.end, dirty = JSON.stringify(d) !== JSON.stringify(q)
   return (
-    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (!bad) onSave(d) }}>
-      <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/60">
-        <input type="checkbox" className="size-5 accent-primary" checked={d.enabled} onChange={(e) => setD({ ...d, enabled: e.target.checked })} />Quiet hours are on
-      </label>
-      {d.enabled && (
-        <div className="flex flex-wrap gap-3">
-          {(['start', 'end'] as const).map((k) => (
-            <label key={k} className="flex flex-col gap-1.5 text-sm text-muted-foreground">{k === 'start' ? 'From' : 'Until'}
-              <Input type="time" value={d[k]} required onChange={(e) => setD({ ...d, [k]: e.target.value })} className="h-11 w-36 font-mono text-foreground" />
+    <Row title="Quiet hours" summary={d.enabled ? 'Only critical alerts are sent between these times.' : 'Off: alerts are sent at any time.'} custom={custom} busy={busy} onReset={onReset}
+      aside={<Switch checked={d.enabled} label="Quiet hours" disabled={busy} onChange={(enabled) => setD({ ...d, enabled })} />}>
+      {(d.enabled || dirty) && (
+        <form className="flex flex-wrap items-center gap-3 pt-1" onSubmit={(e) => { e.preventDefault(); if (!bad) onSave(d) }}>
+          {d.enabled && (['start', 'end'] as const).map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm text-muted-foreground">{k === 'start' ? 'From' : 'Until'}
+              <Input type="time" value={d[k]} required onChange={(e) => setD({ ...d, [k]: e.target.value })} className="h-9 w-32 font-mono text-foreground" />
             </label>
           ))}
-        </div>
+          {dirty && <Button type="submit" disabled={busy || bad}>Save</Button>}
+          {bad && <p role="alert" className="basis-full text-sm text-destructive">Start and end cannot be the same time.</p>}
+        </form>
       )}
-      {bad && <p role="alert" className="text-sm text-destructive">Start and end cannot be the same time.</p>}
-      <Button type="submit" className="w-fit" disabled={busy || bad || JSON.stringify(d) === JSON.stringify(q)}>Save</Button>
-    </form>
+    </Row>
   )
 }
 
-function Where({ chosen, targets, busy, onSave }: { chosen: number[] | null; targets: { id: number; name: string }[]; busy: boolean; onSave: (t: number[] | null) => void }) {
+function Where({ chosen, targets, busy, custom, onReset, onSave }: Common & { chosen: number[] | null; targets: { id: number; name: string }[]; onSave: (t: number[] | null) => void }) {
   const [only, setOnly] = useState(chosen !== null), [ids, setIds] = useState<number[]>(chosen ?? [])
-  if (targets.length === 0) return <p className="text-sm text-muted-foreground">No destinations are set up yet. <Link className="underline" to="/alerts/notifications">Set up notifications</Link></p>
+  const none = targets.length === 0
   const dirty = only ? JSON.stringify([...ids].sort()) !== JSON.stringify([...(chosen ?? [])].sort()) || chosen === null : chosen !== null
   return (
-    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSave(only ? ids : null) }}>
-      <fieldset className="flex flex-wrap gap-4 text-sm">
-        <legend className="sr-only">Where this tank's alerts go</legend>
-        {[false, true].map((o) => <label key={String(o)} className="flex min-h-11 cursor-pointer items-center gap-2"><input type="radio" name="where" className="size-5 accent-primary" checked={only === o} onChange={() => setOnly(o)} />{o ? 'Only these' : 'All destinations'}</label>)}
-      </fieldset>
-      {only && (
-        <div className="flex flex-col gap-1">
-          {targets.map((t) => (
-            <label key={t.id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-              <input type="checkbox" className="size-5 accent-primary" checked={ids.includes(t.id)} onChange={(e) => setIds(e.target.checked ? [...ids, t.id] : ids.filter((i) => i !== t.id))} />{t.name}
+    <Row title="Send alerts to" summary={none ? 'No destinations are set up yet.' : undefined} custom={custom} busy={busy} onReset={onReset}
+      aside={none
+        ? <Link className="text-sm font-medium text-primary hover:underline" to="/alerts/notifications">Set up notifications</Link>
+        : <fieldset className="flex gap-4 text-sm">
+            <legend className="sr-only">Where this tank's alerts go</legend>
+            {[false, true].map((o) => <label key={String(o)} className="flex min-h-9 cursor-pointer items-center gap-2"><input type="radio" name="where" className="size-4 accent-primary" checked={only === o} onChange={() => setOnly(o)} />{o ? 'Only these' : 'All destinations'}</label>)}
+          </fieldset>}>
+      {!none && (only || dirty) && (
+        <form className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1" onSubmit={(e) => { e.preventDefault(); onSave(only ? ids : null) }}>
+          {only && targets.map((t) => (
+            <label key={t.id} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4 accent-primary" checked={ids.includes(t.id)} onChange={(e) => setIds(e.target.checked ? [...ids, t.id] : ids.filter((i) => i !== t.id))} />{t.name}
             </label>
           ))}
-          {ids.length === 0 && <p role="alert" className="text-sm text-warning">Nothing is chosen, so no one will be told about this tank's alerts. They still show in the app.</p>}
-        </div>
+          {dirty && <Button type="submit" disabled={busy}>Save</Button>}
+          {only && ids.length === 0 && <p role="alert" className="basis-full text-sm text-warning">Nothing is chosen, so no one will be told about this tank's alerts. They still show in the app.</p>}
+        </form>
       )}
-      <Button type="submit" className="w-fit" disabled={busy || !dirty}>Save</Button>
-    </form>
+    </Row>
   )
 }

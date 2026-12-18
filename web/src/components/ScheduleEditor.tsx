@@ -1,5 +1,5 @@
 import { AlertTriangle, Info, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RELAY_ICON } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -115,6 +115,7 @@ export function ScheduleEditor({ doc, part, blocked, saving, onSave, relays, onT
   const dirty = draft !== null
   const stale = dirty && draft.base !== current
   const [confirming, setConfirming] = useState(false)
+  const [leaving, setLeaving] = useState<HTMLAnchorElement | null>(null), pass = useRef(false)
   const times = part !== 'pins', wiring = part !== 'schedule'
   const problems = shown.relays.map((r) => [...(wiring ? pinProblems(shown, r.name) : []), ...(times ? relayProblems(r, shown.ack?.generic_unbounded) : [])])
   const tds = wiring ? shown.sensors?.find((s) => s.kind === 'tds_adc') : undefined, tdsProblems = tds ? pinProblems(shown, tds.id) : []
@@ -127,7 +128,8 @@ export function ScheduleEditor({ doc, part, blocked, saving, onSave, relays, onT
     if (!dirty) return
     const unload = (e: BeforeUnloadEvent) => e.preventDefault()
     const click = (e: MouseEvent) => {
-      if ((e.target as Element).closest('a[href]') && !confirm('Leave without saving your schedule changes?')) { e.preventDefault(); e.stopPropagation() }
+      const a = (e.target as Element).closest<HTMLAnchorElement>('a[href]')
+      if (a && !pass.current) { e.preventDefault(); e.stopPropagation(); setLeaving(a) }
     }
     addEventListener('beforeunload', unload)
     document.addEventListener('click', click, true)
@@ -162,6 +164,8 @@ export function ScheduleEditor({ doc, part, blocked, saving, onSave, relays, onT
         </CardContent>
       </Card>}
       </div>
+      <Confirm open={!!leaving} title="Leave without saving?" description="Your changes to this tank's settings are not saved yet. Leave now and they are lost." confirm="Leave without saving" cancel="Keep editing" danger
+        onClose={() => setLeaving(null)} onConfirm={() => { const a = leaving!; setLeaving(null); pass.current = true; a.click(); pass.current = false }} />
       <Confirm open={confirming} title="Change output pins?" description="Move the wires to match, with the tank's power off. Until they match, the app can show a relay as on while something else, or nothing, is switched." confirm="Yes, change the pins"
         onClose={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onSave(shown) }}>
         <ul className="font-mono text-sm">{moved.map((m) => <li key={m}>{m}</li>)}</ul>

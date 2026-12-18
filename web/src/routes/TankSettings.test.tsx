@@ -36,9 +36,19 @@ it('names the tank, and only marks what is this tank\u2019s own', async () => {
   expect((await row('Water temperature')).getByText('20–30 °C · alerts after 30 s')).toBeInTheDocument()
 })
 
+it('keeps the page short: limit editors open on demand, and Save shows only after a change', async () => {
+  page()
+  const r = await row('Water temperature')
+  expect(r.queryByLabelText(/Alert above/)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  fireEvent.click(r.getByRole('button', { name: 'Edit limits for Water temperature' }))
+  expect(r.getByLabelText(/Alert above/)).toBeInTheDocument()
+})
+
 it('turns a limit into this tank\u2019s own rule, starting from the global values', async () => {
   page()
   const r = await row('Water temperature')
+  fireEvent.click(r.getByRole('button', { name: 'Edit limits for Water temperature' }))
   fireEvent.change(r.getByLabelText(/Alert above/), { target: { value: '32' } })
   fireEvent.click(r.getByRole('button', { name: 'Save limits' }))
   await waitFor(() => expect(api.addRule).toHaveBeenCalledWith(expect.objectContaining({ type: 'temp_range', tank_id: 't1', name: 'Water temperature', severity: 'warning', params: expect.objectContaining({ min_c: 20, max_c: 32 }) })))
@@ -49,7 +59,8 @@ it('edits the tank\u2019s own rule when it already has one, and Use global remov
   api.rules.mockResolvedValue({ rules: [globalTemp, { ...globalTemp, id: 5, tank_id: 't1', params: { min_c: 22, max_c: 26 } }] })
   page()
   const r = await row('Water temperature')
-  expect(r.getByText('Custom')).toBeInTheDocument(); expect(r.getByLabelText(/Alert above/)).toHaveValue(26)
+  expect(r.getByText('Custom')).toBeInTheDocument()
+  fireEvent.click(r.getByRole('button', { name: 'Edit limits for Water temperature' })); expect(r.getByLabelText(/Alert above/)).toHaveValue(26)
   fireEvent.change(r.getByLabelText(/Alert above/), { target: { value: '27' } }); fireEvent.click(r.getByRole('button', { name: 'Save limits' }))
   await waitFor(() => expect(api.patchRule).toHaveBeenCalledWith(5, expect.objectContaining({ params: expect.objectContaining({ max_c: 27 }) })))
   fireEvent.click(r.getByRole('button', { name: /Use the global setting for Water temperature/ }))
@@ -65,7 +76,7 @@ it('switching an alert off for one tank makes a switched-off rule for it only', 
 it('quiet hours: custom times are saved, and Use global puts them back', async () => {
   const first = page()
   let r = await row('Quiet hours')
-  fireEvent.click(r.getByRole('checkbox', { name: /Quiet hours/ })); fireEvent.change(r.getByLabelText('From'), { target: { value: '23:30' } })
+  fireEvent.click(r.getByRole('switch', { name: 'Quiet hours' })); fireEvent.change(r.getByLabelText('From'), { target: { value: '23:30' } })
   fireEvent.click(r.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(api.saveTankSettings).toHaveBeenCalledWith('t1', { quiet: { enabled: true, start: '23:30', end: '07:00' } }))
   api.tankSettings.mockResolvedValue(view({ quiet: { enabled: true, start: '23:30', end: '07:00' } }, { quiet: { enabled: true, start: '23:30', end: '07:00' } }))
@@ -76,7 +87,7 @@ it('quiet hours: custom times are saved, and Use global puts them back', async (
 
 it('will not save quiet hours that start and end together', async () => {
   page(); const r = await row('Quiet hours')
-  fireEvent.click(r.getByRole('checkbox', { name: /Quiet hours/ })); fireEvent.change(r.getByLabelText('From'), { target: { value: '07:00' } })
+  fireEvent.click(r.getByRole('switch', { name: 'Quiet hours' })); fireEvent.change(r.getByLabelText('From'), { target: { value: '07:00' } })
   expect(r.getByRole('alert')).toHaveTextContent('cannot be the same'); expect(r.getByRole('button', { name: 'Save' })).toBeDisabled()
 })
 

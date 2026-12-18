@@ -50,8 +50,8 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
   )
 }
 
-export function Confirm({ open, title, description, confirm, danger, busy, typed, onConfirm, onClose, children }: {
-  open: boolean; title: string; description: string; confirm: string; danger?: boolean; busy?: boolean; typed?: string; onConfirm: () => void; onClose: () => void; children?: ReactNode
+export function Confirm({ open, title, description, confirm, cancel = 'Cancel', danger, busy, typed, onConfirm, onClose, children }: {
+  open: boolean; title: string; description: string; confirm: string; cancel?: string; danger?: boolean; busy?: boolean; typed?: string; onConfirm: () => void; onClose: () => void; children?: ReactNode
 }) {
   const [val, setVal] = useState('')
   useEffect(() => { if (!open) setVal('') }, [open])
@@ -62,7 +62,7 @@ export function Confirm({ open, title, description, confirm, danger, busy, typed
         {children}
         {typed && <div className="flex flex-col gap-1.5"><Label htmlFor="typed-confirm">Type <span className="font-mono font-semibold">{typed}</span> to confirm</Label><Input id="typed-confirm" value={val} onChange={(e) => setVal(e.target.value)} autoComplete="off" spellCheck={false} className="h-11" /></div>}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>{cancel}</Button>
           <Button variant={danger ? 'destructive' : 'default'} size="lg" disabled={busy || (!!typed && val.trim() !== typed)} onClick={onConfirm}>{confirm}</Button>
         </div>
       </DialogContent>

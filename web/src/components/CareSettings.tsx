@@ -26,7 +26,7 @@ export function CareSettings({ id, care, relays, feeder }: { id: string; care: C
   const submit = (e: FormEvent) => { e.preventDefault(); if (!bad && !save.isPending) save.mutate() }
   const check = 'flex min-h-11 cursor-pointer items-center gap-2 text-sm'
   return (
-    <form onSubmit={submit} className="grid items-start gap-4 lg:grid-cols-2">
+    <form onSubmit={submit} className="grid gap-4 lg:grid-cols-2">
       {WINDOWS.map(([kind, title, max]) => (
         <fieldset key={kind} className="flex flex-col gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
           <legend className="float-left text-lg font-semibold">{title}</legend>
