@@ -30,9 +30,9 @@ const SECTIONS = [
 const PAUSES = [[1, '1 hour'], [8, '8 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days']] as const
 
 /** One line of a list: title (and a summary), this tank's own mark with a way back to global, and an optional control on the right. */
-function Row({ title, summary, custom, onReset, busy, aside, children }: { title: string; summary?: string; custom: boolean; onReset: () => void; busy: boolean; aside?: ReactNode; children?: ReactNode }) {
+function Row({ title, summary, custom, onReset, busy, aside, card, children }: { title: string; card?: boolean; summary?: string; custom: boolean; onReset: () => void; busy: boolean; aside?: ReactNode; children?: ReactNode }) {
   return (
-    <li className="flex flex-col gap-1 px-4 py-3">
+    <li className={cn('flex flex-col gap-1 px-4 py-3', card && 'rounded-2xl bg-card ring-1 ring-foreground/10')}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -84,7 +84,7 @@ export function TankSettings() {
             </Link>
           ))}
         </nav>
-        <div className="max-w-3xl">{current === 'alerts' ? <Overrides id={id} /> : <Schedule part={current} />}</div>
+        <div>{current === 'alerts' ? <Overrides id={id} /> : <Schedule part={current} />}</div>
       </div>
     </div>
   )
@@ -114,16 +114,17 @@ function Overrides({ id }: { id: string }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <div className="grid items-start gap-6 xl:grid-cols-[3fr_2fr]">
       <section aria-labelledby="ts-alerts" className="flex flex-col gap-3">
         <h2 id="ts-alerts" className="text-lg font-semibold">Alert limits</h2>
-        <ul className={LIST}>
+        <ul className="grid gap-3 md:grid-cols-2">
           {globals.map((g) => {
             const o = mine(g.type), r = o ?? g, params = { ...RULE_DEFAULTS[g.type], ...r.params }
             return (
-              <Row key={g.id} title={g.name} summary={limitSummary(g.type, params, prefs.unit)} custom={!!o} busy={busy} onReset={() => ruleCall.mutate(() => api.delRule(o!.id))}
+              <Row key={g.id} card title={g.name} summary={limitSummary(g.type, params, prefs.unit)} custom={!!o} busy={busy} onReset={() => ruleCall.mutate(() => api.delRule(o!.id))}
                 aside={<Switch checked={r.enabled} label={g.name} disabled={busy} onChange={(enabled) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { enabled }) : copy(g, { enabled })))} />}>
                 <details>
-                  <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-medium text-primary">Edit limits</summary>
+                  <summary className="flex min-h-9 w-fit cursor-pointer items-center text-sm font-medium text-primary">Edit limits</summary>
                   <div className="pt-2">
                     <TempLimits key={JSON.stringify([r.id, r.params])} type={g.type} params={params} unit={prefs.unit} busy={busy}
                       onSave={(p, done) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { params: p }) : copy(g, { params: { ...g.params, ...p } })), { onSuccess: done })} />
@@ -161,6 +162,7 @@ function Overrides({ id }: { id: string }) {
           </Row>
         </ul>
       </section>
+      </div>
       <p className="text-sm text-muted-foreground">The tank's own safety limits are not set here. They live on the board and always apply.</p>
     </div>
   )

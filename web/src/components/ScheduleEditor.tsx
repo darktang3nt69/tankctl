@@ -158,12 +158,11 @@ export function ScheduleEditor({ doc, part, blocked, saving, onSave, relays, onT
   // ponytail: the browser Back button is not caught; that needs react-router's data router and useBlocker
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className={cn('grid items-start gap-4 lg:grid-cols-2', part === 'pins' && 'xl:grid-cols-3')}>
         {shown.relays.map((r, i) => (
           <RelayEditor key={r.name} relay={r} part={part} problems={problems[i]}
             test={relays?.[r.name] && onTest ? { to: relays[r.name].on ? 'off' : 'on', off: !!blocked || !!relays[r.name].override || r.gpio !== doc.relays[i]?.gpio, busy: testing === r.name, run: () => onTest(r.name, relays[r.name].on ? 'off' : 'on') } : undefined} onChange={(next) => setDraft({ base: draft?.base ?? current, doc: { ...shown, relays: shown.relays.map((x, j) => (j === i ? next : x)) } })} />
         ))}
-      </div>
       {tds && (
         <Card className={cn('py-0', tdsProblems.length > 0 && 'ring-destructive')}>
           <CardContent className="flex flex-col gap-2 p-4">
@@ -182,6 +181,7 @@ export function ScheduleEditor({ doc, part, blocked, saving, onSave, relays, onT
           {feeder && <p className="text-sm text-muted-foreground">The Feed button on the tank page also runs the feeder. Test servo uses the values shown, saved or not.</p>}
         </CardContent>
       </Card>}
+      </div>
       <Confirm open={confirming} title="Change output pins?" description="Move the wires to match, with the tank's power off. Until they match, the app can show a relay as on while something else, or nothing, is switched." confirm="Yes, change the pins"
         onClose={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onSave(shown) }}>
         <ul className="font-mono text-sm">{moved.map((m) => <li key={m}>{m}</li>)}</ul>
