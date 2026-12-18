@@ -18,11 +18,11 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_'
 
 function Week({ windows, name }: { windows: Window[]; name: string }) {
   return (
-    <div className="flex flex-col gap-1" role="img" aria-label={`${name}: weekly on-times, as set in the windows below`}>
+    <div className="flex flex-col gap-0.5" role="img" aria-label={`${name}: weekly on-times, as set in the windows below`}>
       {DAYS.map((d, dow) => (
         <div key={d} className="flex items-center gap-2">
           <span className="w-8 text-xs text-muted-foreground">{d.slice(0, 3)}</span>
-          <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-muted">
+          <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
             {daySegments(windows, dow).map(([a, b]) => <span key={a} className="absolute inset-y-0 bg-primary" style={{ left: `${a / 14.4}%`, width: `${(b - a) / 14.4}%` }} />)}
           </div>
         </div>
@@ -62,14 +62,14 @@ function RelayEditor({ relay, part, problems, test, onChange }: { relay: RelayDo
         {times && relay.mode === 'manual' && <p className="rounded-lg bg-warning/15 p-3 text-sm text-warning">Held manually on the device, so the schedule is not being used.</p>}
 
         {times && <>
-        {windows.length > 0 ? <Week windows={windows} name={name} /> : (
-          <fieldset className="flex flex-wrap items-center gap-2 text-sm">
-            <legend className="mb-2 text-muted-foreground">No schedule. This relay stays:</legend>
-            {(['on', 'off'] as const).map((s) => (
-              <Button key={s} variant={relay.default_state === s ? 'default' : 'outline'} size="lg" aria-pressed={relay.default_state === s} onClick={() => onChange({ ...relay, default_state: s })}>Always {s}</Button>
-            ))}
-          </fieldset>
-        )}
+        <div role="group" aria-label={`${name} runs`} className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+          {([['on', 'Always on'], ['off', 'Always off'], ['schedule', 'On a schedule']] as const).map(([k, label]) => {
+            const picked = (windows.length ? 'schedule' : relay.default_state) === k
+            return <Button key={k} variant={picked ? 'default' : 'ghost'} size="lg" aria-pressed={picked}
+              onClick={() => (k === 'schedule' ? !windows.length && setWindows([{ on: '09:00', off: '17:00', days: 127 }]) : onChange({ ...relay, schedule: null, default_state: k }))}>{label}</Button>
+          })}
+        </div>
+        {windows.length > 0 && <Week windows={windows} name={name} />}
 
         {windows.map((w, i) => (
           <div key={i} className="flex flex-col gap-2 rounded-lg border p-3">
@@ -83,11 +83,6 @@ function RelayEditor({ relay, part, problems, test, onChange }: { relay: RelayDo
               ))}
               <Button variant="ghost" size="icon" aria-label={`Remove ${name} window ${i + 1}`} onClick={() => setWindows(windows.filter((_, j) => j !== i))}><Trash2 className="size-5" aria-hidden /></Button>
             </div>
-            <div className="grid grid-cols-3 gap-1">
-              {DAY_SETS.map(([label, days]) => (
-                <Button key={label} variant={w.days === days ? 'secondary' : 'ghost'} size="lg" aria-pressed={w.days === days} aria-label={`${name} window ${i + 1}: ${label.toLowerCase()}`} onClick={() => setWindow(i, { days })}>{label}</Button>
-              ))}
-            </div>
             <div className="grid grid-cols-7 gap-1">
               {DAYS.map((d, dow) => {
                 const on = !!(w.days >> dow & 1)
@@ -99,16 +94,24 @@ function RelayEditor({ relay, part, problems, test, onChange }: { relay: RelayDo
                 )
               })}
             </div>
+            <div className="flex flex-wrap items-center gap-1">
+              {DAY_SETS.map(([label, days]) => (
+                <Button key={label} variant={w.days === days ? 'secondary' : 'ghost'} size="sm" aria-pressed={w.days === days} aria-label={`${name} window ${i + 1}: ${label.toLowerCase()}`} onClick={() => setWindow(i, { days })}>{label}</Button>
+              ))}
+            </div>
             {w.on > w.off && w.off && <p className="text-xs text-muted-foreground">Runs overnight, into the next day.</p>}
           </div>
         ))}
 
-        <Button variant="outline" size="lg" disabled={windows.length >= 4} onClick={() => setWindows([...windows, { on: '09:00', off: '17:00', days: 127 }])}>
-          <Plus aria-hidden />{windows.length >= 4 ? 'Four windows is the maximum' : 'Add time window'}
-        </Button>
+        {windows.length > 0 && (
+          <Button variant="outline" size="lg" disabled={windows.length >= 4} onClick={() => setWindows([...windows, { on: '09:00', off: '17:00', days: 127 }])}>
+            <Plus aria-hidden />{windows.length >= 4 ? 'Four windows is the maximum' : 'Add time window'}
+          </Button>
+        )}
 
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          Auto-off after (hours, up to {maxLimitHours(relay.kind)}). The device switches this off after this long, even if the schedule says on.{relay.kind === 'pump' && ' Leave empty for no limit.'}{relay.kind === 'light' && ' A light set to Always on is not cut off at 16 hours.'}
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="font-medium">Safety auto-off (hours)</span>
+          <span className="text-xs text-muted-foreground">Switches it off after this long, even if the schedule says on. Up to {maxLimitHours(relay.kind)} h.{relay.kind === 'pump' && ' Leave empty for no limit.'}{relay.kind === 'light' && ' Always on is not cut off at 16 hours.'}</span>
           <Input type="number" inputMode="decimal" min="0.5" step="0.5" max={maxLimitHours(relay.kind)} className="h-11 w-32 font-mono text-foreground" aria-label={`${name} auto-off in hours`}
             value={relay.ceiling_s == null ? '' : relay.ceiling_s / 3600} onChange={(e) => onChange({ ...relay, ceiling_s: e.target.value === '' ? null : Math.round(Number(e.target.value) * 3600) })} />
         </label>

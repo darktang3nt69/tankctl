@@ -23,6 +23,7 @@ import { Schedule } from './Schedule'
 const SECTIONS = [
   ['alerts', 'Alerts', "Alerts and notifications for this tank. Anything set here applies to this tank only; the rest follows the global setting."],
   ['schedule', 'Schedule', "When this tank's devices switch on and off. Saved to the tank itself."],
+  ['care', 'Care', 'What is switched off while feeding or cleaning, how long, and automatic feeding times. Saved on the hub.'],
   ['pins', 'Pins', 'Which pin each device is wired to. Saved to the tank itself.'],
 ] as const
 
@@ -60,6 +61,7 @@ export function TankSettings() {
   const view = useQuery({ queryKey: ['tank-settings', id], queryFn: () => api.tankSettings(id) })
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
+  const care = useQuery({ queryKey: ['care', id], queryFn: () => api.care(id) })
   const [, , about] = SECTIONS.find(([key]) => key === section) ?? SECTIONS[0]
   const current = SECTIONS.find(([key]) => key === section)?.[0] ?? 'alerts'
   const t = tanks.data?.[id], doc = config.data?.intent?.doc
@@ -67,6 +69,7 @@ export function TankSettings() {
   const summary: Record<string, string | undefined> = {
     alerts: changed == null ? undefined : changed ? `${changed} changed` : 'Nothing changed',
     schedule: doc?.relays.map((r) => { const w = r.schedule?.windows?.[0]; return w ? `${cap(r.name)} ${w.on}–${w.off}` : `${cap(r.name)} always ${r.default_state}` }).join(', '),
+    care: care.data && `${care.data.feed.times?.length ? `Feeds at ${care.data.feed.times.join(', ')}` : 'No automatic feeding'}${care.data.maintenance.schedule ? ' · Maintenance reminders' : ''}`,
     pins: doc && `GPIO ${[...doc.relays.map((r) => r.gpio), ...(doc.sensors ?? []).map((x) => x.gpio), ...(doc.feeder ? [doc.feeder.gpio] : [])].join(', ')}`,
   }
   return (

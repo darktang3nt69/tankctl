@@ -122,7 +122,7 @@ const at = (path: string) => render(<QueryClientProvider client={new QueryClient
 it('has Alerts, Schedule and Pins sections, and starts on Alerts', async () => {
   at('/tanks/t1/settings')
   const nav = within(await screen.findByRole('navigation', { name: 'Sections' }))
-  expect(nav.getAllByRole('link')).toHaveLength(3)
+  expect(nav.getAllByRole('link')).toHaveLength(4)
   expect(nav.getByRole('link', { name: /^Alerts/ })).toHaveAttribute('aria-current', 'page')
   expect(await screen.findByRole('heading', { name: 'When and where' })).toBeInTheDocument()
 })
@@ -148,4 +148,16 @@ it('the section list says what is in each one, and the subtitle fits the section
   expect(await screen.findByText(/saved to the tank itself/i)).toBeInTheDocument()
   expect(screen.queryByText(/applies to this tank only/)).not.toBeInTheDocument()
   expect(screen.getByText(/power the tank off/i)).toBeInTheDocument()
+})
+
+it('Care is its own section: feeding and maintenance, not mixed into Schedule', async () => {
+  at('/tanks/t1/settings/schedule')
+  await screen.findByLabelText('Light window 1 on')
+  expect(screen.queryByRole('button', { name: 'Save feed and maintenance' })).not.toBeInTheDocument()
+  expect(screen.getByText(/UTC\+05:30/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('link', { name: /^Care/ }))
+  expect(await screen.findByRole('button', { name: 'Save feed and maintenance' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Light window 1 on')).not.toBeInTheDocument()
+  expect(screen.getByText(/saved on the hub/i)).toBeInTheDocument()
+  expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: /^Care.*No automatic feeding/ })).toBeInTheDocument()
 })

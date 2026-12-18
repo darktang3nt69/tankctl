@@ -75,6 +75,14 @@ export function posixTz(offsetMin: number): string {
   return `<${east ? '+' : '-'}${String(hh).padStart(2, '0')}${mm}>${east ? '-' : ''}${hh}:${mm}`
 }
 
+/** A POSIX zone ("<+0530>-5:30", "EST5") as a plain offset ("UTC+05:30"); POSIX counts west as positive. */
+export function tzLabel(tz: string): string {
+  const m = /^(?:<[^>]*>|[A-Za-z]{3,})([+-]?)(\d{1,2})(?::(\d{2}))?/.exec(tz)
+  if (!m) return tz
+  const mm = m[3] ?? '00'
+  return +m[2] || +mm ? `UTC${m[1] === '-' ? '+' : '-'}${m[2].padStart(2, '0')}:${mm}` : 'UTC'
+}
+
 const h = (min: number) => `${Math.round((min / 60) * 10) / 10} h`
 
 export function relayProblems(r: RelayDoc, unboundedOk = false): string[] {
