@@ -1,5 +1,5 @@
 # v2 hub + web UI. Build from the repo root:
-#   docker buildx build -f deploy/hub.Dockerfile --platform linux/amd64,linux/arm64 --build-arg VERSION=0.1.28 -t ghcr.io/darktang3nt69/tankctl-hub:0.1.28 --push .
+#   docker buildx build -f deploy/hub.Dockerfile --platform linux/amd64,linux/arm64 --build-arg VERSION=0.1.29 -t ghcr.io/darktang3nt69/tankctl-hub:0.1.29 --push .
 FROM --platform=$BUILDPLATFORM node:24-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
