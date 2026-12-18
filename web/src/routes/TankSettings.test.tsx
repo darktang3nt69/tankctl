@@ -28,11 +28,12 @@ beforeEach(() => {
   api.tankSettings.mockResolvedValue(view()); api.rules.mockResolvedValue({ rules: [globalTemp] })
 })
 
-it('says which settings are global, and names the tank', async () => {
+it('names the tank, and only marks what is this tank\u2019s own', async () => {
   page()
   expect(await screen.findByRole('heading', { level: 1, name: "Pond's settings" })).toBeInTheDocument()
-  for (const t of ['Water temperature', 'Quiet hours', 'Remind again', 'Send alerts to', 'Pause alerts', 'Keep readings']) expect((await row(t)).getByText('Global')).toBeInTheDocument()
-  expect(screen.queryByText('Custom')).not.toBeInTheDocument()
+  for (const t of ['Water temperature', 'Quiet hours', 'Remind again', 'Send alerts to', 'Pause alerts', 'Keep readings']) await row(t)
+  expect(screen.queryByText('Custom')).not.toBeInTheDocument(); expect(screen.queryByText('Global')).not.toBeInTheDocument()
+  expect((await row('Water temperature')).getByText('20–30 °C · alerts after 30 s')).toBeInTheDocument()
 })
 
 it('turns a limit into this tank\u2019s own rule, starting from the global values', async () => {
@@ -121,8 +122,8 @@ const at = (path: string) => render(<QueryClientProvider client={new QueryClient
 it('has Alerts, Schedule and Pins sections, and starts on Alerts', async () => {
   at('/tanks/t1/settings')
   const nav = within(await screen.findByRole('navigation', { name: 'Sections' }))
-  expect(nav.getAllByRole('link').map((l) => l.textContent)).toEqual(['Alerts', 'Schedule', 'Pins'])
-  expect(nav.getByRole('link', { name: 'Alerts' })).toHaveAttribute('aria-current', 'page')
+  expect(nav.getAllByRole('link')).toHaveLength(3)
+  expect(nav.getByRole('link', { name: /^Alerts/ })).toHaveAttribute('aria-current', 'page')
   expect(await screen.findByRole('heading', { name: 'When and where' })).toBeInTheDocument()
 })
 
@@ -131,7 +132,20 @@ it('Schedule shows the times and Pins the wiring, each on its own page', async (
   expect(await screen.findByLabelText('Light window 1 on')).toBeInTheDocument()
   expect(screen.queryByLabelText('Light output pin')).not.toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'When and where' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('link', { name: 'Pins' }))
+  fireEvent.click(screen.getByRole('link', { name: /^Pins/ }))
   expect(await screen.findByLabelText('Light output pin')).toBeInTheDocument()
   expect(screen.queryByLabelText('Light window 1 on')).not.toBeInTheDocument()
+})
+
+it('the section list says what is in each one, and the subtitle fits the section', async () => {
+  at('/tanks/t1/settings')
+  const nav = within(await screen.findByRole('navigation', { name: 'Sections' }))
+  expect(await nav.findByRole('link', { name: /^Alerts.*Nothing changed/ })).toBeInTheDocument()
+  expect(await nav.findByRole('link', { name: /^Schedule.*Light 09:00.21:00/ })).toBeInTheDocument()
+  expect(await nav.findByRole('link', { name: /^Pins.*GPIO 26/ })).toBeInTheDocument()
+  expect(screen.getByText(/applies to this tank only/)).toBeInTheDocument()
+  fireEvent.click(nav.getByRole('link', { name: /^Pins/ }))
+  expect(await screen.findByText(/saved to the tank itself/i)).toBeInTheDocument()
+  expect(screen.queryByText(/applies to this tank only/)).not.toBeInTheDocument()
+  expect(screen.getByText(/power the tank off/i)).toBeInTheDocument()
 })

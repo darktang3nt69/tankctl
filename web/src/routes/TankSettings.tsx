@@ -3,10 +3,11 @@ import { Settings2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { RULE_DEFAULTS, TempLimits } from '@/components/alerts'
+import { limitSummary, RULE_DEFAULTS, TempLimits } from '@/components/alerts'
 import { Loading } from '@/components/bits'
 import { PageHeader } from '@/components/PageHeader'
 import { SELECT } from '@/components/settings'
+import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -14,43 +15,74 @@ import { api, type Rule, type TankSettingsView } from '@/lib/api'
 import { useTanks } from '@/lib/live-provider'
 import { usefulRules } from '@/lib/present'
 import { usePrefs } from '@/lib/prefs'
+import { connectivity } from '@/lib/status'
 import { REMIND, RETENTION, remindLabel, retentionLabel } from '@/lib/settings'
 import { cn } from '@/lib/utils'
 import { Schedule } from './Schedule'
 
-const SECTIONS = [['alerts', 'Alerts'], ['schedule', 'Schedule'], ['pins', 'Pins']] as const
-const tab = 'flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium'
+const SECTIONS = [
+  ['alerts', 'Alerts', "Alerts and notifications for this tank. Anything set here applies to this tank only; the rest follows the global setting."],
+  ['schedule', 'Schedule', "When this tank's devices switch on and off. Saved to the tank itself."],
+  ['pins', 'Pins', 'Which pin each device is wired to. Saved to the tank itself.'],
+] as const
 
 const PAUSES = [[1, '1 hour'], [8, '8 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days']] as const
 
-/** One setting: its title, whether it follows the global value or is this tank's own, and a way back to global. */
-function Row({ title, custom, onReset, busy, children }: { title: string; custom: boolean; onReset: () => void; busy: boolean; children: ReactNode }) {
+/** One line of a list: title (and a summary), this tank's own mark with a way back to global, and an optional control on the right. */
+function Row({ title, summary, custom, onReset, busy, aside, children }: { title: string; summary?: string; custom: boolean; onReset: () => void; busy: boolean; aside?: ReactNode; children?: ReactNode }) {
   return (
-    <li className="flex flex-col gap-3 rounded-2xl bg-card px-4 py-3 ring-1 ring-foreground/10">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">{title}</h3>
-        <span className="flex items-center gap-2 text-xs">
-          <span className={cn('rounded-full px-2 py-0.5', custom ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground')}>{custom ? 'Custom' : 'Global'}</span>
+    <li className="flex flex-col gap-1 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-medium">{title}</h3>
+            {custom && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">Custom</span>}
+          </div>
+          {summary && <p className="text-sm text-muted-foreground">{summary}</p>}
+        </div>
+        <span className="flex items-center gap-2">
           {custom && <Button variant="outline" size="sm" disabled={busy} aria-label={`Use the global setting for ${title}`} onClick={onReset}>Use global</Button>}
+          {aside}
         </span>
       </div>
       {children}
     </li>
   )
 }
+const LIST = 'divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10'
+
+const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1)
 
 /** The tank's page of settings: its own alert and notification overrides, and the board's schedule and pins. */
 export function TankSettings() {
   const { id = '', section } = useParams()
   const tanks = useTanks()
+  const view = useQuery({ queryKey: ['tank-settings', id], queryFn: () => api.tankSettings(id) })
+  const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
+  const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
+  const [, , about] = SECTIONS.find(([key]) => key === section) ?? SECTIONS[0]
   const current = SECTIONS.find(([key]) => key === section)?.[0] ?? 'alerts'
+  const t = tanks.data?.[id], doc = config.data?.intent?.doc
+  const changed = view.data && rules.data ? Object.keys(view.data.overrides).length + rules.data.rules.filter((r) => r.tank_id === id).length : null
+  const summary: Record<string, string | undefined> = {
+    alerts: changed == null ? undefined : changed ? `${changed} changed` : 'Nothing changed',
+    schedule: doc?.relays.map((r) => { const w = r.schedule?.windows?.[0]; return w ? `${cap(r.name)} ${w.on}–${w.off}` : `${cap(r.name)} always ${r.default_state}` }).join(', '),
+    pins: doc && `GPIO ${[...doc.relays.map((r) => r.gpio), ...(doc.sensors ?? []).map((x) => x.gpio), ...(doc.feeder ? [doc.feeder.gpio] : [])].join(', ')}`,
+  }
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader Icon={Settings2} title={`${tanks.data?.[id]?.name ?? id}'s settings`}>Anything set here applies to this tank only. Everything else follows the global setting.</PageHeader>
-      <nav aria-label="Sections" className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 py-2">
-        {SECTIONS.map(([key, name]) => <Link key={key} to={`/tanks/${id}/settings/${key}`} aria-current={key === current ? 'page' : undefined} className={cn(tab, key === current ? 'bg-primary/12 text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>{name}</Link>)}
-      </nav>
-      {current === 'alerts' ? <Overrides id={id} /> : <Schedule part={current} />}
+      <PageHeader Icon={Settings2} title={`${t?.name ?? id}'s settings`} actions={t && <StatusBadge conn={connectivity(t, Date.now() / 1000)} />}>{about}</PageHeader>
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+        <nav aria-label="Sections" className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:sticky lg:top-4 lg:mx-0 lg:flex-col lg:px-0">
+          {SECTIONS.map(([key, name]) => (
+            <Link key={key} to={`/tanks/${id}/settings/${key}`} aria-current={key === current ? 'page' : undefined}
+              className={cn('flex min-h-11 shrink-0 flex-col justify-center rounded-lg px-3 py-1.5 text-sm font-medium', key === current ? 'bg-primary/12 text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+              {name}<span className="hidden text-xs font-normal text-muted-foreground lg:block">{summary[key]}</span>
+            </Link>
+          ))}
+        </nav>
+        <div className="max-w-3xl">{current === 'alerts' ? <Overrides id={id} /> : <Schedule part={current} />}</div>
+      </div>
     </div>
   )
 }
@@ -80,15 +112,20 @@ function Overrides({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby="ts-alerts" className="flex flex-col gap-3">
-        <h2 id="ts-alerts" className="text-lg font-semibold">Alerts</h2>
-        <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+        <h2 id="ts-alerts" className="text-lg font-semibold">Alert limits</h2>
+        <ul className={LIST}>
           {globals.map((g) => {
-            const o = mine(g.type), r = o ?? g
+            const o = mine(g.type), r = o ?? g, params = { ...RULE_DEFAULTS[g.type], ...r.params }
             return (
-              <Row key={g.id} title={g.name} custom={!!o} busy={busy} onReset={() => ruleCall.mutate(() => api.delRule(o!.id))}>
-                <Switch checked={r.enabled} label={g.name} disabled={busy} onChange={(enabled) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { enabled }) : copy(g, { enabled })))} />
-                <TempLimits key={JSON.stringify([r.id, r.params])} type={g.type} params={{ ...RULE_DEFAULTS[g.type], ...r.params }} unit={prefs.unit} busy={busy}
-                  onSave={(params, done) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { params }) : copy(g, { params: { ...g.params, ...params } })), { onSuccess: done })} />
+              <Row key={g.id} title={g.name} summary={limitSummary(g.type, params, prefs.unit)} custom={!!o} busy={busy} onReset={() => ruleCall.mutate(() => api.delRule(o!.id))}
+                aside={<Switch checked={r.enabled} label={g.name} disabled={busy} onChange={(enabled) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { enabled }) : copy(g, { enabled })))} />}>
+                <details>
+                  <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-medium text-primary">Edit limits</summary>
+                  <div className="pt-2">
+                    <TempLimits key={JSON.stringify([r.id, r.params])} type={g.type} params={params} unit={prefs.unit} busy={busy}
+                      onSave={(p, done) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { params: p }) : copy(g, { params: { ...g.params, ...p } })), { onSuccess: done })} />
+                  </div>
+                </details>
               </Row>
             )
           })}
@@ -97,13 +134,12 @@ function Overrides({ id }: { id: string }) {
 
       <section aria-labelledby="ts-how" className="flex flex-col gap-3">
         <h2 id="ts-how" className="text-lg font-semibold">When and where</h2>
-        <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+        <ul className={LIST}>
           <Row title="Quiet hours" custom={own('quiet')} busy={busy} onReset={reset('quiet')}>
             <Quiet key={JSON.stringify(v.effective.quiet)} q={v.effective.quiet} busy={busy} onSave={(quiet) => save.mutate({ quiet })} />
           </Row>
-          <Row title="Remind again" custom={own('remind_after_min')} busy={busy} onReset={reset('remind_after_min')}>
-            <select aria-label="Remind again" className={cn(SELECT, 'w-56 text-foreground')} value={v.effective.remind_after_min} disabled={busy} onChange={(e) => save.mutate({ remind_after_min: Number(e.target.value) })}>{REMIND.map((m) => <option key={m} value={m}>{remindLabel(m)}</option>)}</select>
-          </Row>
+          <Row title="Remind again" custom={own('remind_after_min')} busy={busy} onReset={reset('remind_after_min')}
+            aside={<select aria-label="Remind again" className={cn(SELECT, 'w-48 text-foreground')} value={v.effective.remind_after_min} disabled={busy} onChange={(e) => save.mutate({ remind_after_min: Number(e.target.value) })}>{REMIND.map((m) => <option key={m} value={m}>{remindLabel(m)}</option>)}</select>} />
           <Row title="Send alerts to" custom={own('notify_targets')} busy={busy} onReset={reset('notify_targets')}>
             <Where key={JSON.stringify(v.effective.notify_targets)} chosen={v.effective.notify_targets} targets={targets.data!.targets} busy={busy} onSave={(notify_targets) => save.mutate({ notify_targets })} />
           </Row>
@@ -116,8 +152,8 @@ function Overrides({ id }: { id: string }) {
             ) : <div className="flex flex-wrap gap-2">{PAUSES.map(([h, label]) => <Button key={h} variant="outline" disabled={busy} onClick={() => save.mutate({ snooze_hours: h })}>{label}</Button>)}</div>}
             <p className="text-sm text-muted-foreground">Notifications for this tank are held, critical ones too. Alerts still show in the app, and one message goes out when the pause ends if the problem is still there.</p>
           </Row>
-          <Row title="Keep readings" custom={own('retention_days')} busy={busy} onReset={reset('retention_days')}>
-            <select aria-label="Keep readings" className={cn(SELECT, 'w-56 text-foreground')} value={v.effective.retention_days} disabled={busy} onChange={(e) => save.mutate({ retention_days: Number(e.target.value) })}>{RETENTION.map((d) => <option key={d} value={d}>{retentionLabel(d)}</option>)}</select>
+          <Row title="Keep readings" custom={own('retention_days')} busy={busy} onReset={reset('retention_days')}
+            aside={<select aria-label="Keep readings" className={cn(SELECT, 'w-48 text-foreground')} value={v.effective.retention_days} disabled={busy} onChange={(e) => save.mutate({ retention_days: Number(e.target.value) })}>{RETENTION.map((d) => <option key={d} value={d}>{retentionLabel(d)}</option>)}</select>}>
             {v.effective.retention_days > 0 && <p className="text-sm text-muted-foreground">Readings older than that are deleted overnight. Events and notes stay.</p>}
           </Row>
         </ul>
