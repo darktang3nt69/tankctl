@@ -9,8 +9,8 @@ import { api, ApiError } from '@/lib/api'
 import { posixTz, tzLabel, type ConfigDoc, type PinTest } from '@/lib/edit'
 import { useTanks } from '@/lib/live-provider'
 
-/** The board's own config, as one part of the tank's settings: its times, or its pins. */
-export function Schedule({ part }: { part: 'schedule' | 'pins' | 'care' }) {
+/** The tank's devices (schedule and pins, the board's own config) or its care settings (on the hub), as one column of the tank's settings page. */
+export function Schedule({ part }: { part: 'devices' | 'care' }) {
   const { id = '' } = useParams()
   const qc = useQueryClient()
   const tanks = useTanks()
@@ -35,15 +35,15 @@ export function Schedule({ part }: { part: 'schedule' | 'pins' | 'care' }) {
   const error = save.error as ApiError | null
   return (
     <div className="flex flex-col gap-4">
-      {intent && part === 'schedule' && <p className="text-sm text-muted-foreground">Times are in the tank's time zone, {tzLabel(intent.doc.device.tz)}.</p>}
-      {intent && part === 'pins' && <p role="note" className="rounded-lg bg-warning/15 p-3 text-sm text-warning">Power the tank off before moving a wire, and use Test to check each one afterwards.</p>}
+      {intent && part === 'devices' && <p className="text-sm text-muted-foreground">Times are in the tank's time zone, {tzLabel(intent.doc.device.tz)}.</p>}
+      {intent && part === 'devices' && <p role="note" className="rounded-lg bg-warning/15 p-3 text-sm text-warning">Power the tank off before moving a wire, and use Test to check each one afterwards.</p>}
       {error && (
         <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
           <p>{error.message}</p>
           <ul>{error.errors?.map((e, i) => <li key={i}>{[e.pointer, e.message ?? e.code].filter(Boolean).join(': ')}</li>)}</ul>
         </div>
       )}
-      {part === 'care' ? null : intent ? <ScheduleEditor part={part} doc={intent.doc} blocked={blocked} saving={save.isPending} onSave={(doc) => save.mutate(doc)} relays={t?.state?.relays} onTest={(name, to) => test.mutate({ name, to })} testing={test.isPending ? test.variables.name : undefined} onTry={(b) => tryPin.mutate(b)} trying={tryPin.isPending ? tryPin.variables.gpio : undefined} />
+      {part === 'care' ? null : intent ? <ScheduleEditor doc={intent.doc} blocked={blocked} saving={save.isPending} onSave={(doc) => save.mutate(doc)} relays={t?.state?.relays} onTest={(name, to) => test.mutate({ name, to })} testing={test.isPending ? test.variables.name : undefined} onTry={(b) => tryPin.mutate(b)} trying={tryPin.isPending ? tryPin.variables.gpio : undefined} />
         : !config.error && !blocked && !config.data?.device_rev ? <FirstSetup id={id} tz={posixTz(new Date().getTimezoneOffset())} saving={save.isPending} onSave={(doc) => save.mutate(doc)} onTry={(b) => tryPin.mutate(b)} trying={tryPin.isPending ? tryPin.variables.gpio : undefined} />
         : <p className="text-sm text-muted-foreground">{config.error ? `Could not load settings: ${config.error.message}` : blocked ?? 'This tank has no settings on the hub yet. Check the tank page.'}</p>}
       {part === 'care' && care.data && <CareSettings id={id} care={care.data} relays={Object.keys(t?.state?.relays ?? {})} feeder={!!config.data?.intent?.doc.feeder} />}

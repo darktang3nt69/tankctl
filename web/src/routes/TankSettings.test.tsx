@@ -119,45 +119,25 @@ it('pauses alerts for a set time, and shows when it ends with a way to cancel', 
 
 const at = (path: string) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes><Route path="/tanks/:id/settings/:section?" element={<TankSettings />} /></Routes></MemoryRouter></QueryClientProvider>)
 
-it('has Alerts, Schedule and Pins sections, and starts on Alerts', async () => {
+it('shows alerts, devices with their pins, and care together on one page', async () => {
   at('/tanks/t1/settings')
-  const nav = within(await screen.findByRole('navigation', { name: 'Sections' }))
-  expect(nav.getAllByRole('link')).toHaveLength(4)
-  expect(nav.getByRole('link', { name: /^Alerts/ })).toHaveAttribute('aria-current', 'page')
+  for (const h of ['Alerts', 'Devices', 'Care']) expect(await screen.findByRole('heading', { level: 2, name: h })).toBeInTheDocument()
   expect(await screen.findByRole('heading', { name: 'When and where' })).toBeInTheDocument()
-})
-
-it('Schedule shows the times and Pins the wiring, each on its own page', async () => {
-  at('/tanks/t1/settings/schedule')
   expect(await screen.findByLabelText('Light window 1 on')).toBeInTheDocument()
-  expect(screen.queryByLabelText('Light output pin')).not.toBeInTheDocument()
-  expect(screen.queryByRole('heading', { name: 'When and where' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('link', { name: /^Pins/ }))
-  expect(await screen.findByLabelText('Light output pin')).toBeInTheDocument()
-  expect(screen.queryByLabelText('Light window 1 on')).not.toBeInTheDocument()
-})
-
-it('the section list says what is in each one, and the subtitle fits the section', async () => {
-  at('/tanks/t1/settings')
-  const nav = within(await screen.findByRole('navigation', { name: 'Sections' }))
-  expect(await nav.findByRole('link', { name: /^Alerts.*Nothing changed/ })).toBeInTheDocument()
-  expect(await nav.findByRole('link', { name: /^Schedule.*Light 09:00.21:00/ })).toBeInTheDocument()
-  expect(await nav.findByRole('link', { name: /^Pins.*GPIO 26/ })).toBeInTheDocument()
-  expect(screen.getByText(/applies to this tank only/)).toBeInTheDocument()
-  fireEvent.click(nav.getByRole('link', { name: /^Pins/ }))
-  expect(await screen.findByText(/saved to the tank itself/i)).toBeInTheDocument()
-  expect(screen.queryByText(/applies to this tank only/)).not.toBeInTheDocument()
-  expect(screen.getByText(/power the tank off/i)).toBeInTheDocument()
-})
-
-it('Care is its own section: feeding and maintenance, not mixed into Schedule', async () => {
-  at('/tanks/t1/settings/schedule')
-  await screen.findByLabelText('Light window 1 on')
-  expect(screen.queryByRole('button', { name: 'Save feed and maintenance' })).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Light output pin')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save feed and maintenance' })).toBeInTheDocument()
   expect(screen.getByText(/UTC\+05:30/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('link', { name: /^Care/ }))
-  expect(await screen.findByRole('button', { name: 'Save feed and maintenance' })).toBeInTheDocument()
-  expect(screen.queryByLabelText('Light window 1 on')).not.toBeInTheDocument()
-  expect(screen.getByText(/saved on the hub/i)).toBeInTheDocument()
-  expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: /^Care.*No automatic feeding/ })).toBeInTheDocument()
+  expect(screen.getByText(/power the tank off/i)).toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Sections' })).not.toBeInTheDocument()
+})
+
+it('the old section addresses open the same page', async () => {
+  for (const s of ['schedule', 'pins', 'care']) { const r = at(`/tanks/t1/settings/${s}`); expect(await screen.findByLabelText('Light output pin')).toBeInTheDocument(); expect(screen.getByRole('heading', { name: 'When and where' })).toBeInTheDocument(); r.unmount() }
+})
+
+it('jump links scroll to a part instead of leaving the page', async () => {
+  const scroll = vi.fn(); Element.prototype.scrollIntoView = scroll
+  at('/tanks/t1/settings')
+  fireEvent.click(await screen.findByRole('button', { name: 'Care' }))
+  expect(scroll).toHaveBeenCalled()
 })

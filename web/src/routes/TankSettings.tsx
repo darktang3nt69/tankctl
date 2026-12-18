@@ -20,14 +20,18 @@ import { REMIND, RETENTION, remindLabel, retentionLabel } from '@/lib/settings'
 import { cn } from '@/lib/utils'
 import { Schedule } from './Schedule'
 
-const SECTIONS = [
-  ['alerts', 'Alerts', "Alerts and notifications for this tank. Anything set here applies to this tank only; the rest follows the global setting."],
-  ['schedule', 'Schedule', "When this tank's devices switch on and off. Saved to the tank itself."],
-  ['care', 'Care', 'What is switched off while feeding or cleaning, how long, and automatic feeding times. Saved on the hub.'],
-  ['pins', 'Pins', 'Which pin each device is wired to. Saved to the tank itself.'],
-] as const
-
 const PAUSES = [[1, '1 hour'], [8, '8 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days']] as const
+const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+/** One column of the page: a heading and what it covers. */
+function Column({ id, title, about, children }: { id: string; title: string; about: string; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-h`} className="flex min-w-0 scroll-mt-20 flex-col gap-4">
+      <div><h2 id={`${id}-h`} className="text-xl font-semibold">{title}</h2><p className="text-sm text-muted-foreground">{about}</p></div>
+      {children}
+    </section>
+  )
+}
 
 /** One line of a list: title (and a summary), this tank's own mark with a way back to global, and an optional control on the right. */
 function Row({ title, summary, custom, onReset, busy, aside, children }: { title: string; summary?: string; custom: boolean; onReset: () => void; busy: boolean; aside?: ReactNode; children?: ReactNode }) {
@@ -52,39 +56,21 @@ function Row({ title, summary, custom, onReset, busy, aside, children }: { title
 }
 const LIST = 'divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10'
 
-const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1)
-
-/** The tank's page of settings: its own alert and notification overrides, and the board's schedule and pins. */
+/** The tank's settings, all on one page: its own alert overrides, its devices (schedule and pins, on the board) and its care (on the hub). */
 export function TankSettings() {
-  const { id = '', section } = useParams()
+  const { id = '' } = useParams()
   const tanks = useTanks()
-  const view = useQuery({ queryKey: ['tank-settings', id], queryFn: () => api.tankSettings(id) })
-  const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
-  const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
-  const care = useQuery({ queryKey: ['care', id], queryFn: () => api.care(id) })
-  const [, , about] = SECTIONS.find(([key]) => key === section) ?? SECTIONS[0]
-  const current = SECTIONS.find(([key]) => key === section)?.[0] ?? 'alerts'
-  const t = tanks.data?.[id], doc = config.data?.intent?.doc
-  const changed = view.data && rules.data ? Object.keys(view.data.overrides).length + rules.data.rules.filter((r) => r.tank_id === id).length : null
-  const summary: Record<string, string | undefined> = {
-    alerts: changed == null ? undefined : changed ? `${changed} changed` : 'Nothing changed',
-    schedule: doc?.relays.map((r) => { const w = r.schedule?.windows?.[0]; return w ? `${cap(r.name)} ${w.on}–${w.off}` : `${cap(r.name)} always ${r.default_state}` }).join(', '),
-    care: care.data && `${care.data.feed.times?.length ? `Feeds at ${care.data.feed.times.join(', ')}` : 'No automatic feeding'}${care.data.maintenance.schedule ? ' · Maintenance reminders' : ''}`,
-    pins: doc && `GPIO ${[...doc.relays.map((r) => r.gpio), ...(doc.sensors ?? []).map((x) => x.gpio), ...(doc.feeder ? [doc.feeder.gpio] : [])].join(', ')}`,
-  }
+  const t = tanks.data?.[id]
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader Icon={Settings2} title={`${t?.name ?? id}'s settings`} actions={t && <StatusBadge conn={connectivity(t, Date.now() / 1000)} />}>{about}</PageHeader>
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-10">
-        <nav aria-label="Sections" className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:sticky lg:top-4 lg:mx-0 lg:flex-col lg:px-0">
-          {SECTIONS.map(([key, name]) => (
-            <Link key={key} to={`/tanks/${id}/settings/${key}`} aria-current={key === current ? 'page' : undefined}
-              className={cn('flex min-h-11 shrink-0 flex-col justify-center rounded-lg px-3 py-1.5 text-sm font-medium', key === current ? 'bg-primary/12 text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
-              {name}<span className="hidden text-xs font-normal text-muted-foreground lg:block">{summary[key]}</span>
-            </Link>
-          ))}
-        </nav>
-        <div className="max-w-3xl">{current === 'alerts' ? <Overrides id={id} /> : <Schedule part={current} />}</div>
+      <PageHeader Icon={Settings2} title={`${t?.name ?? id}'s settings`} actions={t && <StatusBadge conn={connectivity(t, Date.now() / 1000)} />}>Alerts set here apply to this tank only; the rest follows the global setting. Devices are saved to the tank itself, care to the hub.</PageHeader>
+      <nav aria-label="Jump to" className="flex gap-1 lg:hidden">
+        {[['alerts', 'Alerts'], ['devices', 'Devices'], ['care', 'Care']].map(([k, name]) => <Button key={k} variant="ghost" size="lg" onClick={() => jump(k)}>{name}</Button>)}
+      </nav>
+      <div className="grid items-start gap-x-8 gap-y-10 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="lg:row-span-2 xl:row-span-1"><Column id="alerts" title="Alerts" about="Limits, quiet hours and where this tank's alerts go."><Overrides id={id} /></Column></div>
+        <Column id="devices" title="Devices" about="When each device runs, and the pin it is wired to."><Schedule part="devices" /></Column>
+        <Column id="care" title="Care" about="What is switched off while feeding or cleaning, and automatic feeding times."><Schedule part="care" /></Column>
       </div>
     </div>
   )
