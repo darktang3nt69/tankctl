@@ -4,27 +4,22 @@ import { useState } from 'react'
 import { AlertTriangle, BellRing, CheckCircle2, Settings2, Bell } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { TempLimits, type Params } from '@/components/alerts'
+import { RULE_DEFAULTS, TempLimits, type Params } from '@/components/alerts'
 import { Loading } from '@/components/bits'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { usefulRules } from '@/lib/present'
 import { api } from '@/lib/api'
+import { useTanks } from '@/lib/live-provider'
 import { usePrefs } from '@/lib/prefs'
 import { cn } from '@/lib/utils'
-
-// mirrors DEFAULT_PARAMS in hub/app/alerts/rules.py, so a box shows what is in force
-const RULE_DEFAULTS: Record<string, Record<string, number>> = {
-  device_offline: { for_s: 60 }, connection_fault: { for_s: 0 }, temp_range: { min_c: 20, max_c: 30, for_s: 30 }, tds_range: { for_s: 60 }, sensor_invalid: { for_s: 120 },
-  cutoff_tripped: { for_s: 0 }, time_untrusted: { for_s: 300 }, config_invalid: { for_s: 0 }, wifi_weak: { rssi: -80, for_s: 300 },
-}
 
 export function Alerts() {
   const qc = useQueryClient(), [prefs] = usePrefs()
   const active = useQuery({ queryKey: ['alerts'], queryFn: api.alerts, refetchInterval: 15_000 })
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const targets = useQuery({ queryKey: ['targets'], queryFn: api.targets })
-  const tanks = useQuery({ queryKey: ['tanks'], queryFn: api.tanks })
+  const tanks = useTanks(), tankList = Object.values(tanks.data ?? {})
   const refresh = (key: string) => () => void qc.invalidateQueries({ queryKey: [key] })
   const fail = (e: Error) => toast.error(e.message)
   const ack = useMutation({ mutationFn: api.ack, onSuccess: () => toast.success('Acknowledged'), onSettled: refresh('alerts'), onError: fail })
@@ -43,7 +38,9 @@ export function Alerts() {
   if (active.isPending || rules.isPending || targets.isPending) return <Loading />
   const error = active.error ?? rules.error ?? targets.error
   if (error && !(active.data && rules.data && targets.data)) return <p role="alert" className="text-destructive">Could not load alerts: {error.message}</p>
-  const shown = usefulRules(rules.data!.rules, tanks.data?.tanks ?? [])
+  const global = rules.data!.rules.filter((r) => !r.tank_id)
+  const shown = usefulRules(global, tankList)
+  const custom = tankList.filter((t) => rules.data!.rules.some((r) => r.tank_id === t.id))     // tanks with limits of their own
   const firing = active.data!.active.filter((a) => a.state === 'firing')
   return (
     <div className="flex flex-col gap-6">
@@ -82,7 +79,8 @@ export function Alerts() {
         </ul>
       </section>
 
-      {shown.length < rules.data!.rules.length && <p className="-mt-6 text-sm text-muted-foreground">Water sensor alerts are hidden: no tank has that sensor fitted.</p>}
+      {shown.length < global.length && <p className="-mt-6 text-sm text-muted-foreground">Water sensor alerts are hidden: no tank has that sensor fitted.</p>}
+      {custom.length > 0 && <p className="-mt-6 text-sm text-muted-foreground">These limits are the default. Own limits for: {custom.map((t, i) => <span key={t.id}>{i > 0 && ', '}<Link className="underline" to={`/tanks/${t.id}/settings`}>{t.name}</Link></span>)}.</p>}
 
       {changed > 0 && (
         <div className="sticky bottom-14 flex flex-wrap items-center justify-end gap-3 border-t bg-background py-3 lg:bottom-0">

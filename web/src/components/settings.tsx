@@ -22,7 +22,7 @@ import { ago, connectivity } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 const fail = (e: Error) => toast.error(e.message)
-const SELECT = 'h-11 rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 md:text-sm'
+export const SELECT = 'h-11 rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 md:text-sm'
 
 export function Section({ id, title, Icon, note, children }: { id: string; title: string; Icon: LucideIcon; note?: string; children: ReactNode }) {
   return (
@@ -177,7 +177,7 @@ export function TanksCard() {
   return (
     <>
       {list.length === 0 && <p className="text-sm text-muted-foreground">No tanks yet.</p>}
-      <ul className="flex flex-col gap-4">
+      <ul className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {list.map((t) => {
           const c = connectivity(t, now)
           return (

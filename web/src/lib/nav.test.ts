@@ -7,6 +7,7 @@ describe('backTarget', () => {
     expect(backTarget('/alerts')).toBeNull()
     expect(backTarget('/tanks/t1')).toEqual({ to: '/', label: 'All tanks' })
     expect(backTarget('/tanks/t1/schedule')).toEqual({ to: '/tanks/t1', label: 'Back' })
+    expect(backTarget('/tanks/t1/settings')).toEqual({ to: '/tanks/t1', label: 'Back' })
   })
   it('notification settings sit under alerts', () => expect(backTarget('/alerts/notifications')).toEqual({ to: '/alerts', label: 'Back' }))
   it('ignores a trailing slash', () => expect(backTarget('/tanks/t1/')).toEqual({ to: '/', label: 'All tanks' }))
@@ -20,8 +21,11 @@ describe('titleFor', () => {
     expect(titleFor('/alerts/notifications')).toBe('Notifications · TankCtl')
     expect(titleFor('/tanks/t1')).toBe('Tank · TankCtl')
     expect(titleFor('/tanks/t1/schedule')).toBe('Schedule · TankCtl')
+    expect(titleFor('/tanks/t1/settings')).toBe("Tank's settings · TankCtl")
     expect(titleFor('/tanks/t1/history')).toBe('History · TankCtl')
     expect(titleFor('/nope')).toBe('Not found · TankCtl')
   })
 })
-it('titles and back link for settings', () => { expect(titleFor('/settings')).toBe('Settings · TankCtl'); expect(backTarget('/settings')).toBeNull() })
+it('titles and back link for settings', () => {
+  for (const p of ['/settings', '/settings/tanks']) { expect(titleFor(p)).toBe('Settings · TankCtl'); expect(backTarget(p)).toBeNull() }
+})

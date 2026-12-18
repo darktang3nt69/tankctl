@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS ota_status(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS tank_care(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS photos(tank_id TEXT PRIMARY KEY, data BLOB, ts REAL);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS tank_settings(tank_id TEXT, key TEXT, value TEXT, PRIMARY KEY(tank_id, key));
 CREATE TABLE IF NOT EXISTS samples(tank_id TEXT, ts INTEGER, water_temp REAL, tds REAL, flags INTEGER, PRIMARY KEY(tank_id, ts));
 """
 
@@ -125,6 +126,7 @@ class Store:
         self.set_photo(id, None)
         self.q("DELETE FROM tank_care WHERE tank_id=?", (id,)); self.q("DELETE FROM ota_status WHERE tank_id=?", (id,))
         self.q("DELETE FROM tanks WHERE id=?", (id,)); self.q("DELETE FROM alert_state WHERE tank_id=?", (id,))    # a removed tank must not leave alerts nobody can clear
+        self.q("DELETE FROM tank_settings WHERE tank_id=?", (id,)); self.q("DELETE FROM alert_rules WHERE tank_id=?", (id,))    # its own settings and rules go with it
         if purge:
             for t in ("config_revs", "tank_intent", "events", "samples"): self.q(f"DELETE FROM {t} WHERE tank_id=?", (id,))
 
@@ -169,9 +171,12 @@ class Store:
         return self.q("SELECT * FROM (SELECT ts/?*? AS ts, AVG(water_temp) AS water_temp, AVG(tds) AS tds, MAX(flags) AS flags FROM samples"
                       " WHERE tank_id=? AND ts BETWEEN ? AND ? GROUP BY 1 ORDER BY 1 DESC LIMIT ?) ORDER BY ts", (step, step, id, frm, to, limit))
 
-    def prune_samples(self, before_ts):
+    def prune_samples(self, before_ts, tank_id=None, skip=()):
+        """Drop samples older than before_ts: one tank's, or everyone's except the tanks in `skip` (they keep their own retention)."""
         with self.lock:
-            n = self.db.execute("DELETE FROM samples WHERE ts<?", (int(before_ts),)).rowcount; self.db.commit(); return n
+            if tank_id is not None: n = self.db.execute("DELETE FROM samples WHERE ts<? AND tank_id=?", (int(before_ts), tank_id)).rowcount
+            else: n = self.db.execute(f"DELETE FROM samples WHERE ts<? AND tank_id NOT IN ({','.join('?' * len(skip))})", (int(before_ts), *skip)).rowcount
+            self.db.commit(); return n
     def stats(self):
         r = self.q("SELECT COUNT(*) n, MIN(ts) oldest FROM samples")[0]; return {"samples": r["n"], "oldest_sample": r["oldest"]}
 
@@ -182,6 +187,15 @@ class Store:
         return {k: ({**v, **got[k]} if isinstance(v, dict) and k in got else got.get(k, v)) for k, v in DEFAULTS.items()}
     def set_settings(self, d):
         for k, v in d.items(): self.q("INSERT OR REPLACE INTO settings VALUES(?,?)", (k, json.dumps(v)))
+
+    # per-tank overrides: only what the user changed is stored; everything else follows the global setting
+    def tank_overrides(self, id): return {r["key"]: json.loads(r["value"]) for r in self.q("SELECT key, value FROM tank_settings WHERE tank_id=?", (id,))}
+    def set_tank_settings(self, id, d):
+        for k, v in d.items():
+            if v is None: self.q("DELETE FROM tank_settings WHERE tank_id=? AND key=?", (id, k))
+            else: self.q("INSERT OR REPLACE INTO tank_settings VALUES(?,?,?)", (id, k, json.dumps(v)))
+    def settings_for(self, id): return {**self.get_settings(), "notify_targets": None, "snooze_until": 0, **self.tank_overrides(id)}
+    def retention_overrides(self): return {r["tank_id"]: json.loads(r["value"]) for r in self.q("SELECT tank_id, value FROM tank_settings WHERE key='retention_days'")}
 
     # alert rules / state / notify targets
     def _rule(self, r): r["params"] = json.loads(r["params"]); r["notify_targets"] = json.loads(r["notify_targets"]) if r["notify_targets"] else None; r["enabled"] = bool(r["enabled"]); return r

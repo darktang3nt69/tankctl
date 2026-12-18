@@ -25,6 +25,7 @@ import { Schedule } from './routes/Schedule'
 import { Settings } from './routes/Settings'
 import { Updates } from './routes/Updates'
 import { Tank } from './routes/Tank'
+import { TankSettings } from './routes/TankSettings'
 import './index.css'
 
 const qc = makeQueryClient()
@@ -39,8 +40,9 @@ function Sidebar() {
   const tanks = Object.values(useTanks().data ?? {})
   const [folded, setFolded] = useState(() => localStorage.getItem(FOLDED) === '1')
   const item = 'relative flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60'
+  const at = (to: string) => pathname === to || (to === '/settings' && pathname.startsWith('/settings/'))
   const link = (to: string, label: string, Icon: typeof Bell) => (
-    <Link key={to} to={to} title={folded ? label : undefined} aria-current={pathname === to ? 'page' : undefined} className={cn(item, pathname === to ? 'bg-primary/12 text-foreground before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-full before:bg-primary [&_svg]:text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+    <Link key={to} to={to} title={folded ? label : undefined} aria-current={at(to) ? 'page' : undefined} className={cn(item, at(to) ? 'bg-primary/12 text-foreground before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-full before:bg-primary [&_svg]:text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
       <Icon className="size-4 shrink-0" aria-hidden /><span className={cn('truncate', folded && 'sr-only')}>{label}</span>
     </Link>
   )
@@ -100,7 +102,7 @@ function TabBar() {
   return (
     <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
       {tabs.map(([to, label, Icon]) => (
-        <Link key={to} to={to} aria-current={pathname === to ? 'page' : undefined} className={cn('flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:ring-inset', pathname === to ? 'text-primary' : 'text-muted-foreground')}>
+        <Link key={to} to={to} aria-current={(pathname === to || (to === '/settings' && pathname.startsWith('/settings/'))) ? 'page' : undefined} className={cn('flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:ring-inset', (pathname === to || (to === '/settings' && pathname.startsWith('/settings/'))) ? 'text-primary' : 'text-muted-foreground')}>
           <Icon className="size-5" aria-hidden /><span className="max-w-full truncate">{label}</span>
         </Link>
       ))}
@@ -142,7 +144,7 @@ function Shell() {
             <LiveDot live={live} />
             <AlertsButton />
             <span className="hidden sm:contents"><ThemeToggle /></span>            {/* on phones the theme lives in Settings: the header has no room */}
-            <Button asChild variant={pathname === '/settings' ? 'secondary' : 'ghost'} size="icon"><Link to="/settings" aria-label="Settings" title="Settings" aria-current={pathname === '/settings' ? 'page' : undefined}><Gear className="size-5" aria-hidden /></Link></Button>
+            <Button asChild variant={pathname.startsWith('/settings') ? 'secondary' : 'ghost'} size="icon"><Link to="/settings" aria-label="Settings" title="Settings" aria-current={pathname.startsWith('/settings') ? 'page' : undefined}><Gear className="size-5" aria-hidden /></Link></Button>
             <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => out.mutate()}><LogOut className="size-5" aria-hidden /></Button>
           </div>
         </div>
@@ -158,10 +160,11 @@ function Shell() {
           <Route path="/tanks/:id" element={<Tank />} />
           <Route path="/tanks/:id/history" element={<History />} />
           <Route path="/alerts" element={<Alerts />} />
-          <Route path="/settings" element={<Settings />} />
+          <Route path="/settings/:section?" element={<Settings />} />
           <Route path="/updates" element={<Updates />} />
           <Route path="/alerts/notifications" element={<Notifications />} />
           <Route path="/tanks/:id/schedule" element={<Schedule />} />
+          <Route path="/tanks/:id/settings" element={<TankSettings />} />
           <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />
         </Routes>
         </div>

@@ -66,7 +66,7 @@ export function Dashboard() {
     <div className="flex flex-col gap-6">
       <PageHeader Icon={Fish} title="Overview" actions={(tanks.length > 0 || !showSetup) ? <Button variant="outline" onClick={() => setAdding(true)}><Plus aria-hidden />Add tank</Button> : undefined}>{tanks.length > 0 && summary}</PageHeader>
       {tanks.length > 0 && v && <Verdict v={v} />}
-      {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings#data" className="font-medium underline underline-offset-4">Back up</Link></p>}
+      {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings/data" className="font-medium underline underline-offset-4">Back up</Link></p>}
       {tanks.length > 0 && (
         <ul aria-label="Your tanks" className="enter-list grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">
           {tanks.map((t) => <li key={t.id}><TankTile t={t} /></li>)}

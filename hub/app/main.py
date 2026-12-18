@@ -8,7 +8,7 @@ from starlette.background import BackgroundTask
 from .store import Store
 from .conn import Conn
 from .alerts.engine import Engine
-from . import care, hello, ota, extras
+from . import care, hello, ota, extras, tank_settings
 from .alerts.rules import TYPES, DEFAULT_PARAMS
 from .notify import Notifier
 from .bus import Bus
@@ -55,8 +55,10 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
 
     def daily():                                                 # once a day (and at start): backup, then drop samples older than the retention setting
         daily_backup()
-        days = hub.store.get_settings()["retention_days"]
-        if days: hub.store.prune_samples(time.time() - days * 86400)
+        days, own, now = hub.store.get_settings()["retention_days"], hub.store.retention_overrides(), time.time()
+        if days: hub.store.prune_samples(now - days * 86400, skip=tuple(own))             # tanks with their own retention are done below
+        for tank, d in own.items():
+            if d: hub.store.prune_samples(now - d * 86400, tank_id=tank)
     hub.daily = daily
 
     async def retry_saves():                                    # settings the tank would not take yet (asleep, or its hourly limit)
@@ -90,6 +92,8 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     app = FastAPI(lifespan=lifespan); app.state.hub = hub
     B = "/api/v1"
     SAFE = ("GET", "HEAD", "OPTIONS")
+    HARDEN = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin",
+              "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"}      # no framing: a sibling site on the same domain could otherwise click for you
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -101,9 +105,16 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             return err(401, "unauthorized", "bad token")
         sid = sha(request.cookies.get("tc_session", "")); s = hub.store.session(sid)
         if not s: return err(401, "unauthorized", "login required")
-        if request.method not in SAFE and request.headers.get("x-tankctl-csrf") != s["csrf"]: return err(403, "csrf", "missing or wrong X-TankCtl-CSRF")
+        if request.method not in SAFE and not hmac.compare_digest(request.headers.get("x-tankctl-csrf", "").encode(), s["csrf"].encode()): return err(403, "csrf", "missing or wrong X-TankCtl-CSRF")
         request.state.user, request.state.csrf, request.state.sid = s["user"], s["csrf"], sid
         return await call_next(request)
+
+    # registered after guard, so it is the outermost layer and also covers the guard's own refusals
+    @app.middleware("http")
+    async def harden(request: Request, call_next):
+        r = await call_next(request)
+        for k, v in HARDEN.items(): r.headers.setdefault(k, v)
+        return r
 
     # -- auth -----------------------------------------------------------------------------------------------------
     @app.post(B + "/auth/login")
@@ -241,6 +252,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
 
     care.register(app, hub, B, conn_or_404, err)
     extras.register(app, hub, B, conn_or_404, err)
+    tank_settings.register(app, hub, B, err)
 
     # -- device commands (proxied through the tank's lock) ----------------------------------------------------------
     async def proxy(c, method, path, **kw):
@@ -345,6 +357,8 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         if not patch or "type" in b:
             if b.get("type") not in TYPES: return None, err(422, "validation_failed", f"type must be one of {list(TYPES)}")
         if "severity" in b and b["severity"] not in ("info", "warning", "critical"): return None, err(422, "validation_failed", "bad severity")
+        t = b.get("notify_targets")
+        if t is not None and not (isinstance(t, list) and all(isinstance(i, int) and not isinstance(i, bool) for i in t)): return None, err(422, "validation_failed", "notify_targets must be a list of target ids")
         if "params" in b and not (isinstance(b["params"], dict) and all(isinstance(v, bool) if k == "notify_on_resolve" else (v is None and k in ("min_c", "max_c", "min", "max")) or (isinstance(v, (int, float)) and not isinstance(v, bool)) for k, v in b["params"].items())):
             return None, err(422, "validation_failed", "params must be an object of numbers")
         return b, None
@@ -354,7 +368,12 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     async def add_rule(request: Request):
         b, e = rule_body(await request.json())
         if e: return e
-        return {"id": hub.store.add_rule(b.get("name", b["type"]), b["type"], b.get("tank_id"), b.get("params", {}), b.get("severity", "warning"), b.get("cooldown_s", 600), b.get("notify_targets"))}
+        if b.get("tank_id") is not None:
+            if not hub.store.tank(b["tank_id"]): return err(422, "validation_failed", "unknown tank")
+            if any(r["tank_id"] == b["tank_id"] and r["type"] == b["type"] for r in hub.store.rules()): return err(409, "rule_exists", "this tank already has its own rule of that type")
+        rid = hub.store.add_rule(b.get("name", b["type"]), b["type"], b.get("tank_id"), b.get("params", {}), b.get("severity", "warning"), b.get("cooldown_s", 600), b.get("notify_targets"))
+        if b.get("enabled") is False: hub.store.update_rule(rid, enabled=False)                # a tank can start with the alert switched off
+        return {"id": rid}
     @app.patch(B + "/alerts/rules/{rid}")
     async def patch_rule(rid: int, request: Request):
         old = hub.store.rule_by_id(rid)

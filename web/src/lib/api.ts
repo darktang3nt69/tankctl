@@ -30,11 +30,13 @@ export type Firmware = { version: string; size: number; sha256?: string; created
 export type CareKind = 'feed' | 'maintenance'
 export type CareSchedule = { days: number; time: string; every_weeks: number; utc_offset_min: number }
 export type Care = { feed: { relays: string[]; minutes: number; times?: string[]; utc_offset_min?: number }; maintenance: { relays: string[]; minutes: number; schedule: CareSchedule | null }; active: { kind: CareKind; until: number; relays: string[]; fed?: boolean | null } | null }
-export type Rule = { id: number; name: string; type: string; severity: string; enabled: boolean; params: Record<string, number | null> }
+export type Rule = { id: number; name: string; type: string; severity: string; enabled: boolean; params: Record<string, number | null>; tank_id: string | null }
 export type Target = { id: number; name: string; kind: string; config: { topic?: string } }   // webhook URLs stay out of the UI on purpose
 export type EventRow = { id: number; t: string; type: string; data: Record<string, unknown>; source: string }
 
 export type HubSettings = { quiet: { enabled: boolean; start: string; end: string }; remind_after_min: number; retention_days: number }
+export type TankOverrides = { quiet?: HubSettings['quiet']; remind_after_min?: number; retention_days?: number; notify_targets?: number[]; snooze_until?: number }
+export type TankSettingsView = { global: HubSettings; overrides: TankOverrides; effective: HubSettings & { notify_targets: number[] | null; snooze_until: number }; snooze_until: number }
 export type BackupFile = { name: string; at: number; bytes: number }
 export type About = { version: string; uptime_s: number; db_bytes: number; tanks: number; samples: number; oldest_sample: number | null; backup: { latest: string | null; at: number | null; count: number } }
 
@@ -52,6 +54,8 @@ export const api = {
   delToken: (name: string) => call('DELETE', `/auth/tokens/${encodeURIComponent(name)}`),
   settings: () => call<HubSettings>('GET', '/settings'),
   saveSettings: (b: Partial<HubSettings>) => call<HubSettings>('PUT', '/settings', b),
+  tankSettings: (id: string) => call<TankSettingsView>('GET', `/tanks/${id}/settings`),
+  saveTankSettings: (id: string, b: Record<string, unknown>) => call<TankSettingsView>('PUT', `/tanks/${id}/settings`, b),
   prune: (days: number) => call<{ deleted: number }>('POST', '/data/prune', { days }),
   backups: () => call<{ backups: BackupFile[] }>('GET', '/backups'),
   restoreFile: (f: Blob) => call<{ tanks: number }>('POST', '/restore', f),
@@ -91,6 +95,8 @@ export const api = {
   ack: (a: ActiveAlert) => call('POST', `/alerts/${a.rule_id}/${a.tank_id}/ack?subject=${encodeURIComponent(a.subject)}`),
   rules: () => call<{ rules: Rule[] }>('GET', '/alerts/rules'),
   patchRule: (id: number, body: Record<string, unknown>) => call<Rule>('PATCH', `/alerts/rules/${id}`, body),
+  addRule: (body: Record<string, unknown>) => call<{ id: number }>('POST', '/alerts/rules', body),
+  delRule: (id: number) => call('DELETE', `/alerts/rules/${id}`),
   targets: () => call<{ targets: Target[] }>('GET', '/notify/targets'),
   addTarget: (t: { kind: string; name: string; config: Record<string, unknown> }) => call<{ id: number }>('POST', '/notify/targets', t),
   testTarget: (id: number) => call<{ delivered: boolean }>('POST', `/notify/targets/${id}/test`),

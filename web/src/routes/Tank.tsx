@@ -1,6 +1,6 @@
 import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CalendarClock, LineChart, SlidersHorizontal } from 'lucide-react'
+import { AlertTriangle, CalendarClock, LineChart, Settings2, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -69,6 +69,7 @@ export function Tank() {
           {t.config && <span className={cn('rounded-full bg-card px-2.5 py-1 text-sm', t.config.phase === 'rejected' ? 'text-destructive' : 'text-muted-foreground')}>{t.config.phase === 'rejected' ? 'The tank refused the settings' : t.config.phase === 'pending' ? 'Settings waiting to be sent' : 'Settings saved on the tank'}</span>}
           <div className="flex w-full flex-wrap gap-2 text-foreground sm:ml-auto sm:w-auto *:bg-card! *:shadow-md">
             <Button asChild variant="outline"><Link to={`/tanks/${id}/history`}><LineChart aria-hidden />History</Link></Button>
+            <Button asChild variant="outline"><Link to={`/tanks/${id}/settings`}><Settings2 aria-hidden />Tank's settings</Link></Button>
             {config.data && <Button asChild variant="outline"><Link to={`/tanks/${id}/schedule`}><CalendarClock aria-hidden />{config.data.intent ? 'Schedule and pins' : 'Set up this tank'}</Link></Button>}
           </div>
         </div>
