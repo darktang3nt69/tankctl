@@ -16,6 +16,10 @@ import { usefulRules } from '@/lib/present'
 import { usePrefs } from '@/lib/prefs'
 import { REMIND, RETENTION, remindLabel, retentionLabel } from '@/lib/settings'
 import { cn } from '@/lib/utils'
+import { Schedule } from './Schedule'
+
+const SECTIONS = [['alerts', 'Alerts'], ['schedule', 'Schedule'], ['pins', 'Pins']] as const
+const tab = 'flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium'
 
 const PAUSES = [[1, '1 hour'], [8, '8 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days']] as const
 
@@ -35,8 +39,23 @@ function Row({ title, custom, onReset, busy, children }: { title: string; custom
   )
 }
 
+/** The tank's page of settings: its own alert and notification overrides, and the board's schedule and pins. */
 export function TankSettings() {
-  const { id = '' } = useParams()
+  const { id = '', section } = useParams()
+  const tanks = useTanks()
+  const current = SECTIONS.find(([key]) => key === section)?.[0] ?? 'alerts'
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader Icon={Settings2} title={`${tanks.data?.[id]?.name ?? id}'s settings`}>Anything set here applies to this tank only. Everything else follows the global setting.</PageHeader>
+      <nav aria-label="Sections" className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 py-2">
+        {SECTIONS.map(([key, name]) => <Link key={key} to={`/tanks/${id}/settings/${key}`} aria-current={key === current ? 'page' : undefined} className={cn(tab, key === current ? 'bg-primary/12 text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>{name}</Link>)}
+      </nav>
+      {current === 'alerts' ? <Overrides id={id} /> : <Schedule part={current} />}
+    </div>
+  )
+}
+
+function Overrides({ id }: { id: string }) {
   const qc = useQueryClient(), [prefs] = usePrefs()
   const view = useQuery({ queryKey: ['tank-settings', id], queryFn: () => api.tankSettings(id) })
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
@@ -49,7 +68,7 @@ export function TankSettings() {
 
   if (view.isPending || rules.isPending || targets.isPending) return <Loading />
   if (view.error || rules.error || targets.error) return <p role="alert" className="text-destructive">Could not load this tank's settings: {(view.error ?? rules.error ?? targets.error)!.message}</p>
-  const v = view.data as TankSettingsView, name = tanks.data?.[id]?.name ?? id
+  const v = view.data as TankSettingsView
   const mine = (type: string) => rules.data!.rules.find((r) => r.tank_id === id && r.type === type)
   const globals = usefulRules(rules.data!.rules.filter((r) => r.tank_id === null), Object.values(tanks.data ?? {}))
   const busy = save.isPending || ruleCall.isPending
@@ -60,8 +79,6 @@ export function TankSettings() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader Icon={Settings2} title={`${name}'s settings`}>Anything set here applies to this tank only. Everything else follows the global setting.</PageHeader>
-
       <section aria-labelledby="ts-alerts" className="flex flex-col gap-3">
         <h2 id="ts-alerts" className="text-lg font-semibold">Alerts</h2>
         <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
@@ -105,7 +122,7 @@ export function TankSettings() {
           </Row>
         </ul>
       </section>
-      <p className="text-sm text-muted-foreground">The tank's own safety limits are not set here. They live on the board and always apply. <Link className="underline" to={`/tanks/${id}/schedule`}>Schedule and pins</Link></p>
+      <p className="text-sm text-muted-foreground">The tank's own safety limits are not set here. They live on the board and always apply.</p>
     </div>
   )
 }

@@ -1,5 +1,3 @@
-import { CalendarClock } from 'lucide-react'
-import { PageHeader } from '@/components/PageHeader'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -11,7 +9,8 @@ import { api, ApiError } from '@/lib/api'
 import { posixTz, type ConfigDoc, type PinTest } from '@/lib/edit'
 import { useTanks } from '@/lib/live-provider'
 
-export function Schedule() {
+/** The board's own config, as one part of the tank's settings: its times, or its pins. */
+export function Schedule({ part }: { part: 'schedule' | 'pins' }) {
   const { id = '' } = useParams()
   const qc = useQueryClient()
   const tanks = useTanks()
@@ -36,17 +35,17 @@ export function Schedule() {
   const error = save.error as ApiError | null
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader Icon={CalendarClock} title="Schedule and pins">{intent && `Times are in the tank's own time zone (${intent.doc.device.tz}). Settings revision ${intent.rev}.`}</PageHeader>
+      {intent && <p className="text-sm text-muted-foreground">{part === 'schedule' && `Times are in the tank's own time zone (${intent.doc.device.tz}). `}Settings revision {intent.rev}.</p>}
       {error && (
         <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
           <p>{error.message}</p>
           <ul>{error.errors?.map((e, i) => <li key={i}>{[e.pointer, e.message ?? e.code].filter(Boolean).join(': ')}</li>)}</ul>
         </div>
       )}
-      {intent ? <ScheduleEditor doc={intent.doc} blocked={blocked} saving={save.isPending} onSave={(doc) => save.mutate(doc)} relays={t?.state?.relays} onTest={(name, to) => test.mutate({ name, to })} testing={test.isPending ? test.variables.name : undefined} onTry={(b) => tryPin.mutate(b)} trying={tryPin.isPending ? tryPin.variables.gpio : undefined} />
+      {intent ? <ScheduleEditor part={part} doc={intent.doc} blocked={blocked} saving={save.isPending} onSave={(doc) => save.mutate(doc)} relays={t?.state?.relays} onTest={(name, to) => test.mutate({ name, to })} testing={test.isPending ? test.variables.name : undefined} onTry={(b) => tryPin.mutate(b)} trying={tryPin.isPending ? tryPin.variables.gpio : undefined} />
         : !config.error && !blocked && !config.data?.device_rev ? <FirstSetup id={id} tz={posixTz(new Date().getTimezoneOffset())} saving={save.isPending} onSave={(doc) => save.mutate(doc)} onTry={(b) => tryPin.mutate(b)} trying={tryPin.isPending ? tryPin.variables.gpio : undefined} />
         : <p className="text-sm text-muted-foreground">{config.error ? `Could not load settings: ${config.error.message}` : blocked ?? 'This tank has no settings on the hub yet. Check the tank page.'}</p>}
-      {care.data && <CareSettings id={id} care={care.data} relays={Object.keys(t?.state?.relays ?? {})} feeder={!!config.data?.intent?.doc.feeder} />}
+      {part === 'schedule' && care.data && <CareSettings id={id} care={care.data} relays={Object.keys(t?.state?.relays ?? {})} feeder={!!config.data?.intent?.doc.feeder} />}
     </div>
   )
 }

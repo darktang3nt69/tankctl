@@ -24,7 +24,7 @@ it('shows each tank its own timers inside its card', async () => {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{[tank('a', 'Pond', 24), tank('b', 'Reef', 26)].map((t) => <TankTile key={t.id} t={t} />)}</MemoryRouter></QueryClientProvider>)
   const pond = within(screen.getByRole('article', { name: 'Pond' })), reef = within(screen.getByRole('article', { name: 'Reef' }))
   expect(await pond.findByText('On 09:00 to 21:00')).toBeInTheDocument()
-  expect(pond.getByRole('link', { name: 'Change times for Pond' })).toHaveAttribute('href', '/tanks/a/schedule')
+  expect(pond.getByRole('link', { name: 'Change times for Pond' })).toHaveAttribute('href', '/tanks/a/settings/schedule')
   expect(await reef.findByRole('link', { name: 'Set times for Reef' })).toBeInTheDocument()
   expect(reef.queryByText(/^On \d/)).toBeNull()
 })

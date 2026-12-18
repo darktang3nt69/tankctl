@@ -4,7 +4,7 @@ import { MotionConfig } from 'motion/react'
 import { ThemeProvider, useTheme } from 'next-themes'
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { PendingTanks } from '@/components/PendingTanks'
 import { BackLink, LiveDot, ThemeToggle } from '@/components/bits'
 import { Button } from '@/components/ui/button'
@@ -21,7 +21,6 @@ import { Notifications } from './routes/Notifications'
 import { Dashboard } from './routes/Dashboard'
 import { History } from './routes/History'
 import { Login } from './routes/Login'
-import { Schedule } from './routes/Schedule'
 import { Settings } from './routes/Settings'
 import { Updates } from './routes/Updates'
 import { Tank } from './routes/Tank'
@@ -163,8 +162,8 @@ function Shell() {
           <Route path="/settings/:section?" element={<Settings />} />
           <Route path="/updates" element={<Updates />} />
           <Route path="/alerts/notifications" element={<Notifications />} />
-          <Route path="/tanks/:id/schedule" element={<Schedule />} />
-          <Route path="/tanks/:id/settings" element={<TankSettings />} />
+          <Route path="/tanks/:id/schedule" element={<OldSchedule />} />
+          <Route path="/tanks/:id/settings/:section?" element={<TankSettings />} />
           <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />
         </Routes>
         </div>
@@ -174,6 +173,9 @@ function Shell() {
     </>
   )
 }
+
+/** Old bookmarks of the schedule page. */
+const OldSchedule = () => <Navigate replace to={`/tanks/${useParams().id}/settings/schedule`} />
 
 function App() {
   const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false })

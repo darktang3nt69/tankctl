@@ -12,6 +12,8 @@ const view = (overrides = {}, effective = {}) => ({
 })
 const globalTemp = { id: 1, name: 'Water temperature', type: 'temp_range', severity: 'warning', enabled: true, params: { min_c: 20, max_c: 30 }, tank_id: null }
 const api = vi.hoisted(() => ({
+  config: vi.fn(async () => ({ intent: { rev: 3, doc: { device: { tz: 'IST-5:30' }, relays: [{ name: 'light', kind: 'light', gpio: 26, default_state: 'off', ceiling_s: 57600, mode: 'auto', schedule: { windows: [{ on: '09:00', off: '21:00', days: 127 }] } }] } }, device_rev: 3, drift: null })),
+  care: vi.fn(async () => ({ feed: { relays: [], minutes: 10 }, maintenance: { relays: [], minutes: 60, schedule: null }, active: null })),
   alerts: vi.fn(async () => ({ active: [] })), tankSettings: vi.fn(), saveTankSettings: vi.fn(async (_id: string, b: object) => b),
   rules: vi.fn(), patchRule: vi.fn(async () => ({})), addRule: vi.fn(async () => ({ id: 9 })), delRule: vi.fn(async () => ({})),
   targets: vi.fn(async () => ({ targets: [{ id: 1, name: 'Phone', kind: 'ntfy', config: { topic: 'x' } }, { id: 2, name: 'Discord', kind: 'discord', config: {} }] })),
@@ -112,4 +114,24 @@ it('pauses alerts for a set time, and shows when it ends with a way to cancel', 
   expect(r.getByText(/Paused until/)).toBeInTheDocument()
   fireEvent.click(r.getByRole('button', { name: 'Cancel the pause' }))
   await waitFor(() => expect(api.saveTankSettings).toHaveBeenCalledWith('t1', { snooze_hours: 0 }))
+})
+
+const at = (path: string) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes><Route path="/tanks/:id/settings/:section?" element={<TankSettings />} /></Routes></MemoryRouter></QueryClientProvider>)
+
+it('has Alerts, Schedule and Pins sections, and starts on Alerts', async () => {
+  at('/tanks/t1/settings')
+  const nav = within(await screen.findByRole('navigation', { name: 'Sections' }))
+  expect(nav.getAllByRole('link').map((l) => l.textContent)).toEqual(['Alerts', 'Schedule', 'Pins'])
+  expect(nav.getByRole('link', { name: 'Alerts' })).toHaveAttribute('aria-current', 'page')
+  expect(await screen.findByRole('heading', { name: 'When and where' })).toBeInTheDocument()
+})
+
+it('Schedule shows the times and Pins the wiring, each on its own page', async () => {
+  at('/tanks/t1/settings/schedule')
+  expect(await screen.findByLabelText('Light window 1 on')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Light output pin')).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'When and where' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('link', { name: 'Pins' }))
+  expect(await screen.findByLabelText('Light output pin')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Light window 1 on')).not.toBeInTheDocument()
 })

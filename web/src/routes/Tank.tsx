@@ -70,7 +70,7 @@ export function Tank() {
           <div className="flex w-full flex-wrap gap-2 text-foreground sm:ml-auto sm:w-auto *:bg-card! *:shadow-md">
             <Button asChild variant="outline"><Link to={`/tanks/${id}/history`}><LineChart aria-hidden />History</Link></Button>
             <Button asChild variant="outline"><Link to={`/tanks/${id}/settings`}><Settings2 aria-hidden />Tank's settings</Link></Button>
-            {config.data && <Button asChild variant="outline"><Link to={`/tanks/${id}/schedule`}><CalendarClock aria-hidden />{config.data.intent ? 'Schedule and pins' : 'Set up this tank'}</Link></Button>}
+            {config.data && !config.data.intent && <Button asChild variant="outline"><Link to={`/tanks/${id}/settings/schedule`}><CalendarClock aria-hidden />Set up this tank</Link></Button>}
           </div>
         </div>
         {note && <p className="mt-2 text-sm text-sky-100/80 first-letter:uppercase">{note}</p>}
