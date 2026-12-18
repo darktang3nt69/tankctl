@@ -122,7 +122,7 @@ it('puts Backup before Restore', async () => {
 it('tells the browser the password form belongs to the signed-in user, and separates old from new', async () => {
   page('account')
   const form = within(await screen.findByRole('form', { name: 'Change password' }))
-  expect(form.getByText('Confirm it is you')).toBeInTheDocument(); expect(form.getByText('Choose a new password')).toBeInTheDocument()
+  expect(form.getByText('Confirm it is you')).toBeInTheDocument(); expect(form.getByText(/Choose a new password/)).toBeInTheDocument()
   expect(form.getByLabelText('Current password')).toHaveAttribute('autocomplete', 'current-password')
   expect(form.getByLabelText('New password')).toHaveAttribute('autocomplete', 'new-password')
 })

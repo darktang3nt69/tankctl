@@ -41,11 +41,18 @@ describe('ScheduleEditor', () => {
     expect(save()).toBeDisabled()
     expect(screen.getByText('The tank is offline.')).toBeInTheDocument()
   })
-  it('picks common day sets in one tap', () => {
+  it('a window is one line: times, day toggles and remove, with no week chart or presets', () => {
     const onSave = setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Light window 1: weekends' }))
+    expect(screen.queryByRole('img', { name: /weekly on-times/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /weekends/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Light window 1 Monday' }))
     fireEvent.click(save())
-    expect(onSave.mock.calls[0][0].relays[0].schedule.windows[0].days).toBe(96)
+    expect(onSave.mock.calls[0][0].relays[0].schedule.windows[0].days & 1).toBe(0)
+  })
+  it('explains auto-off in a hint instead of a paragraph', () => {
+    setup()
+    expect(screen.getByLabelText('Light auto-off in hours')).toBeInTheDocument()
+    expect(screen.getByTitle(/even if the schedule says on/)).toBeInTheDocument()
   })
   it('asks before a link throws away unsaved edits', () => {
     const confirm = vi.fn(() => false); vi.stubGlobal('confirm', confirm)

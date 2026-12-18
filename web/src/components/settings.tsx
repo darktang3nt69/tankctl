@@ -90,19 +90,19 @@ export function PasswordForm() {
     <div className="flex flex-col gap-1.5"><Label htmlFor={`pw-${name}`}>{label}</Label><Input id={`pw-${name}`} name={name} type="password" autoComplete={auto} className="h-11" /></div>
   )
   return (
-    <form onSubmit={submit} className="flex max-w-sm flex-col gap-3" aria-label="Change password">
+    <form onSubmit={submit} className="flex flex-col gap-3" aria-label="Change password">
       <h3 className="font-medium">Change password</h3>
       <input type="text" name="username" autoComplete="username" defaultValue={String(qc.getQueryData<{ user?: string }>(['me'])?.user ?? '')} readOnly tabIndex={-1} aria-hidden className="sr-only" />
-      <p className="text-sm text-muted-foreground">Confirm it is you</p>
-      {field('old', 'Current password', 'current-password')}
-      <div className="mt-1 flex flex-col gap-3 border-t pt-4">
-        <p className="text-sm text-muted-foreground">Choose a new password</p>
-        {field('new', 'New password', 'new-password')}{field('again', 'Repeat new password', 'new-password')}
-        <p className="text-sm text-muted-foreground">At least 8 characters.</p>
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className="flex flex-col gap-2"><p className="text-sm text-muted-foreground">Confirm it is you</p>{field('old', 'Current password', 'current-password')}</div>
+        <div className="flex flex-col gap-2 md:col-span-2 md:border-l md:pl-4">
+          <p className="text-sm text-muted-foreground">Choose a new password, at least 8 characters</p>
+          <div className="grid gap-3 sm:grid-cols-2">{field('new', 'New password', 'new-password')}{field('again', 'Repeat new password', 'new-password')}</div>
+        </div>
       </div>
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-      <Button type="submit" size="lg" className="w-fit" disabled={change.isPending}>Change password</Button>
-      <p className="text-sm text-muted-foreground">You will be signed out everywhere and asked to sign in again.</p>
+      <div className="flex flex-wrap items-center gap-3"><Button type="submit" size="lg" className="w-fit" disabled={change.isPending}>Change password</Button>
+      <p className="text-sm text-muted-foreground">You will be signed out everywhere and asked to sign in again.</p></div>
     </form>
   )
 }
@@ -177,7 +177,7 @@ export function TanksCard() {
   return (
     <>
       {list.length === 0 && <p className="text-sm text-muted-foreground">No tanks yet.</p>}
-      <ul className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
+      <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         {list.map((t) => {
           const c = connectivity(t, now)
           return (
