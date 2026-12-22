@@ -64,7 +64,7 @@ function Sidebar() {
     {/* fixed, not sticky: Motion then knows its highlight does not move with the page */}
     <m.nav layoutScroll aria-label="Main" className={cn('fixed top-16 bottom-0 left-0 flex flex-col gap-1 overflow-y-auto border-r bg-sidebar px-3 py-4', folded ? 'w-[4.25rem]' : 'w-56')}>
       {NAV.slice(0, -1).map(([to, label, Icon]) => link(to, label, Icon))}
-      {tanks.length > 0 && <p className={cn('px-3 pt-4 pb-1 text-xs font-medium text-muted-foreground', folded && 'sr-only')}>Tanks</p>}
+      {tanks.length > 0 && <p className={cn('mt-2 border-t pt-3 pb-1 text-xs font-medium text-muted-foreground', folded ? 'text-center' : 'px-3')}>Tanks</p>}
       {tanks.map((t) => link(`/tanks/${t.id}`, t.name, Waves))}
       <div className="mt-auto flex flex-col gap-1 border-t pt-3">
         {link(NAV[4][0], NAV[4][1], NAV[4][2])}

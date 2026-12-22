@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
 import { applyMessage, type ServerMsg, type Tanks } from './live'
+import { checkVersion } from './new-version'
 
 const LiveCtx = createContext(true)
 export const SAVED = 'tankctl-tanks'
@@ -38,7 +39,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
       ws.onmessage = (e) => {
         const m = JSON.parse(e.data) as ServerMsg
-        if (m.type === 'hello') { tries = 0; setLive(true); void qc.invalidateQueries({ queryKey: ['tanks'] }) }
+        if (m.type === 'hello') { tries = 0; setLive(true); void qc.invalidateQueries({ queryKey: ['tanks'] }); void checkVersion() }
         else qc.setQueryData<Tanks>(['tanks'], (old) => old && applyMessage(old, m))
         if (m.type === 'event') void qc.invalidateQueries({ queryKey: ['events', m.tank_id] })
         if (m.type.startsWith('config_')) void qc.invalidateQueries({ queryKey: ['config', m.tank_id] })
