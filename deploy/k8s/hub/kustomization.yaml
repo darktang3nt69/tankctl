@@ -11,4 +11,4 @@ resources: [statefulset.yaml, service.yaml, httproute.yaml, networkpolicy.yaml, 
 images:
   - name: tankctl-hub
     newName: ghcr.io/darktang3nt69/tankctl-hub
-    newTag: 0.1.38
+    newTag: 0.1.39
