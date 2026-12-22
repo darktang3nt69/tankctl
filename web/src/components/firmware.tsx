@@ -43,7 +43,7 @@ function TankUpdate({ tank, images }: { tank: TankView; images: Firmware[] }) {
     <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <div><p className="text-sm font-medium">{tank.name}</p><p className="text-sm text-muted-foreground">{current ? `Running ${current}` : 'Version unknown'}</p>{state && <p role="status" className={failed ? 'text-sm text-destructive' : 'text-sm'}>{state}</p>}</div>
       <div className="flex gap-2">
-        <select aria-label={`Version for ${tank.name}`} value={version} onChange={(e) => setPicked(e.target.value)} className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30">
+        <select aria-label={`Version for ${tank.name}`} value={version} onChange={(e) => setPicked(e.target.value)} className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/12">
           {images.map((f) => <option key={f.version} value={f.version}>{f.version}</option>)}
         </select>
         <Button size="lg" disabled={!reachable || !version || version === current || busy || start.isPending} onClick={() => setConfirm(true)}>{verb}</Button>

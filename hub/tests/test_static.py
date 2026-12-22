@@ -8,13 +8,28 @@ from app.main import create_app
 class Static(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); root = pathlib.Path(d.name)
-        (root / "secret.txt").write_text("no"); web = root / "dist"; (web / "assets").mkdir(parents=True)
+        (root / "secret.txt").write_text("no"); self.web = web = root / "dist"; (web / "assets").mkdir(parents=True)
         (web / "index.html").write_text("<html>spa</html>"); (web / "assets" / "app-1.js").write_text("js")
         self.c = TestClient(create_app(":memory:", static_dir=str(web)))
 
     def test_assets_are_long_cached_and_index_is_not(self):
         r = self.c.get("/assets/app-1.js"); self.assertEqual(r.text, "js"); self.assertIn("immutable", r.headers["cache-control"])
         r = self.c.get("/"); self.assertIn("spa", r.text); self.assertEqual(r.headers["cache-control"], "no-cache")
+
+    def test_built_files_are_compressed_for_browsers_that_ask(self):
+        r = self.c.get("/assets/app-1.js", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual((r.headers.get("content-encoding"), r.text), ("gzip", "js")); self.assertIn("immutable", r.headers["cache-control"]); self.assertIn("javascript", r.headers["content-type"])
+        plain = self.c.get("/assets/app-1.js", headers={"Accept-Encoding": "identity"})
+        self.assertNotIn("content-encoding", plain.headers); self.assertEqual(plain.text, "js")
+        for x in (r, plain): self.assertEqual(x.headers["vary"], "Accept-Encoding")      # a cache in between must not hand one to the other
+        self.assertNotIn("content-encoding", self.c.get("/healthz", headers={"Accept-Encoding": "gzip"}).headers)
+
+    def test_smaller_copies_made_by_the_build_are_preferred(self):
+        (self.web / "assets" / "app-1.js.br").write_bytes(b"packed")
+        with self.c.stream("GET", "/assets/app-1.js", headers={"Accept-Encoding": "gzip, br"}) as r:
+            self.assertEqual((r.headers["content-encoding"], b"".join(r.iter_raw())), ("br", b"packed"))
+            self.assertIn("javascript", r.headers["content-type"]); self.assertEqual(r.headers["vary"], "Accept-Encoding"); self.assertIn("immutable", r.headers["cache-control"])
+        self.assertEqual(self.c.get("/assets/app-1.js", headers={"Accept-Encoding": "gzip"}).text, "js")
 
     def test_client_routes_fall_back_to_index_but_api_does_not(self):
         self.assertIn("spa", self.c.get("/tanks/tank1").text)

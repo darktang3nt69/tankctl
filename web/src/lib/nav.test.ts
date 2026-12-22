@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backTarget, titleFor } from './nav'
+import { backTarget, pageKey, titleFor } from './nav'
 
 describe('backTarget', () => {
   it('has none on the overview', () => expect(backTarget('/')).toBeNull())
@@ -29,4 +29,10 @@ describe('titleFor', () => {
 })
 it('titles and back link for settings', () => {
   for (const p of ['/settings', '/settings/tanks']) { expect(titleFor(p)).toBe('Settings · TankCtl'); expect(backTarget(p)).toBeNull() }
+})
+it('sections of a settings page are one page, so its menu stays put when you switch', () => {
+  expect(pageKey('/settings/account')).toBe(pageKey('/settings'))
+  expect(pageKey('/tanks/t1/settings/pins')).toBe(pageKey('/tanks/t1/settings/alerts'))
+  expect(pageKey('/tanks/t1/settings')).not.toBe(pageKey('/tanks/t2/settings'))
+  expect(pageKey('/tanks/t1/history')).not.toBe(pageKey('/tanks/t1'))
 })

@@ -98,3 +98,25 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 - Geist and Geist Mono, self-hosted, tabular numerals everywhere.
 - Overview is all tanks: a compact card each (readings, switches with today's timer drawn under each one that has a timer, a Set or Change times link, alerts, last heard). Detail, history and activity live on the tank page. Only what a tank reports.
 - Stopping a pump, air or heater from a switch asks first.
+
+## Clarity and polish pass (2026-12-22)
+
+- **Header** holds where you are, the live state and the theme. Alerts (with its count) and Settings are in the menu only: the sidebar, or the tab bar on phones. Signing out is in Settings, Account.
+- **The overview's first sentence names the tank and the problem**, not a count. Up to three tanks are named.
+- **Rule names** are shown in plain words (`ruleName`, the same words as the notifications); the stored names do not change.
+- **Alert limits** are the same rows everywhere (`RuleRow`): what it is set to, a switch, limits behind Edit.
+- **Switching equipment** is the same on the overview and the tank page: at once, for one hour. "How long" offers other times. Stopping a pump, air or heater always asks first.
+- **Motion:** 200 ms at most, ease-out, fade with a slight scale or a 4 px rise. Buttons shrink to 97 % when pressed. Lists do not appear one by one.
+- **Placeholders** (`Loading as="..."`) have the size of the page that is coming.
+- **`--input`** (field borders, the off switch) has at least 3:1 contrast against panels and the page in both themes. In dark, fills made from it are 12 % or less, except a pressed or hovered button.
+- The settings, history, notification and update pages are separate files, fetched after the first page is up.
+- **First download:** Motion's engine is fetched after the first page (dialogs and the switch move with CSS), the phone's drawer is fetched on phones only, and the build makes brotli copies the hub serves.
+- **Saved answers** (`useSavedQuery`): tank cards start from the last visit's settings so they do not grow while loading. For showing only, never to fill a form; signing out clears them.
+
+## Motion (2026-12-22)
+
+- **Libraries:** Motion (`components/motion.tsx`) for the sliding highlight (`Pill`) and for things that open, close, arrive or leave (`Reveal`, `Folding`); Radix for the explanation popover (`ui/hint.tsx`) and the folded menu's names (`ui/tip.tsx`); NumberFlow for readings. Use only `m` from `motion/react-m`, never `motion`: that would put the whole engine back in the first download.
+- **State is never told by a library.** The switch, badges and the temperature marker are CSS, so they are right even when Motion's file cannot be fetched.
+- **Only things you can press react to the pointer.** Cards and rows that do nothing do not lift or light up. Everything pressable shrinks to 97 % (`Button`, or the `press` class).
+- **Settings sections are one page** (`pageKey`): the menu stays and its highlight slides, only the section changes. History keeps the old chart until the new range has arrived.
+- Changing the theme crossfades the page (`lib/fade.ts`). Reduced motion, from the device or from Settings, turns all of this off.

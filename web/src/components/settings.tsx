@@ -1,6 +1,6 @@
 /** Sections of the Settings page. Each one is self-contained: it reads and writes its own data and says what happened. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Database, Pencil, Plus, Power, Trash2, type LucideIcon } from 'lucide-react'
+import { Copy, Database, LogOut, Pencil, Plus, Power, Trash2, type LucideIcon } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -14,15 +14,18 @@ import { FileInput } from '@/components/FileInput'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, type About, type HubSettings } from '@/lib/api'
-import { useTanks } from '@/lib/live-provider'
+import { SAVED, useTanks } from '@/lib/live-provider'
 import { hhmm, usePrefs } from '@/lib/prefs'
+import { Pill } from '@/components/motion'
+import { fade } from '@/lib/fade'
+import { forgetSaved } from '@/lib/saved-query'
 import { uptimeNow } from '@/lib/status'
 import { REMIND, RETENTION, backupLabel, bytes, markDownloaded, passwordProblem, remindLabel, retentionLabel, tokenProblem, uptimeText } from '@/lib/settings'
 import { ago, connectivity } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 const fail = (e: Error) => toast.error(e.message)
-export const SELECT = 'h-11 rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 md:text-sm'
+export const SELECT = 'h-11 rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/12 md:text-sm'
 
 export function Section({ id, title, Icon, note, children }: { id: string; title: string; Icon: LucideIcon; note?: string; children: ReactNode }) {
   return (
@@ -41,8 +44,8 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
       <span id={`ch-${label}`} className="text-sm text-muted-foreground">{label}</span>
       <div role="radiogroup" aria-labelledby={`ch-${label}`} className="flex w-fit flex-wrap gap-1 rounded-2xl bg-muted p-1">
         {options.map(([v, text]) => (
-          <label key={v} className={cn('flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/60', value === v ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
-            <input type="radio" name={label} className="sr-only" checked={value === v} onChange={() => onChange(v)} />{text}
+          <label key={v} className={cn('press relative isolate flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/60', value === v ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+            {value === v && <Pill group={`choice-${label}`} className="bg-background shadow-sm" />}<input type="radio" name={label} className="sr-only" checked={value === v} onChange={() => onChange(v)} />{text}
           </label>
         ))}
       </div>
@@ -147,15 +150,19 @@ export function TokensCard() {
   )
 }
 
-export function SignOutAll() {
+export function SignOut() {
   const qc = useQueryClient()
   const [ask, setAsk] = useState(false)
+  const here = useMutation({ mutationFn: api.logout, onSuccess: () => { localStorage.removeItem(SAVED); forgetSaved(); return qc.resetQueries() }, onError: (e) => toast.error(`Could not sign out: ${e.message}`) })
   const out = useMutation({ mutationFn: api.logoutAll, onSuccess: () => void qc.resetQueries(), onError: fail })
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="font-medium">Sign out everywhere</h3>
-      <p className="text-sm text-muted-foreground">Ends every browser session, including this one. Access tokens keep working.</p>
-      <Button variant="outline" size="lg" className="w-fit" onClick={() => setAsk(true)}>Sign out everywhere</Button>
+      <h3 className="font-medium">Sign out</h3>
+      <p className="text-sm text-muted-foreground">Of this browser, or of every browser at once. Access tokens keep working.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="lg" loading={here.isPending} onClick={() => here.mutate()}><LogOut aria-hidden />Sign out</Button>
+        <Button variant="outline" size="lg" onClick={() => setAsk(true)}>Sign out everywhere</Button>
+      </div>
       <Confirm open={ask} title="Sign out everywhere?" description="Every phone and computer signed in to the hub will need the password again." confirm="Yes, sign out" busy={out.isPending} onConfirm={() => out.mutate()} onClose={() => setAsk(false)} />
     </div>
   )
@@ -335,7 +342,7 @@ export function DisplayCard() {
   const [prefs, set] = usePrefs()
   return (
     <>
-      <Choice label="Theme" value={theme as 'system' | 'light' | 'dark'} onChange={setTheme} options={[['system', 'Match device'], ['light', 'Light'], ['dark', 'Dark']]} />
+      <Choice label="Theme" value={theme as 'system' | 'light' | 'dark'} onChange={(t) => fade(() => setTheme(t))} options={[['system', 'Match device'], ['light', 'Light'], ['dark', 'Dark']]} />
       <Choice label="Temperature" value={prefs.unit} onChange={(unit) => set({ unit })} options={[['C', '°C'], ['F', '°F']]} />
       <Choice label="Clock" value={prefs.clock} onChange={(clock) => set({ clock })} options={[['24h', '24 hour'], ['12h', '12 hour']]} />
       <Choice label="Animation" value={prefs.motion} onChange={(motion) => set({ motion })} options={[['full', 'Moving'], ['reduced', 'Still']]} />

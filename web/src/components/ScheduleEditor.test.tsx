@@ -52,7 +52,8 @@ describe('ScheduleEditor', () => {
   it('explains auto-off in a hint instead of a paragraph', () => {
     setup()
     expect(screen.getByLabelText('Light auto-off in hours')).toBeInTheDocument()
-    expect(screen.getByTitle(/even if the schedule says on/)).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: /^About .* auto-off$/ })[0])
+    expect(screen.getByText(/even if the schedule says on/)).toBeInTheDocument()
   })
   it('asks in an in-app dialog, not the browser, before a link throws away unsaved edits', () => {
     const confirm = vi.fn(() => false); vi.stubGlobal('confirm', confirm)

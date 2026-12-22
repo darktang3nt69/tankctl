@@ -1,9 +1,9 @@
-import asyncio, contextlib, hmac, ipaddress, logging, os, pathlib, re, shutil, sqlite3, tempfile, time
+import asyncio, contextlib, functools, gzip, hmac, ipaddress, logging, mimetypes, os, pathlib, re, shutil, sqlite3, tempfile, time
 from urllib.parse import urlparse
 from collections import deque
 from fastapi import WebSocket, WebSocketDisconnect
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.background import BackgroundTask
 from .store import Store
 from .conn import Conn
@@ -474,11 +474,19 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.get("/healthz")
     def healthz(): return {"ok": True, "tanks": len(hub.conns)}
     if static_dir and (root := pathlib.Path(static_dir).resolve()).is_dir():          # 07 §1.6, registered last so /api and /ws win
+        @functools.lru_cache(maxsize=32)
+        def packed(f): return gzip.compress(f.read_bytes())                                 # hashed names never change content, so once per file is enough
         @app.get("/{path:path}")
-        def spa(path: str):
+        def spa(path: str, request: Request):
             if path == "api" or path.startswith("api/"): return err(404, "not_found", "no such endpoint")
             f = (root / path).resolve()
             if not (f.is_file() and f.is_relative_to(root)): f = root / "index.html"
             hashed = f.parent.name == "assets"
-            return FileResponse(f, headers={"Cache-Control": "public, max-age=31536000, immutable" if hashed else "no-cache"})
+            headers = {"Cache-Control": "public, max-age=31536000, immutable" if hashed else "no-cache"}
+            if hashed and f.suffix in (".js", ".css"):                                     # only the public build files: not the API, backups or firmware
+                headers["Vary"] = "Accept-Encoding"
+                accept, br = request.headers.get("accept-encoding", ""), f.with_name(f.name + ".br")        # .br: made by the web build, about a sixth smaller again
+                if "br" in accept and br.is_file(): return FileResponse(br, media_type=mimetypes.guess_type(f.name)[0], headers=headers | {"Content-Encoding": "br"})
+                if "gzip" in accept: return Response(packed(f), media_type=mimetypes.guess_type(f.name)[0], headers=headers | {"Content-Encoding": "gzip"})
+            return FileResponse(f, headers=headers)
     return app

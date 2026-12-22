@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Settings2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { limitSummary, RULE_DEFAULTS, TempLimits } from '@/components/alerts'
+import * as m from 'motion/react-m'
+import { Pill } from '@/components/motion'
 import { Loading } from '@/components/bits'
 import { PageHeader } from '@/components/PageHeader'
+import { LIST, Row, RuleRow } from '@/components/Row'
 import { SELECT } from '@/components/settings'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -28,29 +30,6 @@ const SECTIONS = [
 ] as const
 
 const PAUSES = [[1, '1 hour'], [8, '8 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days']] as const
-
-/** One line of a list: title (and a summary), this tank's own mark with a way back to global, and an optional control on the right. */
-function Row({ title, summary, custom, onReset, busy, aside, card, children }: { title: string; card?: boolean; summary?: string; custom: boolean; onReset: () => void; busy: boolean; aside?: ReactNode; children?: ReactNode }) {
-  return (
-    <li className={cn('flex flex-col gap-1 px-4 py-3', card && 'rounded-2xl bg-card ring-1 ring-foreground/10')}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-medium">{title}</h3>
-            {custom && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">Custom</span>}
-          </div>
-          {summary && <p className="text-sm text-muted-foreground">{summary}</p>}
-        </div>
-        <span className="flex flex-wrap items-center gap-2">
-          {custom && <Button variant="outline" size="sm" disabled={busy} aria-label={`Use the global setting for ${title}`} onClick={onReset}>Use global</Button>}
-          {aside}
-        </span>
-      </div>
-      {children}
-    </li>
-  )
-}
-const LIST = 'divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10'
 
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1)
 
@@ -76,15 +55,15 @@ export function TankSettings() {
     <div className="flex flex-col gap-6">
       <PageHeader Icon={Settings2} title={`${t?.name ?? id}'s settings`} actions={t && <StatusBadge conn={connectivity(t, Date.now() / 1000)} />}>{about}</PageHeader>
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-10">
-        <nav aria-label="Sections" className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:sticky lg:top-4 lg:mx-0 lg:flex-col lg:px-0">
+        <m.nav layoutScroll aria-label="Sections" className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
           {SECTIONS.map(([key, name]) => (
             <Link key={key} to={`/tanks/${id}/settings/${key}`} aria-current={key === current ? 'page' : undefined}
-              className={cn('flex min-h-11 shrink-0 flex-col justify-center rounded-lg px-3 py-1.5 text-sm font-medium', key === current ? 'bg-primary/12 text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
-              {name}<span className="hidden text-xs font-normal text-muted-foreground lg:block">{summary[key]}</span>
+              className={cn('press relative isolate flex min-h-11 shrink-0 flex-col justify-center rounded-lg px-3 py-1.5 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60', key === current ? 'text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+              {key === current && <Pill group="tank-settings" className="bg-primary/12" />}{name}<span className="hidden text-xs font-normal text-muted-foreground lg:block">{summary[key]}</span>
             </Link>
           ))}
-        </nav>
-        <div>{current === 'alerts' ? <Overrides id={id} /> : <Schedule part={current} />}</div>
+        </m.nav>
+        <div key={current} className="enter min-w-0">{current === 'alerts' ? <Overrides id={id} /> : <Schedule part={current} />}</div>
       </div>
     </div>
   )
@@ -101,7 +80,7 @@ function Overrides({ id }: { id: string }) {
   const save = useMutation({ mutationFn: (b: Record<string, unknown>) => api.saveTankSettings(id, b), onSuccess: () => toast.success('Saved'), onSettled: refresh, onError: fail })
   const ruleCall = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: () => toast.success('Saved'), onSettled: refresh, onError: fail })
 
-  if (view.isPending || rules.isPending || targets.isPending) return <Loading />
+  if (view.isPending || rules.isPending || targets.isPending) return <Loading as="section" />
   if (view.error || rules.error || targets.error) return <p role="alert" className="text-destructive">Could not load this tank's settings: {(view.error ?? rules.error ?? targets.error)!.message}</p>
   const v = view.data as TankSettingsView
   const mine = (type: string) => rules.data!.rules.find((r) => r.tank_id === id && r.type === type)
@@ -120,20 +99,11 @@ function Overrides({ id }: { id: string }) {
         <h2 id="ts-alerts" className="text-lg font-semibold">Alert limits</h2>
         <ul className={LIST}>
           {globals.map((g) => {
-            const o = mine(g.type), r = o ?? g, params = { ...RULE_DEFAULTS[g.type], ...r.params }, open = editing === g.type
+            const o = mine(g.type)
             return (
-              <Row key={g.id} title={g.name} summary={limitSummary(g.type, params, prefs.unit)} custom={!!o} busy={busy} onReset={() => ruleCall.mutate(() => api.delRule(o!.id))}
-                aside={<>
-                  <Button variant={open ? 'secondary' : 'ghost'} size="sm" aria-expanded={open} aria-label={`Edit limits for ${g.name}`} onClick={() => setEditing(open ? null : g.type)}>Edit</Button>
-                  <Switch checked={r.enabled} label={g.name} disabled={busy} onChange={(enabled) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { enabled }) : copy(g, { enabled })))} />
-                </>}>
-                {open && (
-                  <div className="pt-2">
-                    <TempLimits key={JSON.stringify([r.id, r.params])} type={g.type} params={params} unit={prefs.unit} busy={busy}
-                      onSave={(p, done) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { params: p }) : copy(g, { params: { ...g.params, ...p } })), { onSuccess: done })} />
-                  </div>
-                )}
-              </Row>
+              <RuleRow key={g.id} rule={o ?? g} unit={prefs.unit} busy={busy} custom={!!o} onReset={() => ruleCall.mutate(() => api.delRule(o!.id))} open={editing === g.type} onOpen={(open) => setEditing(open ? g.type : null)}
+                onToggle={(enabled) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { enabled }) : copy(g, { enabled })))}
+                onSave={(p, done) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { params: p }) : copy(g, { params: { ...g.params, ...p } })), { onSuccess: done })} />
             )
           })}
         </ul>

@@ -9,7 +9,7 @@ const RELAYS: Wiring[] = [
   { name: 'light', label: 'Light', gpio: 26, rest: 'off', ceiling_s: 57600 },
   { name: 'pump', label: 'Pump', gpio: 27, rest: 'on', ceiling_s: null },
 ]
-const select = 'h-11 w-full rounded-lg border border-input bg-transparent px-3 text-sm text-foreground dark:bg-input/30'
+const select = 'h-11 w-full rounded-lg border border-input bg-transparent px-3 text-sm text-foreground dark:bg-input/12'
 const check = 'flex min-h-11 items-center gap-2 text-sm'
 
 /** A tank that was just accepted has no settings: ask only what depends on its wiring. */

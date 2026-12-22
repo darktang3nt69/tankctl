@@ -10,7 +10,7 @@ export function FeederFields({ feeder, onChange, onTry, tryOff, trying }: { feed
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm text-muted-foreground">Feeder servo pin
-          <select aria-label="Feeder servo pin" className="h-11 w-32 rounded-lg border border-input bg-transparent px-3 text-sm text-foreground dark:bg-input/30" value={feeder.gpio} onChange={(e) => onChange({ ...feeder, gpio: Number(e.target.value) })}>
+          <select aria-label="Feeder servo pin" className="h-11 w-32 rounded-lg border border-input bg-transparent px-3 text-sm text-foreground dark:bg-input/12" value={feeder.gpio} onChange={(e) => onChange({ ...feeder, gpio: Number(e.target.value) })}>
             {RELAY_PINS.map((p) => <option key={p} value={p}>GPIO {p}</option>)}
           </select>
         </label>

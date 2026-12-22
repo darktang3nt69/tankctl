@@ -1,7 +1,9 @@
 /** New devices asking to join. Stays on every page until each one is accepted or rejected: there is no dismiss. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AnimatePresence } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
+import { Folding } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, type Pending } from '@/lib/api'
@@ -38,6 +40,5 @@ function Ask({ p }: { p: Pending }) {
 
 export function PendingTanks() {
   const q = useQuery({ queryKey: ['pending'], queryFn: api.pending, refetchInterval: 10_000 })
-  if (!q.data?.pending.length) return null
-  return <div className="mb-6 flex flex-col gap-3">{q.data.pending.map((p) => <Ask key={p.id} p={p} />)}</div>
+  return <AnimatePresence initial={false}>{q.data?.pending.map((p) => <Folding key={p.id}><div className="pb-4"><Ask p={p} /></div></Folding>)}</AnimatePresence>
 }

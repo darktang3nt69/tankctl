@@ -31,9 +31,36 @@ describe('RelayCard', () => {
     expect(screen.getByText('No schedule set')).toBeInTheDocument()
   })
 
+  it('claims nothing about the schedule until it is known', () => {
+    const { rerender } = render(<RelayCard {...props()} plan={null} planLoading />)
+    expect(screen.getByText('Loading its schedule…')).toBeInTheDocument()
+    expect(screen.queryByText('Normally off')).toBeNull(); expect(screen.queryByText('No schedule set')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose how long: light' }))
+    expect(screen.getByText('Then it goes back to its usual setting.')).toBeInTheDocument()
+    rerender(<RelayCard {...props()} plan={null} />)
+    expect(screen.getByText('Its schedule is not known.')).toBeInTheDocument()
+  })
+
+  it('switches at once for an hour, like the switches on the overview', () => {
+    const p = props(); render(<RelayCard {...p} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on for 1 hour: light' }))
+    expect(p.onOverride).toHaveBeenCalledWith('on', 3600); expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('asks before stopping a pump, but not before starting one', () => {
+    const p = { ...props(), name: 'pump' }; const { rerender } = render(<RelayCard {...p} relay={{ ...off, on: true }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off pump' }))
+    expect(p.onOverride).not.toHaveBeenCalled(); expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off for 1 hour' }))
+    expect(p.onOverride).toHaveBeenCalledWith('off', 3600)
+    rerender(<RelayCard {...p} relay={off} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on for 1 hour: pump', hidden: true }))
+    expect(p.onOverride).toHaveBeenLastCalledWith('on', 3600)
+  })
+
   it('override dialog says what happens at expiry and sends the command', () => {
     const p = props(); render(<RelayCard {...p} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Choose how long: light' }))
     fireEvent.click(screen.getByRole('radio', { name: '4 hours' }))
     expect(screen.getByText('then returns to schedule: ON until 20:00')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Turn on for 4 hours' }))
@@ -43,8 +70,8 @@ describe('RelayCard', () => {
   it('latched relay: red banner, no toggle, re-arm needs confirmation', () => {
     const p = props(); render(<RelayCard {...p} relay={{ ...off, latched: true, reason: 'cutoff_latched' }} />)
     expect(screen.getByRole('alert')).toHaveTextContent('Switched off')
-    expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Re-enable' }))
+    expect(screen.queryByRole('button', { name: /Turn on/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Re-enable light' }))
     expect(p.onRearm).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Yes, re-enable light' }))
     expect(p.onRearm).toHaveBeenCalledOnce()
@@ -52,13 +79,13 @@ describe('RelayCard', () => {
 
   it('active override offers cancel', () => {
     const p = props(); render(<RelayCard {...p} relay={{ ...off, on: true, reason: 'override', override: { state: 'on', ttl_s: 3600 } }} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Back to schedule' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to schedule: light' }))
     expect(p.onCancel).toHaveBeenCalledOnce()
   })
 
   it('tank offline disables commands', () => {
     render(<RelayCard {...props()} disabled />)
-    expect(screen.getByRole('button', { name: 'Turn on' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Turn on for 1 hour: light' })).toBeDisabled()
   })
 })
 

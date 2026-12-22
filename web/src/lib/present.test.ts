@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { describeEvent, leftText, nextChangeText, reasonText, relayKind, trend, verdict, usefulRules } from './present'
+import { describeEvent, leftText, nextChangeText, reasonText, relayKind, ruleName, trend, verdict, usefulRules } from './present'
 import type { TankView } from './status'
+import hubText from '../../../hub/app/text.py?raw'
 
 const light = [{ on: '14:00', off: '20:00', days: 127 }]
 
@@ -53,9 +54,19 @@ describe('verdict', () => {
     expect(verdict([tank({ alerts: [alert] })], 1010)).toEqual({ tone: 'bad', text: 'Living room: Water temperature is 33.0 °C, above the 30 °C limit', to: '/alerts' }))
   it('an unreachable tank says since when', () =>
     expect(verdict([tank({ status: 'offline', last_seen: 1000 })], 1000 + 300)).toEqual({ tone: 'warn', text: 'Living room is offline (last seen 5 min ago).', to: '/tanks/a' }))
+  it('a tank the hub is still reaching for is not "pending"', () => expect(verdict([tank({ status: 'connecting' })], 1010)!.text).toBe('Living room is still connecting.'))
+  it('saved readings shown while connecting are not a problem with the tanks', () => expect(verdict([tank({ cached: true }), tank({ id: 'b', cached: true })], 1010)).toEqual({ tone: 'warn', text: 'Reconnecting to the hub…' }))
+  it('a saved alert is still named while connecting, so the banner does not change twice', () => expect(verdict([tank({ cached: true }), tank({ id: 'b', name: 'Reef', cached: true, alerts: [alert] })], 1010)).toMatchObject({ tone: 'bad', text: 'Reef: Water temperature is 33.0 °C, above the 30 °C limit' }))
   it('old readings are not called good', () => expect(verdict([tank()], 1000 + 600)!.tone).toBe('warn'))
-  it('several tanks, some with problems, counts them', () =>
-    expect(verdict([tank({ alerts: [alert] }), tank({ id: 'b' }), tank({ id: 'c' })], 1010)).toEqual({ tone: 'bad', text: '1 of 3 tanks needs attention.', to: '/alerts' }))
+  it('one of several tanks has a problem: names the tank and the problem', () => {
+    expect(verdict([tank({ id: 'b' }), tank({ alerts: [alert] }), tank({ id: 'c' })], 1010)).toEqual({ tone: 'bad', text: 'Living room: Water temperature is 33.0 °C, above the 30 °C limit', to: '/alerts' })
+    expect(verdict([tank({ id: 'b', last_seen: 1300 }), tank({ status: 'offline', name: 'Reef' })], 1300)).toMatchObject({ text: 'Reef is offline (last seen 5 min ago).', to: '/tanks/a' })
+  })
+  it('names up to three tanks, then counts', () => {
+    const bad = (id: string, name: string) => tank({ id, name, alerts: [alert] })
+    expect(verdict([bad('a', 'Reef'), bad('b', 'Pond'), tank({ id: 'c' })], 1010)).toEqual({ tone: 'bad', text: 'Reef and Pond need attention.', to: '/alerts' })
+    expect(verdict([bad('a', 'Reef'), bad('b', 'Pond'), bad('c', 'Nano'), bad('d', 'Tub'), tank({ id: 'e' })], 1010)).toMatchObject({ text: '4 of 5 tanks need attention.' })
+  })
 })
 
 describe('leftText', () => {
@@ -92,5 +103,18 @@ describe('alert rules worth showing', () => {
   it('keeps everything while a tank has not said what it has', () => {
     expect(usefulRules(rules, [{ state: null }])).toHaveLength(4)
     expect(usefulRules(rules, [])).toHaveLength(4)
+  })
+})
+
+describe('ruleName', () => {
+  it('uses the words the notifications use (hub/app/text.py)', () => {
+    const py = hubText.match(/TITLES = \{([^}]*)\}/)![1]
+    const titles = [...py.matchAll(/"([^"]+)": "([^"]+)"/g)]
+    expect(titles.length).toBeGreaterThan(0)
+    for (const [, from, to] of titles) expect(ruleName(from)).toBe(to)
+  })
+  it('leaves other names alone, and is used in the activity list', () => {
+    expect(ruleName('Tank offline')).toBe('Tank offline')
+    expect(describeEvent({ type: 'alert_fired', data: { rule: 'Cutoff tripped' } }).title).toBe('Alert: Switched off for safety')
   })
 })

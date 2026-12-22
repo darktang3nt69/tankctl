@@ -24,7 +24,7 @@ export function AddNote({ tankId, open, onClose }: { tankId: string; open: boole
         <DialogHeader><DialogTitle>Add a note</DialogTitle><DialogDescription>Recorded as of now.</DialogDescription></DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-3">
           <Label htmlFor="note-kind">What happened</Label>
-          <select id="note-kind" value={kind} onChange={(e) => setKind(e.target.value)} className="h-11 rounded-lg border border-input bg-transparent px-3 text-base dark:bg-input/30 md:text-sm">
+          <select id="note-kind" value={kind} onChange={(e) => setKind(e.target.value)} className="h-11 rounded-lg border border-input bg-transparent px-3 text-base dark:bg-input/12 md:text-sm">
             {Object.entries(NOTE_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           <Label htmlFor="note-text">Details (optional)</Label>

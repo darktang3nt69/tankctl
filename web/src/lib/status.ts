@@ -31,7 +31,7 @@ export const ago = (s: number) => (s < 60 ? `${Math.max(0, Math.round(s))} s ago
 /** Fixed status vocabulary (07 §1.3 #1): Online / Degraded / Offline / Pending, plus explicit faults. */
 export function connectivity(t: TankView, nowSec: number): Conn {
   const age = t.last_seen == null ? Infinity : nowSec - t.last_seen
-  if (t.cached) return { label: 'Saved', tone: 'muted', reasons: [], detail: 'showing what was last seen, reconnecting', stale: true }
+  if (t.cached) return { label: 'Saved', tone: 'muted', reasons: [], detail: t.last_seen == null ? 'reconnecting' : `last seen ${ago(age)}, reconnecting`, stale: true }
   if (t.status === 'auth_failed') return { label: 'Auth failed', tone: 'bad', reasons: [], stale: false }
   if (t.status === 'identity_mismatch') return { label: 'Wrong device', tone: 'bad', reasons: [], stale: false }
   if (t.status === 'offline') return { label: 'Offline', tone: 'muted', reasons: [], detail: t.last_seen == null ? 'never seen' : `last seen ${ago(age)}`, stale: true }

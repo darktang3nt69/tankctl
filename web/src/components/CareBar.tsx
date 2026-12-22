@@ -1,11 +1,12 @@
 /** Feed and maintenance buttons for one tank, and the countdown while one is running. */
 import NumberFlow from '@number-flow/react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Fish, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { api, type CareKind } from '@/lib/api'
+import { useSavedQuery } from '@/lib/saved-query'
 import { cn } from '@/lib/utils'
 import { Ring } from './widgets'
 
@@ -14,7 +15,7 @@ const list = (r: string[]) => r.join(' and ')
 /** compact: the tank card on the overview, which has room for feeding only. */
 export function CareBar({ id, disabled, compact }: { id: string; disabled: boolean; compact?: boolean }) {
   const qc = useQueryClient()
-  const care = useQuery({ queryKey: ['care', id], queryFn: () => api.care(id), refetchInterval: 15_000 })
+  const care = useSavedQuery(['care', id], () => api.care(id), 15_000)
   const [now, setNow] = useState(() => Date.now() / 1000)
   const active = care.data?.active
   useEffect(() => { if (!active) return; setNow(Date.now() / 1000); const t = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(t) }, [active?.until])      // eslint-disable-line react-hooks/exhaustive-deps
@@ -23,12 +24,13 @@ export function CareBar({ id, disabled, compact }: { id: string; disabled: boole
     onError: (e) => toast.error(e.message),
     onSettled: () => { for (const k of ['care', 'events']) void qc.invalidateQueries({ queryKey: [k, id] }); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
   })
+  if (care.isPending) return <div aria-busy="true" aria-label="Loading feeding and maintenance" className={cn('grid gap-3', !compact && 'sm:grid-cols-2')}>{(compact ? ['h-11'] : ['h-[4.375rem]', 'h-[4.375rem]']).map((h, i) => <div key={i} className={cn('animate-pulse rounded-2xl bg-muted', h)} />)}</div>
   if (!care.data) return null
   const { feed, maintenance } = care.data
   if (active && active.until > now) {
     const left = Math.max(0, Math.round(active.until - now))
     return (
-      <div role="status" className={cn('flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-warning/10 ring-1 ring-warning/40', compact ? 'p-2.5' : 'p-4')}>
+      <div role="status" className={cn('enter flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-warning/10 ring-1 ring-warning/40', compact ? 'p-2.5' : 'p-4')}>
         {!compact && <Ring part={left / ((active.kind === 'feed' ? feed.minutes : maintenance.minutes) * 60)} />}
         <p className="min-w-0 flex-1 text-sm font-medium">{active.kind === 'feed' ? 'Feeding' : 'Maintenance'}: {[active.relays.length > 0 && `${list(active.relays)} off`, active.kind === 'maintenance' && 'feeding paused', active.fed === true && 'food dispensed'].filter(Boolean).join(', ')}{active.fed === false && <span className="text-destructive">, the feeder did not respond</span>}, {active.relays.length ? 'back' : 'ends'} in <span className="font-mono tabular-nums"><NumberFlow value={Math.floor(left / 60)} trend={-1} /><NumberFlow value={left % 60} trend={-1} prefix=":" format={{ minimumIntegerDigits: 2 }} /></span></p>
         <Button size={compact ? 'sm' : 'lg'} disabled={act.isPending} onClick={() => act.mutate('stop')}>{active.kind === 'feed' ? 'Done feeding' : 'Finish maintenance'}</Button>

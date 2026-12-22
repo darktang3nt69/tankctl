@@ -37,9 +37,9 @@ export function StatTiles({ rssi, uptime, lastFed }: { rssi?: number; uptime?: n
   ].filter((t) => t.value != null)
   if (!tiles.length) return null
   return (
-    <dl className="enter-list grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
       {tiles.map(({ Icon, label, value, sub }) => (
-        <div key={label} className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-surface ring-1 ring-foreground/10 transition hover:ring-primary/50">
+        <div key={label} className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-surface ring-1 ring-foreground/10">
           <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/12 text-primary"><Icon className="size-5" aria-hidden /></span>
           <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-base font-semibold">{value}{sub && <span className="ml-1.5 font-mono text-xs font-normal text-muted-foreground">{sub}</span>}</dd></div>
         </div>

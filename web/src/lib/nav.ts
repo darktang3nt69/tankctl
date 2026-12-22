@@ -10,3 +10,6 @@ export function backTarget(path: string): { to: string; label: string } | null {
 
 const TITLES: [RegExp, string][] = [[/^\/$/, 'Overview'], [/^\/alerts$/, 'Alerts'], [/^\/alerts\/notifications$/, 'Notifications'], [/^\/settings(\/[^/]+)?$/, 'Settings'], [/^\/updates$/, 'Updates'], [/^\/tanks\/[^/]+$/, 'Tank'], [/^\/tanks\/[^/]+\/settings(\/[^/]+)?$/, "Tank's settings"], [/^\/tanks\/[^/]+\/history$/, 'History']]
 export const titleFor = (path: string) => `${TITLES.find(([re]) => re.test(path.replace(/(.)\/$/, '$1')))?.[1] ?? 'Not found'} · TankCtl`
+
+/** What counts as moving to another page. Sections of a settings page do not: its menu stays, only the section changes. */
+export const pageKey = (path: string) => path.replace(/(\/settings)\/[^/]+\/?$/, '$1')

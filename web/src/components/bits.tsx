@@ -4,20 +4,22 @@ import { useTheme } from 'next-themes'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { fade } from '@/lib/fade'
 import { toUnit, unitLabel, type Prefs } from '@/lib/prefs'
 import type { trend } from '@/lib/present'
 import type { Sensor } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 export function Trend({ data, unit, className = 'ml-auto' }: { data: ReturnType<typeof trend>; unit: string; className?: string }) {
-  if (!data) return <span className={cn('text-xs text-muted-foreground', className)}>No history yet</span>
-  const range = data.low === data.high ? `steady at ${data.low.toFixed(1)} ${unit}` : `${data.low.toFixed(1)} to ${data.high.toFixed(1)} ${unit}`
+  if (!data) return <span className={cn('flex h-16 items-end justify-end text-xs text-muted-foreground', className)}>No history yet</span>
+  const range = data.low === data.high ? `Steady at ${data.low.toFixed(1)} ${unit}` : `${data.low.toFixed(1)} to ${data.high.toFixed(1)} ${unit}`
   return (
     <figure className={cn('flex w-32 flex-col items-end gap-1 sm:w-40', className)}>
-      <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="h-8 w-full text-chart" role="img" aria-label={`Last 24 hours: ${range}`}>
+      <span className="text-xs text-muted-foreground">Last 24 hours</span>
+      <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="h-6 w-full text-chart" role="img" aria-label={`Last 24 hours: ${range}`}>
         <polyline points={data.points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
-      <figcaption className="text-xs text-muted-foreground">24 h: {range}</figcaption>
+      <figcaption className="text-xs text-muted-foreground">{range}</figcaption>
     </figure>
   )
 }
@@ -43,18 +45,22 @@ export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme()
   const next = resolvedTheme === 'light' ? 'dark' : 'light'
   const Icon = next === 'dark' ? Sun : Moon                            // icon shows the current theme, label says what a click does
-  return <Button variant="ghost" size="icon" onClick={() => setTheme(next)} aria-label={`Switch to ${next} theme`}><Icon className="size-5" aria-hidden /></Button>
+  return <Button variant="ghost" size="icon" onClick={() => fade(() => setTheme(next))} aria-label={`Switch to ${next} theme`}><Icon key={next} className="turn-in size-5" aria-hidden /></Button>
 }
 
-/** Placeholders shaped like a page: title row, one big panel, then a couple of tiles. */
-export const Loading = () => (
-  <div aria-busy="true" aria-label="Loading" className="flex flex-col gap-6 *:animate-pulse">
-    <div className="h-14 w-2/3 rounded-lg bg-muted" />
-    <div className="h-44 rounded-2xl bg-muted" />
-    <div className="grid gap-4 sm:grid-cols-2"><div className="h-28 rounded-2xl bg-muted" /><div className="h-28 rounded-2xl bg-muted" /></div>
-  </div>
-)
+const Block = ({ className }: { className: string }) => <div className={cn('rounded-2xl bg-muted', className)} />
+const some = (n: number, className: string) => Array.from({ length: n }, (_, i) => <Block key={i} className={className} />)
+const SHAPES = {
+  overview: <><Block className="h-14 w-2/3" /><Block className="h-14" /><div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">{some(3, 'h-96')}</div></>,
+  tank: <><Block className="h-44 sm:h-36" /><Block className="h-36 md:h-24" /><div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]"><div className="grid gap-4 sm:grid-cols-2">{some(2, 'h-16')}{some(2, 'h-72')}</div><Block className="h-96" /></div></>,
+  alerts: <><Block className="h-14 w-2/3" /><div className="grid items-start gap-6 xl:grid-cols-2"><Block className="h-24" /><Block className="h-[32rem]" /></div></>,
+  settings: <><Block className="h-14 w-2/3" /><Block className="h-12" /><Block className="h-80 max-w-3xl" /></>,
+  history: <><Block className="h-14 w-2/3" /><Block className="h-12" /><Block className="h-80" /></>,
+  section: <div className="grid items-start gap-6 xl:grid-cols-2">{some(2, 'h-96')}</div>,
+}
+/** Placeholders the size of what is coming, so the page does not jump when it arrives. */
+export const Loading = ({ as }: { as: keyof typeof SHAPES }) => <div aria-busy="true" aria-label="Loading" className="flex animate-pulse flex-col gap-6">{SHAPES[as]}</div>
 
 export const BackLink = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Link to={to} className="flex min-h-11 w-fit items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"><ChevronLeft className="size-4" aria-hidden />{children}</Link>
+  <Link to={to} className="flex min-h-11 w-fit items-center gap-1 rounded-md text-sm text-muted-foreground outline-none press hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"><ChevronLeft className="size-4" aria-hidden />{children}</Link>
 )

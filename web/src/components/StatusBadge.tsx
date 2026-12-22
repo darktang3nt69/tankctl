@@ -16,6 +16,6 @@ export function StatusBadge({ conn }: { conn: Conn }) {
 
 /** Replaces fading: words and an icon say the numbers are old, and they stay readable. */
 export function StaleNote({ conn, lastSeen, className }: { conn: Conn; lastSeen: number | null; className?: string }) {
-  if (!conn.stale || conn.label === 'Offline') return null                   // an offline tank already says when it was last seen
+  if (!conn.stale || conn.label === 'Offline' || conn.label === 'Saved') return null      // these already say when the tank was last seen
   return <p className={cn('flex items-center gap-1.5 text-sm text-warning', className)}><Clock className="size-4 shrink-0" aria-hidden />Old data{lastSeen != null && `: last update ${ago(Date.now() / 1000 - lastSeen)}`}</p>
 }

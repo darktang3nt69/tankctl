@@ -28,7 +28,7 @@ export function Schedule({ part }: { part: 'schedule' | 'pins' | 'care' }) {
     onError: (e) => toast.error(e.message),
   })
   const tryPin = useMutation({ mutationFn: (b: PinTest) => api.pinTest(id, b), onSuccess: () => toast.info('Testing now. Watch the tank.'), onError: (e) => toast.error(e.message) })
-  if (tanks.isPending || config.isPending) return <Loading />
+  if (tanks.isPending || config.isPending) return <Loading as="section" />
   const t = tanks.data?.[id], intent = config.data?.intent
   const blocked = t?.status !== 'online' && t?.status !== 'degraded' ? 'The tank is offline, so changes cannot be saved. Check its power and Wi-Fi.'
     : config.data?.drift === 'device_ahead' ? 'The tank is running different settings from the ones here. Choose which to keep on the tank page first.' : null

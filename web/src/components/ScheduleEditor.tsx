@@ -1,9 +1,11 @@
-import { AlertTriangle, Info, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { RELAY_ICON } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Hint } from '@/components/ui/hint'
 import { Input } from '@/components/ui/input'
+import { Pill } from '@/components/motion'
 import { feederProblems, maxLimitHours, pinChanges, PIN_NOTES, pinProblems, relayProblems, RELAY_PINS, TDS_PINS, type ConfigDoc, type PinTest, type RelayDoc } from '@/lib/edit'
 import { FeederFields } from './FeederFields'
 import { Confirm } from '@/components/settings'
@@ -18,7 +20,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_'
 function PinSelect({ label, value, pins, onChange }: { label: string; value: number; pins: number[]; onChange: (gpio: number) => void }) {
   return (
     <label className="flex flex-col gap-1 text-sm text-muted-foreground">{label}
-      <select aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-11 w-32 rounded-lg border border-input bg-transparent px-3 font-mono text-sm text-foreground dark:bg-input/30">
+      <select aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-11 w-32 rounded-lg border border-input bg-transparent px-3 font-mono text-sm text-foreground dark:bg-input/12">
         {(pins.includes(value) ? pins : [value, ...pins]).map((p) => <option key={p} value={p}>GPIO {p}</option>)}
       </select>
     </label>
@@ -50,8 +52,8 @@ function RelayEditor({ relay, part, problems, test, onChange }: { relay: RelayDo
         <div role="group" aria-label={`${name} runs`} className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
           {([['on', 'Always on'], ['off', 'Always off'], ['schedule', 'On a schedule']] as const).map(([k, label]) => {
             const picked = (windows.length ? 'schedule' : relay.default_state) === k
-            return <Button key={k} variant={picked ? 'default' : 'ghost'} aria-pressed={picked}
-              onClick={() => (k === 'schedule' ? !windows.length && setWindows([{ on: '09:00', off: '17:00', days: 127 }]) : onChange({ ...relay, schedule: null, default_state: k }))}>{label}</Button>
+            return <Button key={k} variant="ghost" className={cn('relative isolate', picked && 'text-primary-foreground hover:bg-transparent hover:text-primary-foreground dark:hover:bg-transparent')} aria-pressed={picked}
+              onClick={() => (k === 'schedule' ? !windows.length && setWindows([{ on: '09:00', off: '17:00', days: 127 }]) : onChange({ ...relay, schedule: null, default_state: k }))}>{picked && <Pill group={`runs-${relay.name}`} className="bg-primary shadow-sm" />}{label}</Button>
           })}
         </div>
         {windows.map((w, i) => (
@@ -69,7 +71,7 @@ function RelayEditor({ relay, part, problems, test, onChange }: { relay: RelayDo
                 const on = !!(w.days >> dow & 1)
                 return (
                   <button key={d} type="button" aria-pressed={on} aria-label={`${name} window ${i + 1} ${d}`} title={d} onClick={() => setWindow(i, { days: w.days ^ (1 << dow) })}
-                    className={cn('size-9 rounded-md text-xs font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60', on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/70')}>
+                    className={cn('press size-9 rounded-md text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60', on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/70')}>
                     {d[0]}
                   </button>
                 )
@@ -86,13 +88,15 @@ function RelayEditor({ relay, part, problems, test, onChange }: { relay: RelayDo
           </Button>
         )}
 
-        <label className="flex items-center gap-2 border-t pt-3 text-sm">
+        <div className="flex items-center gap-1 border-t pt-3 text-sm">
+        <label className="flex items-center gap-2">
           Safety auto-off
           <Input type="number" inputMode="decimal" min="0.5" step="0.5" max={maxLimitHours(relay.kind)} className="h-9 w-20 font-mono text-foreground" aria-label={`${name} auto-off in hours`}
             value={relay.ceiling_s == null ? '' : relay.ceiling_s / 3600} onChange={(e) => onChange({ ...relay, ceiling_s: e.target.value === '' ? null : Math.round(Number(e.target.value) * 3600) })} />
           hours
-          <span role="img" className="cursor-help text-muted-foreground" title={`Switches it off after this long, even if the schedule says on. Up to ${maxLimitHours(relay.kind)} h.${relay.kind === 'pump' ? ' Leave empty for no limit.' : ''}${relay.kind === 'light' ? ' Always on is not cut off at 16 hours.' : ''}`} aria-label={`Switches it off after this long, even if the schedule says on. Up to ${maxLimitHours(relay.kind)} h.${relay.kind === 'pump' ? ' Leave empty for no limit.' : ''}${relay.kind === 'light' ? ' Always on is not cut off at 16 hours.' : ''}`}><Info className="size-4" aria-hidden /></span>
         </label>
+        <Hint label={`About ${name} auto-off`}>{`Switches it off after this long, even if the schedule says on. Up to ${maxLimitHours(relay.kind)} h.${relay.kind === 'pump' ? ' Leave empty for no limit.' : ''}${relay.kind === 'light' ? ' Always on is not cut off at 16 hours.' : ''}`}</Hint>
+        </div>
         </>}
 
         {problems.length > 0 && (

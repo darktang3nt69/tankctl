@@ -2,13 +2,14 @@ import { usePrefs } from '@/lib/prefs'
 import { useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { RANGES, pickPoint, whenLabel, type ChartModel, type RangeId } from '@/lib/chart'
 import { cn } from '@/lib/utils'
+import { Pill } from './motion'
 
 export function RangePicker({ value, onChange }: { value: RangeId | 'custom'; onChange: (r: RangeId | 'custom') => void }) {
   return (
-    <div role="radiogroup" aria-label="Time range" className="flex w-fit gap-1 rounded-2xl bg-muted p-1">
+    <div role="radiogroup" aria-label="Time range" className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1 sm:flex sm:w-fit">
       {[...RANGES, { id: 'custom' as const, label: 'Custom' }].map((r) => (
-        <label key={r.id} className={cn('flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/60', value === r.id ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
-          <input type="radio" name="range" className="sr-only" checked={value === r.id} onChange={() => onChange(r.id)} />{r.label}
+        <label key={r.id} className={cn('press relative isolate flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-4 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/60', value === r.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+          {value === r.id && <Pill group="range" className="bg-background shadow-sm" />}<input type="radio" name="range" className="sr-only" checked={value === r.id} onChange={() => onChange(r.id)} />{r.label}
         </label>
       ))}
     </div>
@@ -42,7 +43,7 @@ export function SeriesChart({ title, unit, model, secs = 86_400, limitLabels = [
             className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
             <div className="flex flex-col justify-between py-0.5 text-right font-mono text-xs text-muted-foreground" aria-hidden><span>{model.top.toFixed(1)}</span><span>{model.bottom.toFixed(1)}</span></div>
             <div className="relative">
-              <svg viewBox="0 0 300 100" preserveAspectRatio="none" className="h-40 w-full touch-pan-y overflow-visible border-b border-l text-chart" role="img" aria-label={`${title}: from ${f(model.low)} to ${f(model.high)}, average ${f(model.avg)}`}
+              <svg key={secs} viewBox="0 0 300 100" preserveAspectRatio="none" className="draw h-40 w-full touch-pan-y overflow-visible border-b border-l text-chart" role="img" aria-label={`${title}: from ${f(model.low)} to ${f(model.high)}, average ${f(model.avg)}`}
                 onPointerMove={point} onPointerDown={point} onPointerLeave={(e) => e.pointerType !== 'touch' && setIdx(null)}>
                 {model.marks.map((x) => <line key={`m${x}`} x1={x} x2={x} y1={0} y2={100} className="stroke-destructive" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />)}
                 {model.notes.map((x) => <line key={`n${x}`} x1={x} x2={x} y1={80} y2={100} className="stroke-success" strokeWidth="2" vectorEffect="non-scaling-stroke" />)}
