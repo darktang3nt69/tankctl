@@ -2,6 +2,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
+import { say } from '@/components/notice'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { FileInput } from '@/components/FileInput'
@@ -15,12 +16,12 @@ export function EditTank({ tank, onClose }: { tank: { id: string; name: string; 
   const [name, setName] = useState(tank.name), [address, setAddress] = useState(tank.address ?? ''), [token, setToken] = useState('')
   const save = useMutation({
     mutationFn: () => api.editTank(tank.id, { ...(name !== tank.name && { name }), ...(address !== (tank.address ?? '') && { address }), ...(token && { token }) }),
-    onSuccess: () => { toast.success('Saved'); onClose(); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
+    onSuccess: () => { say([`${name} updated`, `Changed: ${[name !== tank.name && 'name', address !== (tank.address ?? '') && 'address', token && 'token'].filter(Boolean).join(', ')}.`]); onClose(); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
     onError: (e) => toast.error(e.message),
   })
   const photo = useMutation({
     mutationFn: async (file: File | null) => (file ? api.putPhoto(tank.id, await shrink(file)) : api.delPhoto(tank.id)),
-    onSuccess: () => { toast.success('Picture updated'); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
+    onSuccess: (_d, file) => { say(file ? ['Picture changed', `${tank.name}: it shows behind the tank's name.`] : ['Picture removed', `${tank.name}: the usual water background is back.`]); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
     onError: (e) => toast.error(e.message),
   })
   const dirty = name !== tank.name || address !== (tank.address ?? '') || token !== ''

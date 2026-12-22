@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
+import { say } from '@/components/notice'
 import { Folding } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,7 +14,7 @@ function Ask({ p }: { p: Pending }) {
   const [name, setName] = useState('')
   const act = useMutation({
     mutationFn: (yes: boolean) => (yes ? api.acceptPending(p.id, name.trim() || p.id) : api.rejectPending(p.id)),
-    onSuccess: (_d, yes) => toast.success(yes ? 'Tank added' : 'Rejected'),
+    onSuccess: (_d, yes) => say(yes ? [`${name.trim() || p.id} added`, 'It is on the overview now.'] : [`${p.id} rejected`, 'It was not added.']),
     onError: (e) => toast.error(e.message),
     onSettled: () => { for (const k of ['pending', 'tanks']) void qc.invalidateQueries({ queryKey: [k] }) },
   })

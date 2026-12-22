@@ -7,6 +7,16 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* a pop-up about something switched off: greyed and dashed, so it does not read as a success */
+[data-sonner-toast][data-styled].notice-off { border-style: dashed; border-color: var(--muted-foreground); background: var(--muted); }
+[data-sonner-toast][data-styled].notice-off [data-icon], [data-sonner-toast][data-styled].notice-off [data-title] { color: var(--muted-foreground); }
+[data-sonner-toast][data-type="success"] [data-icon] { color: var(--primary); }
+/* pop-ups sit bottom right: above the phone tab bar, and above a page's Save bar */
+:root { --toast-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 64rem) { :root { --toast-bottom: 1.5rem; } }
+:root:has([data-savebar]) { --toast-bottom: calc(9.5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 64rem) { :root:has([data-savebar]) { --toast-bottom: 6rem; } }
+
 :root {
   --background: #f4f7f8; --foreground: #0d161d;
   --card: #ffffff; --card-foreground: #0d161d;

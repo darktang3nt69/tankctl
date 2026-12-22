@@ -120,3 +120,7 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 - **Only things you can press react to the pointer.** Cards and rows that do nothing do not lift or light up. Everything pressable shrinks to 97 % (`Button`, or the `press` class).
 - **Settings sections are one page** (`pageKey`): the menu stays and its highlight slides, only the section changes. History keeps the old chart until the new range has arrived.
 - Changing the theme crossfades the page (`lib/fade.ts`). Reduced motion, from the device or from Settings, turns all of this off.
+
+## Pop-ups (2026-12-22)
+
+Bottom right, above the phone tab bar and above a Save bar. The title names the setting and its new value; the line below names the tank and what it means. `components/notice.tsx` holds the wording. Anything that means fewer messages (an alert off, reminders off, a pause) is grey and dashed with a crossed bell, never a green tick. A tank value equal to the global one is not kept, so "Custom" always means different.

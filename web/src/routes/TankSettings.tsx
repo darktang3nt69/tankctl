@@ -3,6 +3,8 @@ import { Settings2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { RULE_DEFAULTS, type Params } from '@/components/alerts'
+import { ruleNotice, say, settingsNotice, type Notice } from '@/components/notice'
 import * as m from 'motion/react-m'
 import { Pill } from '@/components/motion'
 import { Loading } from '@/components/bits'
@@ -69,16 +71,25 @@ export function TankSettings() {
   )
 }
 
+type Watched = Pick<Rule, 'type' | 'enabled' | 'severity'> & { params: Params }
+const inForce = (r: Watched): Params => ({ ...RULE_DEFAULTS[r.type], ...r.params })
+const sameRule = (a: Watched, b: Watched) => {
+  const x = inForce(a), y = inForce(b)
+  return !!a.enabled === !!b.enabled && a.severity === b.severity && [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => (x[k] ?? null) === (y[k] ?? null))
+}
+
 function Overrides({ id }: { id: string }) {
   const qc = useQueryClient(), [prefs] = usePrefs(), [editing, setEditing] = useState<string | null>(null)
   const view = useQuery({ queryKey: ['tank-settings', id], queryFn: () => api.tankSettings(id) })
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const targets = useQuery({ queryKey: ['targets'], queryFn: api.targets })
-  const tanks = useTanks()
+  const tanks = useTanks(), who = tanks.data?.[id]?.name ?? 'This tank'
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['tank-settings', id] }); void qc.invalidateQueries({ queryKey: ['rules'] }) }
   const fail = (e: Error) => toast.error(e.message)
-  const save = useMutation({ mutationFn: (b: Record<string, unknown>) => api.saveTankSettings(id, b), onSuccess: () => toast.success('Saved'), onSettled: refresh, onError: fail })
-  const ruleCall = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: () => toast.success('Saved'), onSettled: refresh, onError: fail })
+  // a value that equals the global one is not kept as the tank's own: it would stop following the global setting for no reason
+  const matchesGlobal = (b: Record<string, unknown>) => { const [k, x] = Object.entries(b)[0]; return JSON.stringify(x) === JSON.stringify(view.data!.global[k as keyof TankSettingsView['global']]) }
+  const save = useMutation({ mutationFn: (b: Record<string, unknown>) => api.saveTankSettings(id, matchesGlobal(b) ? { [Object.keys(b)[0]]: null } : b), onSuccess: (_d, b) => say(settingsNotice(b, who, prefs.clock, targets.data?.targets)), onSettled: refresh, onError: fail })
+  const ruleCall = useMutation({ mutationFn: ({ run }: { run: () => Promise<unknown>; notice: Notice }) => run(), onSuccess: (_d, { notice }) => say(notice), onSettled: refresh, onError: fail })
 
   if (view.isPending || rules.isPending || targets.isPending) return <Loading as="section" />
   if (view.error || rules.error || targets.error) return <p role="alert" className="text-destructive">Could not load this tank's settings: {(view.error ?? rules.error ?? targets.error)!.message}</p>
@@ -100,10 +111,14 @@ function Overrides({ id }: { id: string }) {
         <ul className={LIST}>
           {globals.map((g) => {
             const o = mine(g.type)
+            const change = (c: { enabled?: boolean; params?: Params }, what: 'on' | 'off' | 'limits', done?: () => void) => {
+              const next = { ...(o ?? g), ...c, params: { ...(o ?? g).params, ...c.params } }, same = !!o && sameRule(g, next)
+              ruleCall.mutate({ run: () => (same ? api.delRule(o.id) : o ? api.patchRule(o.id, c) : copy(g, { ...c, ...(c.params && { params: next.params }) })), notice: ruleNotice(next, what, who, prefs.unit, same) }, { onSuccess: done })
+            }
             return (
-              <RuleRow key={g.id} rule={o ?? g} unit={prefs.unit} busy={busy} custom={!!o} onReset={() => ruleCall.mutate(() => api.delRule(o!.id))} open={editing === g.type} onOpen={(open) => setEditing(open ? g.type : null)}
-                onToggle={(enabled) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { enabled }) : copy(g, { enabled })))}
-                onSave={(p, done) => ruleCall.mutate(() => (o ? api.patchRule(o.id, { params: p }) : copy(g, { params: { ...g.params, ...p } })), { onSuccess: done })} />
+              <RuleRow key={g.id} rule={o ?? g} unit={prefs.unit} busy={busy} custom={!!o} onReset={() => ruleCall.mutate({ run: () => api.delRule(o!.id), notice: ruleNotice(g, 'global', who, prefs.unit) })} open={editing === g.type} onOpen={(open) => setEditing(open ? g.type : null)}
+                onToggle={(enabled) => change({ enabled }, enabled ? 'on' : 'off')}
+                onSave={(params, done) => change({ params }, 'limits', done)} />
             )
           })}
         </ul>

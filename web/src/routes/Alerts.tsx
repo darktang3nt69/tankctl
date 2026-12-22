@@ -5,12 +5,14 @@ import { useState } from 'react'
 import { AlertTriangle, BellRing, CheckCircle2, Settings2, Bell } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { EVERY, ruleNotice, say } from '@/components/notice'
 import { Loading } from '@/components/bits'
 import { Folding } from '@/components/motion'
 import { LIST, RuleRow } from '@/components/Row'
+import type { Params } from '@/components/alerts'
 import { Button } from '@/components/ui/button'
 import { ruleName, usefulRules } from '@/lib/present'
-import { api } from '@/lib/api'
+import { api, type Rule } from '@/lib/api'
 import { useTanks } from '@/lib/live-provider'
 import { usePrefs } from '@/lib/prefs'
 
@@ -22,8 +24,9 @@ export function Alerts() {
   const tanks = useTanks(), tankList = Object.values(tanks.data ?? {})
   const refresh = (key: string) => () => void qc.invalidateQueries({ queryKey: [key] })
   const fail = (e: Error) => toast.error(e.message)
-  const ack = useMutation({ mutationFn: api.ack, onSuccess: () => toast.success('Acknowledged'), onSettled: refresh('alerts'), onError: fail })
-  const patch = useMutation({ mutationFn: ({ id, body }: { id: number; body: Record<string, unknown> }) => api.patchRule(id, body), onSuccess: () => toast.success('Saved'), onSettled: refresh('rules'), onError: fail })
+  const ack = useMutation({ mutationFn: api.ack, onSuccess: (_d, a) => say(['Alert acknowledged', `${tanks.data?.[a.tank_id]?.name ?? a.tank_id}: ${ruleName(a.rule)}. No more reminders for it.`]), onSettled: refresh('alerts'), onError: fail })
+  const patch = useMutation({ mutationFn: ({ rule, body }: { rule: Rule; body: { enabled?: boolean; params?: Params } }) => api.patchRule(rule.id, body),
+    onSuccess: (_d, { rule, body }) => say(ruleNotice({ ...rule, params: { ...rule.params, ...body.params } }, body.params ? 'limits' : body.enabled ? 'on' : 'off', EVERY, prefs.unit)), onSettled: refresh('rules'), onError: fail })
 
   const [editing, setEditing] = useState<number | null>(null)
 
@@ -62,7 +65,7 @@ export function Alerts() {
         <ul className={LIST}>
           {shown.map((r) => (
             <RuleRow key={r.id} rule={r} unit={prefs.unit} busy={patch.isPending} note={r.severity.charAt(0).toUpperCase() + r.severity.slice(1)} open={editing === r.id} onOpen={(open) => setEditing(open ? r.id : null)}
-              onToggle={(enabled) => patch.mutate({ id: r.id, body: { enabled } })} onSave={(params, done) => patch.mutate({ id: r.id, body: { params } }, { onSuccess: done })} />
+              onToggle={(enabled) => patch.mutate({ rule: r, body: { enabled } })} onSave={(params, done) => patch.mutate({ rule: r, body: { params } }, { onSuccess: done })} />
           ))}
         </ul>
         {shown.length < global.length && <p className="mt-3 text-sm text-muted-foreground">Water sensor alerts are hidden: no tank has that sensor fitted.</p>}

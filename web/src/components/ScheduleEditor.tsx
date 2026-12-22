@@ -174,7 +174,7 @@ export function ScheduleEditor({ doc, part, blocked, saving, onSave, relays, onT
         onClose={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onSave(shown) }}>
         <ul className="font-mono text-sm">{moved.map((m) => <li key={m}>{m}</li>)}</ul>
       </Confirm>
-      <div className="sticky bottom-14 flex flex-wrap items-center justify-end gap-3 border-t bg-background py-3 lg:bottom-0">
+      <div data-savebar className="sticky bottom-14 flex flex-wrap items-center justify-end gap-3 border-t bg-background py-3 lg:bottom-0">
         {why && <p className="mr-auto text-sm text-warning">{why}</p>}
         <Button variant="ghost" size="lg" disabled={!dirty} onClick={() => setDraft(null)}>Discard</Button>
         <Button size="lg" loading={saving} disabled={!dirty || !!why || problems.some((p) => p.length > 0) || tdsProblems.length > 0 || feederBad.length > 0} onClick={() => (moved.length ? setConfirming(true) : onSave(shown))}>Save changes</Button>

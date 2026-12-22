@@ -18,7 +18,7 @@ export function Schedule({ part }: { part: 'schedule' | 'pins' | 'care' }) {
   const care = useQuery({ queryKey: ['care', id], queryFn: () => api.care(id) })
   const save = useMutation({
     mutationFn: (doc: ConfigDoc) => api.saveConfig(id, doc),
-    onSuccess: (r) => { if (r.state === 'applied') toast.success('Saved. The device is using the new settings.'); else toast.info(r.reason ?? 'Saved. It is sent to the tank as soon as it can take it.', { duration: 10_000 }) },
+    onSuccess: (r) => { if (r.state === 'applied') toast.success(part === 'pins' ? 'Pins saved' : 'Schedule saved', { description: `${tanks.data?.[id]?.name ?? 'The tank'} is using it now.` }); else toast.info(part === 'pins' ? 'Pins saved on the hub' : 'Schedule saved on the hub', { description: r.reason ?? 'The tank gets it as soon as it can take it.', duration: 10_000 }) },
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['config', id] }); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
   })
 

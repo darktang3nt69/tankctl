@@ -61,7 +61,7 @@ export function FirmwareCard() {
   const refresh = () => void qc.invalidateQueries({ queryKey: ['firmware'] })
   const upload = useMutation({
     mutationFn: () => api.uploadFirmware(file!, version.trim(), sig.trim(), notes.trim()),
-    onSuccess: () => { toast.success('Firmware uploaded'); setFile(null); setVersion(''); setSig(''); setNotes(''); setKey((k) => k + 1); refresh() },
+    onSuccess: () => { toast.success(`Firmware ${version.trim()} uploaded`, { description: 'No tank is updated until you choose it.' }); setFile(null); setVersion(''); setSig(''); setNotes(''); setKey((k) => k + 1); refresh() },
     onError: (e) => toast.error(e.message),
   })
   const [doomed, setDoomed] = useState<Firmware | null>(null)

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { Toaster } from '@/components/ui/sonner'
 import { TankSettings } from './TankSettings'
 
 const Q = { enabled: false, start: '22:00', end: '07:00' }
@@ -171,4 +172,48 @@ it('Care is its own section: feeding and maintenance, not mixed into Schedule', 
   expect(screen.queryByLabelText('Light window 1 on')).not.toBeInTheDocument()
   expect(screen.getByText(/saved on the hub/i)).toBeInTheDocument()
   expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: /^Care.*No automatic feeding/ })).toBeInTheDocument()
+})
+
+it('says what changed, and for which tank, instead of only "Saved"', async () => {
+  render(<Toaster />); page()
+  fireEvent.change((await row('Remind again')).getByRole('combobox'), { target: { value: '60' } })
+  expect(await screen.findByText('Reminders every 1 hour')).toBeInTheDocument()
+  expect(screen.getByText('Pond: repeated while an alert stays open.')).toBeInTheDocument()
+  fireEvent.click((await row('Water temperature')).getByRole('switch', { name: 'Water temperature' }))
+  expect(await screen.findByText('Alert off: Water temperature')).toBeInTheDocument()
+})
+
+it('Custom goes away when the alert is switched back to what the global one says', async () => {
+  api.rules.mockResolvedValue({ rules: [globalTemp, { ...globalTemp, id: 5, tank_id: 't1', enabled: false }] })
+  render(<Toaster />); page()
+  const r = await row('Water temperature')
+  expect(r.getByText('Custom')).toBeInTheDocument()
+  fireEvent.click(r.getByRole('switch', { name: 'Water temperature' }))
+  await waitFor(() => expect(api.delRule).toHaveBeenCalledWith(5))
+  expect(api.patchRule).not.toHaveBeenCalled()
+  expect(await screen.findByText(/Same as the global setting again/)).toBeInTheDocument()
+})
+
+it('but stays when its limits still differ, and goes when they are set back', async () => {
+  api.rules.mockResolvedValue({ rules: [globalTemp, { ...globalTemp, id: 5, tank_id: 't1', enabled: false, params: { min_c: 22, max_c: 30 } }] })
+  const first = page()
+  fireEvent.click((await row('Water temperature')).getByRole('switch', { name: 'Water temperature' }))
+  await waitFor(() => expect(api.patchRule).toHaveBeenCalledWith(5, { enabled: true }))
+  expect(api.delRule).not.toHaveBeenCalled()
+  api.rules.mockResolvedValue({ rules: [globalTemp, { ...globalTemp, id: 5, tank_id: 't1', params: { min_c: 22, max_c: 30 } }] })
+  first.unmount(); page(); const r = await row('Water temperature')
+  fireEvent.click(r.getByRole('button', { name: 'Edit limits for Water temperature' }))
+  fireEvent.change(r.getByLabelText(/Alert below/), { target: { value: '20' } }); fireEvent.click(r.getByRole('button', { name: 'Save limits' }))
+  await waitFor(() => expect(api.delRule).toHaveBeenCalledWith(5))
+})
+
+it('the other settings clear their own value the same way', async () => {
+  api.tankSettings.mockResolvedValue(view({ remind_after_min: 60 }, { remind_after_min: 60 })); page()
+  fireEvent.change((await row('Remind again')).getByRole('combobox'), { target: { value: '10' } })
+  await waitFor(() => expect(api.saveTankSettings).toHaveBeenCalledWith('t1', { remind_after_min: null }))
+})
+
+it('an alert that is off looks off and says what you will miss', async () => {
+  api.rules.mockResolvedValue({ rules: [{ ...globalTemp, enabled: false }] }); page()
+  expect((await row('Water temperature')).getByText('Off: no warning if the water is too cold or too warm.')).toBeInTheDocument()
 })

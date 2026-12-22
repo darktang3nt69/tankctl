@@ -16,8 +16,8 @@ export function Notifications() {
   const [removing, setRemoving] = useState<Target | null>(null)
   const refresh = () => void qc.invalidateQueries({ queryKey: ['targets'] })
   const fail = (e: Error) => toast.error(e.message)
-  const add = useMutation({ mutationFn: api.addTarget, onSuccess: () => toast.success('Added. Send a test to check it.'), onSettled: refresh, onError: fail })
-  const test = useMutation({ mutationFn: api.testTarget, onSuccess: (r) => (r.delivered ? toast.success('Test sent. Check your phone or channel.') : toast.error('The test could not be delivered.')), onError: fail })
+  const add = useMutation({ mutationFn: api.addTarget, onSuccess: (_d, t) => toast.success(`${t.name} added`, { description: 'Send a test to check that alerts arrive.' }), onSettled: refresh, onError: fail })
+  const test = useMutation({ mutationFn: api.testTarget, onSuccess: (r) => (r.delivered ? toast.success('Test sent', { description: 'Check your phone or channel.' }) : toast.error('The test could not be delivered.')), onError: fail })
   const remove = useMutation({ mutationFn: api.delTarget, onSuccess: () => setRemoving(null), onSettled: refresh, onError: fail })
   if (targets.isPending) return <Loading as="alerts" />
   if (targets.error) return <p role="alert" className="text-destructive">Could not load notifications: {targets.error.message}</p>

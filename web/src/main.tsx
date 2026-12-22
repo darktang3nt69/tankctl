@@ -194,7 +194,7 @@ createRoot(document.getElementById('root')!).render(
       <ThemeColor />
       <QueryClientProvider client={qc}>
         <Motion><BrowserRouter><App /></BrowserRouter></Motion>
-        <Toaster position="top-center" />
+        <Toaster position="bottom-right" offset={{ bottom: 'var(--toast-bottom)', right: '1.5rem' }} mobileOffset={{ bottom: 'var(--toast-bottom)' }} />
       </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>,

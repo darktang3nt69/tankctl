@@ -2,6 +2,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
+import { say } from '@/components/notice'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, type Care, type CareKind } from '@/lib/api'
@@ -18,7 +19,7 @@ export function CareSettings({ id, care, relays, feeder }: { id: string; care: C
   const sched = draft.maintenance.schedule
   const save = useMutation({
     mutationFn: () => api.saveCare(id, { feed: { ...draft.feed, ...(draft.feed.times && { utc_offset_min: -new Date().getTimezoneOffset() }) }, maintenance: { ...draft.maintenance, schedule: sched && { ...sched, utc_offset_min: -new Date().getTimezoneOffset() } } }),
-    onSuccess: () => { setDirty(false); toast.success('Saved'); void qc.invalidateQueries({ queryKey: ['care', id] }) },
+    onSuccess: () => { setDirty(false); say(['Feeding and maintenance saved', WINDOWS.map(([k, title]) => `${title}: ${draft[k].relays.join(' and ')} off for ${draft[k].minutes} min.`).join(' ')]); void qc.invalidateQueries({ queryKey: ['care', id] }) },
     onError: (e) => toast.error(e.message),
   })
   const times = draft.feed.times ?? []

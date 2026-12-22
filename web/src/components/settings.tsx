@@ -4,6 +4,7 @@ import { Copy, Database, LogOut, Pencil, Plus, Power, Trash2, type LucideIcon } 
 import { useTheme } from 'next-themes'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
+import { EVERY, say, settingsNotice } from '@/components/notice'
 import { AddTank } from '@/components/AddTank'
 import { EditTank } from '@/components/EditTank'
 import { StatusBadge } from '@/components/StatusBadge'
@@ -135,7 +136,7 @@ export function TokensCard() {
           <p className="text-sm font-medium">Copy the token for “{fresh.name}” now. It is shown only once.</p>
           <div className="flex gap-2">
             <Input readOnly aria-label="New token" value={fresh.token} className="h-11 font-mono text-sm" onFocus={(e) => e.target.select()} />
-            <Button variant="outline" size="lg" onClick={() => navigator.clipboard?.writeText(fresh.token).then(() => toast.success('Copied'), () => toast.error('Could not copy. Select it and copy by hand.'))}><Copy aria-hidden />Copy</Button>
+            <Button variant="outline" size="lg" onClick={() => navigator.clipboard?.writeText(fresh.token).then(() => toast.success('Token copied', { description: 'Paste it where it is needed. It is shown only once.' }), () => toast.error('Could not copy. Select it and copy by hand.'))}><Copy aria-hidden />Copy</Button>
           </div>
           <Button variant="ghost" size="lg" className="w-fit" onClick={() => setFresh(null)}>I have copied it</Button>
         </div>
@@ -234,7 +235,8 @@ export function TimingForm({ s }: { s: HubSettings }) {
   const qc = useQueryClient(), [prefs] = usePrefs()
   const [q, setQ] = useState(s.quiet), [remind, setRemind] = useState(s.remind_after_min)
   const dirty = JSON.stringify([q, remind]) !== JSON.stringify([s.quiet, s.remind_after_min])
-  const save = useMutation({ mutationFn: () => api.saveSettings({ quiet: q, remind_after_min: remind }), onSuccess: () => toast.success('Saved'), onSettled: () => void qc.invalidateQueries({ queryKey: ['settings'] }), onError: fail })
+  const save = useMutation({ mutationFn: () => api.saveSettings({ quiet: q, remind_after_min: remind }),
+    onSuccess: () => say(['Notification times saved', `${EVERY}: ${[{ quiet: q }, { remind_after_min: remind }].map((b) => settingsNotice(b, '', prefs.clock)[0].toLowerCase()).join('; ')}.`]), onSettled: () => void qc.invalidateQueries({ queryKey: ['settings'] }), onError: fail })
   const bad = q.enabled && q.start === q.end
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (!bad) save.mutate() }}>
@@ -267,7 +269,7 @@ export function DataCard({ s, about }: { s: HubSettings; about?: About }) {
   const qc = useQueryClient()
   const [days, setDays] = useState(90), [ask, setAsk] = useState(false)
   const [shorter, setShorter] = useState<number | null>(null)
-  const keep = useMutation({ mutationFn: (d: number) => api.saveSettings({ retention_days: d }), onSuccess: () => toast.success('Saved'), onSettled: () => void qc.invalidateQueries({ queryKey: ['settings'] }), onError: fail })
+  const keep = useMutation({ mutationFn: (d: number) => api.saveSettings({ retention_days: d }), onSuccess: (_d, d) => say(settingsNotice({ retention_days: d }, EVERY, '24h')), onSettled: () => void qc.invalidateQueries({ queryKey: ['settings'] }), onError: fail })
   const prune = useMutation({ mutationFn: () => api.prune(days), onSuccess: (r) => { toast.success(`Deleted ${r.deleted.toLocaleString()} readings.`); setAsk(false) }, onSettled: () => void qc.invalidateQueries({ queryKey: ['about'] }), onError: fail })
   return (
     <>

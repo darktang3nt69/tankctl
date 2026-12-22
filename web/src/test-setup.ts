@@ -10,3 +10,5 @@ vi.mock('@number-flow/react', () => ({
 
 // jsdom has none; popovers and tooltips use it to follow their button
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
+// jsdom has none; pop-ups ask it for the system theme
+globalThis.matchMedia ??= (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof matchMedia
