@@ -1,3 +1,4 @@
+import { onDays } from '@/lib/schedule'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Settings2 } from 'lucide-react'
 import { useState } from 'react'
@@ -50,7 +51,7 @@ export function TankSettings() {
   const summary: Record<string, string | undefined> = {
     alerts: changed == null ? undefined : changed ? `${changed} changed` : 'Nothing changed',
     schedule: doc?.relays.map((r) => { const w = r.schedule?.windows?.[0]; return w ? `${cap(r.name)} ${w.on}–${w.off}` : `${cap(r.name)} always ${r.default_state}` }).join(', '),
-    care: care.data && `${care.data.feed.times?.length ? `Feeds at ${care.data.feed.times.join(', ')}` : 'No automatic feeding'}${care.data.maintenance.schedule ? ' · Maintenance reminders' : ''}`,
+    care: care.data && `${care.data.feed.times?.length ? `Feeds at ${care.data.feed.times.join(', ')}${onDays(care.data.feed.days)}` : 'No automatic feeding'}${care.data.maintenance.schedule ? ' · Maintenance reminders' : ''}`,
     pins: doc && `GPIO ${[...doc.relays.map((r) => r.gpio), ...(doc.sensors ?? []).map((x) => x.gpio), ...(doc.feeder ? [doc.feeder.gpio] : [])].join(', ')}`,
   }
   return (

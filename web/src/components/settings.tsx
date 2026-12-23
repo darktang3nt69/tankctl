@@ -127,7 +127,7 @@ export function TokensCard() {
         <ul className="divide-y rounded-lg ring-1 ring-foreground/10">
           {names.map((n) => (
             <li key={n} className="flex min-h-14 items-center justify-between gap-3 px-3"><span className="min-w-0 break-all font-mono text-sm">{n}</span>
-              <Button variant="ghost" size="icon" aria-label={`Revoke ${n}`} onClick={() => setRevoke(n)}><Trash2 className="size-5" aria-hidden /></Button></li>
+              <Button variant="destructive" size="icon" aria-label={`Revoke ${n}`} onClick={() => setRevoke(n)}><Trash2 className="size-5" aria-hidden /></Button></li>
           ))}
         </ul>
       )}
@@ -138,7 +138,7 @@ export function TokensCard() {
             <Input readOnly aria-label="New token" value={fresh.token} className="h-11 font-mono text-sm" onFocus={(e) => e.target.select()} />
             <Button variant="outline" size="lg" onClick={() => navigator.clipboard?.writeText(fresh.token).then(() => toast.success('Token copied', { description: 'Paste it where it is needed. It is shown only once.' }), () => toast.error('Could not copy. Select it and copy by hand.'))}><Copy aria-hidden />Copy</Button>
           </div>
-          <Button variant="ghost" size="lg" className="w-fit" onClick={() => setFresh(null)}>I have copied it</Button>
+          <Button variant="outline" size="lg" className="w-fit" onClick={() => setFresh(null)}>I have copied it</Button>
         </div>
       )}
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
@@ -202,7 +202,7 @@ export function TanksCard() {
                 <Button variant="outline" size="lg" disabled={t.status !== 'online' && t.status !== 'degraded'} onClick={() => setReboot(t.id)}><Power aria-hidden />Restart device</Button>
                 {t.status !== 'online' && t.status !== 'degraded' && <p className="basis-full text-sm text-muted-foreground">The device must be online to restart. Power-cycle it by hand if it does not come back.</p>}
                 <Button variant="outline" size="lg" onClick={() => setEdit(t.id)}><Pencil aria-hidden />Edit</Button>
-                <Button variant="outline" size="lg" onClick={() => setRemove(t.id)}><Trash2 aria-hidden />Remove</Button>
+                <Button variant="destructive" size="lg" onClick={() => setRemove(t.id)}><Trash2 aria-hidden />Remove</Button>
               </div>
             </li>
           )
@@ -216,8 +216,8 @@ export function TanksCard() {
         <DialogContent>
           <DialogHeader><DialogTitle>Remove {target(remove)?.name ?? 'this tank'}?</DialogTitle><DialogDescription>The hub stops talking to the device. The device keeps running its own schedule.</DialogDescription></DialogHeader>
           <div className="flex flex-col gap-2">
-            <Button size="lg" variant="ghost" onClick={() => setRemove(null)}>Cancel</Button>
-            <Button size="lg" variant="outline" disabled={del.isPending} onClick={() => remove && del.mutate({ id: remove, purge: false })}>Remove, keep its history</Button>
+            <Button size="lg" variant="outline" onClick={() => setRemove(null)}>Cancel</Button>
+            <Button size="lg" variant="destructive" disabled={del.isPending} onClick={() => remove && del.mutate({ id: remove, purge: false })}>Remove, keep its history</Button>
             <Label htmlFor="typed-name" className="mt-2 text-sm text-muted-foreground">To also delete its history, type <span className="font-semibold text-foreground">{target(remove)?.name}</span></Label>
             <Input id="typed-name" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} className="h-11" />
             <Button size="lg" variant="destructive" disabled={del.isPending || typed.trim() !== target(remove)?.name} onClick={() => remove && del.mutate({ id: remove, purge: true })}>Remove and delete its history</Button>
@@ -281,7 +281,7 @@ export function DataCard({ s, about }: { s: HubSettings; about?: About }) {
         <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">Delete readings older than
           <select className={cn(SELECT, 'w-40 text-foreground')} value={days} onChange={(e) => setDays(Number(e.target.value))}>{RETENTION.filter(Boolean).map((d) => <option key={d} value={d}>{d} days</option>)}</select>
         </label>
-        <Button variant="outline" size="lg" onClick={() => setAsk(true)}><Trash2 aria-hidden />Delete now</Button>
+        <Button variant="destructive" size="lg" onClick={() => setAsk(true)}><Trash2 aria-hidden />Delete now</Button>
       </div>
       <Confirm open={shorter !== null} title={`Keep only ${shorter} days of readings?`} description="Older readings are deleted at the next daily clean-up, and cannot be brought back." confirm="Yes, keep less" danger busy={keep.isPending} onConfirm={() => shorter !== null && keep.mutate(shorter, { onSuccess: () => setShorter(null) })} onClose={() => setShorter(null)} />
       <Confirm open={ask} title={`Delete readings older than ${days} days?`} description="This cannot be undone. Alerts, settings and tanks are not touched." confirm="Yes, delete them" danger typed="delete" busy={prune.isPending} onConfirm={() => prune.mutate()} onClose={() => setAsk(false)} />

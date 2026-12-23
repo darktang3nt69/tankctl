@@ -33,7 +33,7 @@ function Ask({ p }: { p: Pending }) {
           </label>
         )}
         <Button type="submit" size="lg" disabled={act.isPending}>Accept</Button>
-        <Button type="button" size="lg" variant="outline" disabled={act.isPending} onClick={() => act.mutate(false)}>Reject</Button>
+        <Button type="button" size="lg" variant="destructive" disabled={act.isPending} onClick={() => act.mutate(false)}>Reject</Button>
       </div>
     </form>
   )

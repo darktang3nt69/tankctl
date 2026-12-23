@@ -77,13 +77,13 @@ function RelayEditor({ relay, part, problems, test, onChange }: { relay: RelayDo
                 )
               })}
             </div>
-            <Button variant="ghost" size="icon" aria-label={`Remove ${name} window ${i + 1}`} onClick={() => setWindows(windows.filter((_, j) => j !== i))}><Trash2 className="size-4" aria-hidden /></Button>
+            <Button variant="destructive" size="icon" aria-label={`Remove ${name} window ${i + 1}`} onClick={() => setWindows(windows.filter((_, j) => j !== i))}><Trash2 className="size-4" aria-hidden /></Button>
             {w.on > w.off && w.off && <p className="basis-full text-xs text-muted-foreground">Runs overnight, into the next day.</p>}
           </div>
         ))}
 
         {windows.length > 0 && (
-          <Button variant="ghost" size="sm" className="w-fit" disabled={windows.length >= 4} onClick={() => setWindows([...windows, { on: '09:00', off: '17:00', days: 127 }])}>
+          <Button variant="outline" size="sm" className="w-fit" disabled={windows.length >= 4} onClick={() => setWindows([...windows, { on: '09:00', off: '17:00', days: 127 }])}>
             <Plus aria-hidden />{windows.length >= 4 ? 'Four windows is the maximum' : 'Add window'}
           </Button>
         )}
@@ -176,7 +176,7 @@ export function ScheduleEditor({ doc, part, blocked, saving, onSave, relays, onT
       </Confirm>
       <div data-savebar className="sticky bottom-14 flex flex-wrap items-center justify-end gap-3 border-t bg-background py-3 lg:bottom-0">
         {why && <p className="mr-auto text-sm text-warning">{why}</p>}
-        <Button variant="ghost" size="lg" disabled={!dirty} onClick={() => setDraft(null)}>Discard</Button>
+        <Button variant="outline" size="lg" disabled={!dirty} onClick={() => setDraft(null)}>Discard</Button>
         <Button size="lg" loading={saving} disabled={!dirty || !!why || problems.some((p) => p.length > 0) || tdsProblems.length > 0 || feederBad.length > 0} onClick={() => (moved.length ? setConfirming(true) : onSave(shown))}>Save changes</Button>
       </div>
     </div>

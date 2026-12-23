@@ -44,7 +44,7 @@ export function RuleRow({ rule, unit, busy, note, custom, onReset, open, onOpen,
   return (
     <Row title={name} off={!rule.enabled} summary={rule.enabled ? [note, limitSummary(rule.type, params, unit)].filter(Boolean).join(' · ') : `Off: no warning if ${watches(rule.type)}.`} custom={custom} onReset={onReset} busy={busy}
       aside={<>
-        <Button variant={open ? 'secondary' : 'ghost'} size="sm" aria-expanded={open} aria-label={`Edit limits for ${name}`} onClick={() => onOpen(!open)}>Edit</Button>
+        <Button variant={open ? 'secondary' : 'outline'} size="sm" aria-expanded={open} aria-label={`Edit limits for ${name}`} onClick={() => onOpen(!open)}>Edit</Button>
         <Switch checked={!!rule.enabled} label={name} disabled={busy} onChange={onToggle} />
       </>}>
       <Reveal show={open} gap={4}><div className="pt-2"><TempLimits key={JSON.stringify([rule.id, rule.params])} type={rule.type} params={params} unit={unit} busy={busy} onSave={onSave} /></div></Reveal>

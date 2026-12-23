@@ -79,7 +79,7 @@ export function FirmwareCard() {
                 <p className="text-sm"><span className="font-mono font-medium">{f.version}</span><span className="text-muted-foreground"> · {Math.round(f.size / 1024)} KB{f.created != null && ` · uploaded ${new Date(f.created * 1000).toLocaleDateString()}`}{f.kept && ' · kept for rollback'}</span></p>
                 {f.notes && <p className="text-sm text-muted-foreground">{f.notes}</p>}
               </div>
-              <Button variant="ghost" disabled={remove.isPending} onClick={() => (f.kept ? setDoomed(f) : remove.mutate(f))}>Delete {f.version}</Button>
+              <Button variant="destructive" disabled={remove.isPending} onClick={() => (f.kept ? setDoomed(f) : remove.mutate(f))}>Delete {f.version}</Button>
             </li>
           ))}
         </ul>

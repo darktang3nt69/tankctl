@@ -40,7 +40,7 @@ export function EditTank({ tank, onClose }: { tank: { id: string; name: string; 
           <Label htmlFor="edit-photo">Picture shown behind the tank's name</Label>
           {tank.photo && <img src={photoUrl(tank)} alt={`Current picture of ${tank.name}`} className="h-28 w-full rounded-lg object-cover" />}
           <FileInput id="edit-photo" accept="image/*" disabled={photo.isPending} onChange={(e) => { const f = e.target.files?.[0]; if (f) photo.mutate(f); e.target.value = '' }} />
-          {tank.photo && <Button variant="outline" size="lg" className="w-fit" loading={photo.isPending} onClick={() => photo.mutate(null)}>Remove picture</Button>}
+          {tank.photo && <Button variant="destructive" size="lg" className="w-fit" loading={photo.isPending} onClick={() => photo.mutate(null)}>Remove picture</Button>}
         </div>
       </DialogContent>
     </Dialog>

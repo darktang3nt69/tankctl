@@ -1,4 +1,5 @@
 /** Feed and maintenance buttons for one tank, and the countdown while one is running. */
+import { onDays } from '@/lib/schedule'
 import NumberFlow from '@number-flow/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Fish, Wrench } from 'lucide-react'
@@ -38,7 +39,7 @@ export function CareBar({ id, disabled, compact }: { id: string; disabled: boole
     )
   }
   const times = feed.times ?? []
-  const auto = times.length > 0 && <p className="text-xs text-muted-foreground">Fed automatically at {new Intl.ListFormat('en-GB').format(times)}</p>
+  const auto = times.length > 0 && <p className="text-xs text-muted-foreground">Fed automatically at {new Intl.ListFormat('en-GB').format(times)}{onDays(feed.days)}</p>
   if (compact) return (
     <div className="flex flex-col gap-1">
       <Button size="lg" variant="secondary" className="w-full" loading={act.isPending} disabled={disabled || act.isPending} aria-label={`Feed now: ${list(feed.relays)} off ${feed.minutes} min`} onClick={() => act.mutate('feed')}><Fish aria-hidden />Feed now</Button>

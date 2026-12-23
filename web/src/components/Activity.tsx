@@ -43,7 +43,7 @@ export function Activity({ id }: { id: string }) {
                   )}
                 </div>
                 <time className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground" dateTime={e.t}>{new Date(e.t).toLocaleTimeString([], { hour: prefs.clock === '12h' ? 'numeric' : '2-digit', minute: '2-digit', hourCycle: prefs.clock === '12h' ? 'h12' : 'h23' }).toLowerCase()}</time>
-                {e.type === 'note' && <Button variant="ghost" size="icon" className="-my-2" aria-label={`Delete note: ${d.title}`} disabled={drop.isPending} onClick={() => drop.mutate(e.id)}><Trash2 className="size-4" aria-hidden /></Button>}
+                {e.type === 'note' && <Button variant="destructive" size="icon" className="-my-2" aria-label={`Delete note: ${d.title}`} disabled={drop.isPending} onClick={() => drop.mutate(e.id)}><Trash2 className="size-4" aria-hidden /></Button>}
               </li>
               </Fragment>
             )

@@ -31,7 +31,7 @@ const SKIP = 'tankctl-setup-skipped'
 function Setup({ steps, onAdd, onSkip }: { steps: ReturnType<typeof setupSteps>; onAdd: () => void; onSkip: () => void }) {
   return (
     <section aria-labelledby="setup" className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-surface ring-1 ring-foreground/10">
-      <div className="flex items-center justify-between gap-3"><h2 id="setup" className="text-lg font-semibold">Get set up</h2><Button variant="ghost" onClick={onSkip}>Skip setup</Button></div>
+      <div className="flex items-center justify-between gap-3"><h2 id="setup" className="text-lg font-semibold">Get set up</h2><Button variant="outline" onClick={onSkip}>Skip setup</Button></div>
       <ol className="flex flex-col gap-1">
         {steps.map((s) => (
           <li key={s.key} className="flex min-h-11 items-center gap-3">

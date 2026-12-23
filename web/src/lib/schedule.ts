@@ -31,3 +31,7 @@ export function tankNow(localStr: string | undefined, nowMs: number): { sod: num
   const t = Math.floor(nowMs / 1000) + off
   return { sod: ((t % 86400) + 86400) % 86400, dow: (Math.floor(t / 86400) + 3) % 7 }    // 1970-01-01 was a Thursday (Mon=0)
 }
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+/** " on Tue and Thu", or nothing when it is every day. Bit 0 = Monday. */
+export const onDays = (mask = 127) => (mask === 127 ? '' : ` on ${new Intl.ListFormat('en-GB').format(WEEKDAYS.filter((_, i) => mask >> i & 1))}`)
