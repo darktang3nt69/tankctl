@@ -1,6 +1,6 @@
 import { PageHeader } from '@/components/PageHeader'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Send, Smartphone, Trash2 } from 'lucide-react'
+import { ChevronRight, Send, Smartphone, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { AddDiscord, AddPhone } from '@/components/alerts'
@@ -16,10 +16,10 @@ export function Notifications() {
   const [removing, setRemoving] = useState<Target | null>(null)
   const refresh = () => void qc.invalidateQueries({ queryKey: ['targets'] })
   const fail = (e: Error) => toast.error(e.message)
-  const add = useMutation({ mutationFn: api.addTarget, onSuccess: () => toast.success('Added. Send a test to check it.'), onSettled: refresh, onError: fail })
-  const test = useMutation({ mutationFn: api.testTarget, onSuccess: (r) => (r.delivered ? toast.success('Test sent. Check your phone or channel.') : toast.error('The test could not be delivered.')), onError: fail })
+  const add = useMutation({ mutationFn: api.addTarget, onSuccess: (_d, t) => toast.success(`${t.name} added`, { description: 'Send a test to check that alerts arrive.' }), onSettled: refresh, onError: fail })
+  const test = useMutation({ mutationFn: api.testTarget, onSuccess: (r) => (r.delivered ? toast.success('Test sent', { description: 'Check your phone or channel.' }) : toast.error('The test could not be delivered.')), onError: fail })
   const remove = useMutation({ mutationFn: api.delTarget, onSuccess: () => setRemoving(null), onSettled: refresh, onError: fail })
-  if (targets.isPending) return <Loading />
+  if (targets.isPending) return <Loading as="alerts" />
   if (targets.error) return <p role="alert" className="text-destructive">Could not load notifications: {targets.error.message}</p>
   return (
     <div className="flex max-w-3xl flex-col gap-6">
@@ -35,14 +35,14 @@ export function Notifications() {
                   <li key={t.id} className="flex items-center gap-2 py-2">
                     <div className="min-w-0 flex-1"><p className="text-sm font-medium">{t.name}</p><p className="truncate font-mono text-xs text-muted-foreground">{t.kind === 'discord' ? 'Discord channel' : (t.config.topic ?? 'Webhook')}</p></div>
                     <Button variant="outline" disabled={test.isPending} onClick={() => test.mutate(t.id)}><Send aria-hidden />Test</Button>
-                    <Button variant="ghost" size="icon" aria-label={`Remove ${t.name}`} onClick={() => setRemoving(t)}><Trash2 className="size-5" aria-hidden /></Button>
+                    <Button variant="destructive" size="icon" aria-label={`Remove ${t.name}`} onClick={() => setRemoving(t)}><Trash2 className="size-5" aria-hidden /></Button>
                   </li>
                 ))}
               </ul>
             )}
             {([['Add a phone (ntfy)', <AddPhone key="p" busy={add.isPending} onAdd={(t) => add.mutate(t)} />], ['Add Discord', <AddDiscord key="d" busy={add.isPending} onAdd={(t) => add.mutate(t)} />]] as const).map(([label, form], i) => (
-              <details key={label} open={targets.data!.targets.length === 0 && i === 0}>
-                <summary className="flex min-h-11 items-center text-sm font-medium">{label}</summary>{form}
+              <details key={label} className="group" open={targets.data!.targets.length === 0 && i === 0}>
+                <summary className="press flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60"><ChevronRight className="size-4 text-muted-foreground transition-[rotate] duration-200 ease-out group-open:rotate-90" aria-hidden />{label}</summary>{form}
               </details>
             ))}
           </CardContent>

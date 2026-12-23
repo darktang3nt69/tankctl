@@ -47,19 +47,19 @@ export function Tank() {
     onError: fail,
   })
 
-  if (tanks.isPending) return <Loading />
+  if (tanks.isPending) return <Loading as="tank" />
   if (tanks.isError && !t) return <p role="alert" className="text-destructive">Could not load this tank.</p>
   if (!t) return <p>Unknown tank. <Link className="underline" to="/">Back to overview</Link></p>
   const c = connectivity(t, Date.now() / 1000)
   const usable = t.status === 'online' || t.status === 'degraded'
-  const plan = (relay: string): RelayPlan => {
+  const plan = (relay: string): RelayPlan | null => {                    // null: not known (yet), so the card must not claim anything
     const r = config.data?.intent?.doc.relays.find((x) => x.name === relay)
-    return { windows: r?.schedule?.windows ?? null, defaultState: r?.default_state ?? 'off' }
+    return r ? { windows: r.schedule?.windows ?? null, defaultState: r.default_state } : null
   }
   const now = () => (t.state?.time.trusted ? tankNow(t.state.time.local, Date.now()) : null)
   const relays = Object.entries(t.state?.relays ?? {})
   const fed = events.data?.events.find((e) => e.type === 'fed')
-  const note = [c.detail ?? c.reasons.join(' · '), c.stale && 'readings may be out of date'].filter(Boolean).join(' · ')
+  const note = [c.detail ?? c.reasons.join(' · '), c.stale && !t.cached && 'readings may be out of date'].filter(Boolean).join(' · ')
   return (
     <div className="flex flex-col gap-6">
       <Water relays={t.state?.relays} still={!usable} photo={photoUrl(t)} className="rounded-2xl p-5 pb-12 shadow-surface sm:p-7 sm:pb-14">
@@ -70,10 +70,10 @@ export function Tank() {
           <div className="flex w-full flex-wrap gap-2 text-foreground sm:ml-auto sm:w-auto *:bg-card! *:shadow-md">
             <Button asChild variant="outline"><Link to={`/tanks/${id}/history`}><LineChart aria-hidden />History</Link></Button>
             <Button asChild variant="outline"><Link to={`/tanks/${id}/settings`}><Settings2 aria-hidden />Tank's settings</Link></Button>
-            {config.data && <Button asChild variant="outline"><Link to={`/tanks/${id}/schedule`}><CalendarClock aria-hidden />{config.data.intent ? 'Schedule and pins' : 'Set up this tank'}</Link></Button>}
+            {config.data && !config.data.intent && <Button asChild variant="outline"><Link to={`/tanks/${id}/settings/schedule`}><CalendarClock aria-hidden />Set up this tank</Link></Button>}
           </div>
         </div>
-        {note && <p className="mt-2 text-sm text-sky-100/80 first-letter:uppercase">{note}</p>}
+        {note && <p className={cn('mt-2 text-sm text-sky-100/80 first-letter:uppercase', t.cached && '-mb-7')}>{/* sits over the waves while reconnecting, so nothing moves when it goes */}{note}</p>}
       </Water>
 
       {t.alerts?.map((a) => (
@@ -91,19 +91,22 @@ export function Tank() {
 
       <StaleNote conn={c} lastSeen={t.last_seen} className="rounded-lg bg-warning/10 p-3" />
       {(fitted(t.state?.sensors, 'water_temp') || fitted(t.state?.sensors, 'tds')) && (
-      <section aria-label="Readings" className={cn('grid gap-6 border-b pb-6', fitted(t.state?.sensors, 'water_temp') && fitted(t.state?.sensors, 'tds') && 'sm:grid-cols-[3fr_2fr]')}>
+      <section aria-label="Readings" className={cn('grid gap-6 border-b pb-6', fitted(t.state?.sensors, 'water_temp') && fitted(t.state?.sensors, 'tds') && 'lg:grid-cols-[2fr_1fr]')}>
         {fitted(t.state?.sensors, 'water_temp') && (
         <div className="flex flex-col gap-2">
           <h2 className="text-sm text-muted-foreground">Water temperature</h2>
-          <TempBand value={t.state?.sensors?.water_temp?.valid ? (t.state.sensors.water_temp.value ?? null) : null} limits={tempLimits(rules.data?.rules ?? [], id)} unit={prefs.unit} />
-          <Trend className="self-end" data={trend(history.data?.samples ?? [], 'water_temp', (c) => toUnit(c, prefs.unit))} unit={unitLabel(prefs.unit)} />
+          <TempBand value={t.state?.sensors?.water_temp?.valid ? (t.state.sensors.water_temp.value ?? null) : null} limits={tempLimits(rules.data?.rules ?? [], id)} waiting={rules.isPending} unit={prefs.unit}>
+            <Trend className="ml-0 w-full sm:w-full md:w-40" data={trend(history.data?.samples ?? [], 'water_temp', (c) => toUnit(c, prefs.unit))} unit={unitLabel(prefs.unit)} />
+          </TempBand>
         </div>
         )}
         {fitted(t.state?.sensors, 'tds') && (
         <div className="flex flex-col gap-2">
           <h2 className="text-sm text-muted-foreground">TDS</h2>
+          <div className="flex flex-wrap items-center gap-6">
           <p className="font-mono text-3xl font-semibold tabular-nums">{readings(t.state?.sensors, prefs.unit).find((r) => r.key === 'tds')?.value}<span className="ml-1 text-base font-normal text-muted-foreground">ppm</span></p>
-          <Trend className="self-start" data={trend(history.data?.samples ?? [], 'tds')} unit="ppm" />
+          <Trend data={trend(history.data?.samples ?? [], 'tds')} unit="ppm" />
+          </div>
         </div>
         )}
       </section>
@@ -115,12 +118,12 @@ export function Tank() {
         <h2 id="controls" className="flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
         {!usable && !t.cached && <p className="rounded-2xl bg-warning/10 p-3 text-sm">The buttons are off because the hub cannot reach this tank. Check that the board has power and Wi-Fi.</p>}
         {relays.length === 0 ? <p className="rounded-2xl border border-dashed p-6 text-sm text-muted-foreground">No settings on this device yet, so there is nothing to control.</p> : (
-          <div className="enter-list grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             {relays.map(([name, relay]) => (
-              <RelayCard key={name} name={name} relay={relay} plan={plan(name)} now={now} disabled={!usable} busy={!!t.pending?.[name]}
-                onOverride={(state, ttl) => command.mutate({ relay: name, done: `${label(name)} forced ${state}`, undo: name, run: () => api.override(id, name, state, ttl) })}
-                onCancel={() => command.mutate({ relay: name, done: `${label(name)}: override cancelled`, run: () => api.cancel(id, name) })}
-                onRearm={() => command.mutate({ relay: name, done: `${label(name)} re-armed`, run: () => api.rearm(id, name) })} />
+              <RelayCard key={name} name={name} relay={relay} plan={plan(name)} planLoading={config.isPending} now={now} disabled={!usable} busy={!!t.pending?.[name]}
+                onOverride={(state, ttl) => command.mutate({ relay: name, done: `${label(name)} switched ${state}`, undo: name, run: () => api.override(id, name, state, ttl) })}
+                onCancel={() => command.mutate({ relay: name, done: `${label(name)} back on its usual setting`, run: () => api.cancel(id, name) })}
+                onRearm={() => command.mutate({ relay: name, done: `${label(name)} re-enabled`, run: () => api.rearm(id, name) })} />
             ))}
           </div>
         )}

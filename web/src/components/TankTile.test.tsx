@@ -7,7 +7,7 @@ import type { TankView } from '@/lib/status'
 
 const api = vi.hoisted(() => ({ config: vi.fn(async (id: string) => ({ intent: { doc: { relays: id === 'a' ? [{ name: 'light', schedule: { windows: [{ on: '09:00', off: '21:00', days: 127 }] } }] : [{ name: 'light', schedule: null }], feeder: id === 'c' ? { gpio: 25 } : undefined } } })), override: vi.fn(async () => ({})), cancel: vi.fn(async () => ({})), care: vi.fn(async () => ({ feed: { relays: ['pump'], minutes: 10 }, maintenance: { relays: ['pump'], minutes: 60, schedule: null }, active: null })), startCare: vi.fn(async () => ({})), stopCare: vi.fn(async () => ({})) }))
 vi.mock('@/lib/api', () => ({ api }))
-afterEach(cleanup)
+afterEach(() => { cleanup(); localStorage.clear() })
 
 const tank = (id: string, name: string, temp: number): TankView => ({ id, name, status: 'online', last_seen: Date.now() / 1000, drift: null, state: { time: { trusted: true }, config: { rev: 1, valid: true }, relays: { light: { on: false, reason: 'default', latched: false, override: null } }, sensors: { water_temp: { value: temp, valid: true } } } })
 
@@ -24,7 +24,7 @@ it('shows each tank its own timers inside its card', async () => {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{[tank('a', 'Pond', 24), tank('b', 'Reef', 26)].map((t) => <TankTile key={t.id} t={t} />)}</MemoryRouter></QueryClientProvider>)
   const pond = within(screen.getByRole('article', { name: 'Pond' })), reef = within(screen.getByRole('article', { name: 'Reef' }))
   expect(await pond.findByText('On 09:00 to 21:00')).toBeInTheDocument()
-  expect(pond.getByRole('link', { name: 'Change times for Pond' })).toHaveAttribute('href', '/tanks/a/schedule')
+  expect(pond.getByRole('link', { name: 'Change times for Pond' })).toHaveAttribute('href', '/tanks/a/settings/schedule')
   expect(await reef.findByRole('link', { name: 'Set times for Reef' })).toBeInTheDocument()
   expect(reef.queryByText(/^On \d/)).toBeNull()
 })
@@ -41,4 +41,13 @@ it('a manual switch with no timer goes back to normal, not to a schedule', () =>
   t.state!.relays = { light: { on: true, reason: 'override', latched: false, override: { state: 'on', ttl_s: 3600 } as never } }
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><TankTile t={t} /></MemoryRouter></QueryClientProvider>)
   expect(screen.getByRole('button', { name: 'Light back to normal' })).toHaveTextContent('Back to normal')
+})
+
+it('has its timers and feed button at once on the next visit, so the page does not move', async () => {
+  const show = () => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{[tank('a', 'Pond', 24), tank('c', 'Tub', 25)].map((t) => <TankTile key={t.id} t={t} />)}</MemoryRouter></QueryClientProvider>)
+  const first = show()
+  await screen.findByText('On 09:00 to 21:00'); await screen.findByRole('button', { name: /^Feed now/ })
+  first.unmount(); api.config.mockImplementationOnce(() => new Promise(() => {})).mockImplementationOnce(() => new Promise(() => {})); api.care.mockImplementationOnce(() => new Promise(() => {}))
+  show()
+  expect(screen.getByText('On 09:00 to 21:00')).toBeInTheDocument(); expect(screen.getByRole('button', { name: /^Feed now/ })).toBeInTheDocument()
 })

@@ -5,14 +5,13 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { api } from '@/lib/api'
-import { reasonText, relayKind } from '@/lib/present'
+import { disruptive, reasonText, relayKind } from '@/lib/present'
 import type { TankView } from '@/lib/status'
 import { useCommand } from '@/lib/use-command'
 import { cn } from '@/lib/utils'
 
 const HOUR = 3600
 const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).replaceAll('_', ' ')
-const DISRUPTIVE = ['pump', 'air', 'heater']                              // stopping these affects the animals, so ask first
 
 export function Equipment({ t, under, timed }: { t: TankView; under?: (relay: string) => ReactNode; timed?: (relay: string) => boolean }) {
   const command = useCommand(t.id)
@@ -38,7 +37,7 @@ export function Equipment({ t, under, timed }: { t: TankView; under?: (relay: st
                 {r.override && <button type="button" className="min-h-6 rounded text-xs font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60 disabled:opacity-50" disabled={!usable || busy} aria-label={`${cap(name)} ${back}`} onClick={() => command.mutate({ relay: name, done: `${cap(name)}: ${back}`, run: () => api.cancel(t.id, name) })}>{cap(back)}</button>}
               </div>
               <Switch label={cap(name)} checked={r.on} disabled={!usable || busy || r.latched}
-                onChange={(on) => (!on && DISRUPTIVE.includes(relayKind(name)) ? setAsking(name) : send(name, on))} />
+                onChange={(on) => (!on && disruptive(name) ? setAsking(name) : send(name, on))} />
               {under?.(name)}
             </li>
           )

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AddTank } from '@/components/AddTank'
 import { Loading } from '@/components/bits'
+import { Reveal } from '@/components/motion'
 import { TankTile } from '@/components/TankTile'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -20,8 +21,8 @@ const VERDICT = { ok: [CheckCircle2, 'bg-success/10 text-success'], warn: [Alert
 function Verdict({ v }: { v: NonNullable<ReturnType<typeof verdict>> }) {
   const [Icon, cls] = VERDICT[v.tone]
   const body = <><Icon className="size-6 shrink-0" aria-hidden /><span className="text-lg font-medium">{v.text}</span></>
-  const box = cn('flex min-h-14 items-center gap-3 rounded-2xl p-4', cls)
-  return <div>{v.to ? <Link to={v.to} className={cn(box, 'outline-none focus-visible:ring-3 focus-visible:ring-ring/60')}>{body}</Link> : <p className={box}>{body}</p>}</div>
+  const box = cn('flex min-h-14 items-center gap-3 rounded-2xl p-4 transition-colors duration-300', cls)
+  return <div>{v.to ? <Link to={v.to} className={cn(box, 'press outline-none focus-visible:ring-3 focus-visible:ring-ring/60')}>{body}</Link> : <p className={box}>{body}</p>}</div>
 }
 
 const SKIP = 'tankctl-setup-skipped'
@@ -30,7 +31,7 @@ const SKIP = 'tankctl-setup-skipped'
 function Setup({ steps, onAdd, onSkip }: { steps: ReturnType<typeof setupSteps>; onAdd: () => void; onSkip: () => void }) {
   return (
     <section aria-labelledby="setup" className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-surface ring-1 ring-foreground/10">
-      <div className="flex items-center justify-between gap-3"><h2 id="setup" className="text-lg font-semibold">Get set up</h2><Button variant="ghost" onClick={onSkip}>Skip setup</Button></div>
+      <div className="flex items-center justify-between gap-3"><h2 id="setup" className="text-lg font-semibold">Get set up</h2><Button variant="outline" onClick={onSkip}>Skip setup</Button></div>
       <ol className="flex flex-col gap-1">
         {steps.map((s) => (
           <li key={s.key} className="flex min-h-11 items-center gap-3">
@@ -50,7 +51,7 @@ export function Dashboard() {
   const [skipped, setSkipped] = useState(() => localStorage.getItem(SKIP) === '1')
   const [prefs] = usePrefs()
   const targets = useQuery({ queryKey: ['targets'], queryFn: api.targets }), about = useQuery({ queryKey: ['about'], queryFn: api.about })
-  if (isPending) return <Loading />
+  if (isPending) return <Loading as="overview" />
   if (error && !data) return (
     <div role="alert" className="flex flex-col items-start gap-3"><p className="text-destructive">Could not load tanks: {error.message}</p><Button variant="outline" onClick={() => void refetch()}>Try again</Button></div>
   )
@@ -66,14 +67,14 @@ export function Dashboard() {
     <div className="flex flex-col gap-6">
       <PageHeader Icon={Fish} title="Overview" actions={(tanks.length > 0 || !showSetup) ? <Button variant="outline" onClick={() => setAdding(true)}><Plus aria-hidden />Add tank</Button> : undefined}>{tanks.length > 0 && summary}</PageHeader>
       {tanks.length > 0 && v && <Verdict v={v} />}
-      {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings/data" className="font-medium underline underline-offset-4">Back up</Link></p>}
       {tanks.length > 0 && (
-        <ul aria-label="Your tanks" className="enter-list grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">
+        <ul aria-label="Your tanks" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">
           {tanks.map((t) => <li key={t.id}><TankTile t={t} /></li>)}
         </ul>
       )}
       {tanks.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">A switch holds for 1 hour, then the tank goes back to its usual setting.</p>}
-      {showSetup && <Setup steps={steps} onAdd={() => setAdding(true)} onSkip={() => { localStorage.setItem(SKIP, '1'); setSkipped(true) }} />}
+      {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings/data" className="font-medium underline underline-offset-4">Back up</Link></p>}
+      <Reveal show={showSetup} gap={24}><Setup steps={steps} onAdd={() => setAdding(true)} onSkip={() => { localStorage.setItem(SKIP, '1'); setSkipped(true) }} /></Reveal>
       <AddTank open={adding} onClose={() => setAdding(false)} />
     </div>
   )

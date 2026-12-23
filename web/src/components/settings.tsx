@@ -1,9 +1,10 @@
 /** Sections of the Settings page. Each one is self-contained: it reads and writes its own data and says what happened. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Database, Pencil, Plus, Power, Trash2, type LucideIcon } from 'lucide-react'
+import { Copy, Database, LogOut, Pencil, Plus, Power, Trash2, type LucideIcon } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
+import { EVERY, say, settingsNotice } from '@/components/notice'
 import { AddTank } from '@/components/AddTank'
 import { EditTank } from '@/components/EditTank'
 import { StatusBadge } from '@/components/StatusBadge'
@@ -14,15 +15,18 @@ import { FileInput } from '@/components/FileInput'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, type About, type HubSettings } from '@/lib/api'
-import { useTanks } from '@/lib/live-provider'
+import { SAVED, useTanks } from '@/lib/live-provider'
 import { hhmm, usePrefs } from '@/lib/prefs'
+import { Pill } from '@/components/motion'
+import { fade } from '@/lib/fade'
+import { forgetSaved } from '@/lib/saved-query'
 import { uptimeNow } from '@/lib/status'
 import { REMIND, RETENTION, backupLabel, bytes, markDownloaded, passwordProblem, remindLabel, retentionLabel, tokenProblem, uptimeText } from '@/lib/settings'
 import { ago, connectivity } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 const fail = (e: Error) => toast.error(e.message)
-export const SELECT = 'h-11 rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 md:text-sm'
+export const SELECT = 'h-11 rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/12 md:text-sm'
 
 export function Section({ id, title, Icon, note, children }: { id: string; title: string; Icon: LucideIcon; note?: string; children: ReactNode }) {
   return (
@@ -41,8 +45,8 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
       <span id={`ch-${label}`} className="text-sm text-muted-foreground">{label}</span>
       <div role="radiogroup" aria-labelledby={`ch-${label}`} className="flex w-fit flex-wrap gap-1 rounded-2xl bg-muted p-1">
         {options.map(([v, text]) => (
-          <label key={v} className={cn('flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/60', value === v ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
-            <input type="radio" name={label} className="sr-only" checked={value === v} onChange={() => onChange(v)} />{text}
+          <label key={v} className={cn('press relative isolate flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/60', value === v ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+            {value === v && <Pill group={`choice-${label}`} className="bg-background shadow-sm" />}<input type="radio" name={label} className="sr-only" checked={value === v} onChange={() => onChange(v)} />{text}
           </label>
         ))}
       </div>
@@ -50,8 +54,8 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
   )
 }
 
-export function Confirm({ open, title, description, confirm, danger, busy, typed, onConfirm, onClose, children }: {
-  open: boolean; title: string; description: string; confirm: string; danger?: boolean; busy?: boolean; typed?: string; onConfirm: () => void; onClose: () => void; children?: ReactNode
+export function Confirm({ open, title, description, confirm, cancel = 'Cancel', danger, busy, typed, onConfirm, onClose, children }: {
+  open: boolean; title: string; description: string; confirm: string; cancel?: string; danger?: boolean; busy?: boolean; typed?: string; onConfirm: () => void; onClose: () => void; children?: ReactNode
 }) {
   const [val, setVal] = useState('')
   useEffect(() => { if (!open) setVal('') }, [open])
@@ -62,7 +66,7 @@ export function Confirm({ open, title, description, confirm, danger, busy, typed
         {children}
         {typed && <div className="flex flex-col gap-1.5"><Label htmlFor="typed-confirm">Type <span className="font-mono font-semibold">{typed}</span> to confirm</Label><Input id="typed-confirm" value={val} onChange={(e) => setVal(e.target.value)} autoComplete="off" spellCheck={false} className="h-11" /></div>}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button variant="outline" size="lg" disabled={busy} onClick={onClose}>{cancel}</Button>
           <Button variant={danger ? 'destructive' : 'default'} size="lg" disabled={busy || (!!typed && val.trim() !== typed)} onClick={onConfirm}>{confirm}</Button>
         </div>
       </DialogContent>
@@ -90,19 +94,19 @@ export function PasswordForm() {
     <div className="flex flex-col gap-1.5"><Label htmlFor={`pw-${name}`}>{label}</Label><Input id={`pw-${name}`} name={name} type="password" autoComplete={auto} className="h-11" /></div>
   )
   return (
-    <form onSubmit={submit} className="flex max-w-sm flex-col gap-3" aria-label="Change password">
+    <form onSubmit={submit} className="flex flex-col gap-3" aria-label="Change password">
       <h3 className="font-medium">Change password</h3>
       <input type="text" name="username" autoComplete="username" defaultValue={String(qc.getQueryData<{ user?: string }>(['me'])?.user ?? '')} readOnly tabIndex={-1} aria-hidden className="sr-only" />
-      <p className="text-sm text-muted-foreground">Confirm it is you</p>
-      {field('old', 'Current password', 'current-password')}
-      <div className="mt-1 flex flex-col gap-3 border-t pt-4">
-        <p className="text-sm text-muted-foreground">Choose a new password</p>
-        {field('new', 'New password', 'new-password')}{field('again', 'Repeat new password', 'new-password')}
-        <p className="text-sm text-muted-foreground">At least 8 characters.</p>
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className="flex flex-col gap-2"><p className="text-sm text-muted-foreground">Confirm it is you</p>{field('old', 'Current password', 'current-password')}</div>
+        <div className="flex flex-col gap-2 md:col-span-2 md:border-l md:pl-4">
+          <p className="text-sm text-muted-foreground">Choose a new password, at least 8 characters</p>
+          <div className="grid gap-3 sm:grid-cols-2">{field('new', 'New password', 'new-password')}{field('again', 'Repeat new password', 'new-password')}</div>
+        </div>
       </div>
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-      <Button type="submit" size="lg" className="w-fit" disabled={change.isPending}>Change password</Button>
-      <p className="text-sm text-muted-foreground">You will be signed out everywhere and asked to sign in again.</p>
+      <div className="flex flex-wrap items-center gap-3"><Button type="submit" size="lg" className="w-fit" disabled={change.isPending}>Change password</Button>
+      <p className="text-sm text-muted-foreground">You will be signed out everywhere and asked to sign in again.</p></div>
     </form>
   )
 }
@@ -123,7 +127,7 @@ export function TokensCard() {
         <ul className="divide-y rounded-lg ring-1 ring-foreground/10">
           {names.map((n) => (
             <li key={n} className="flex min-h-14 items-center justify-between gap-3 px-3"><span className="min-w-0 break-all font-mono text-sm">{n}</span>
-              <Button variant="ghost" size="icon" aria-label={`Revoke ${n}`} onClick={() => setRevoke(n)}><Trash2 className="size-5" aria-hidden /></Button></li>
+              <Button variant="destructive" size="icon" aria-label={`Revoke ${n}`} onClick={() => setRevoke(n)}><Trash2 className="size-5" aria-hidden /></Button></li>
           ))}
         </ul>
       )}
@@ -132,9 +136,9 @@ export function TokensCard() {
           <p className="text-sm font-medium">Copy the token for “{fresh.name}” now. It is shown only once.</p>
           <div className="flex gap-2">
             <Input readOnly aria-label="New token" value={fresh.token} className="h-11 font-mono text-sm" onFocus={(e) => e.target.select()} />
-            <Button variant="outline" size="lg" onClick={() => navigator.clipboard?.writeText(fresh.token).then(() => toast.success('Copied'), () => toast.error('Could not copy. Select it and copy by hand.'))}><Copy aria-hidden />Copy</Button>
+            <Button variant="outline" size="lg" onClick={() => navigator.clipboard?.writeText(fresh.token).then(() => toast.success('Token copied', { description: 'Paste it where it is needed. It is shown only once.' }), () => toast.error('Could not copy. Select it and copy by hand.'))}><Copy aria-hidden />Copy</Button>
           </div>
-          <Button variant="ghost" size="lg" className="w-fit" onClick={() => setFresh(null)}>I have copied it</Button>
+          <Button variant="outline" size="lg" className="w-fit" onClick={() => setFresh(null)}>I have copied it</Button>
         </div>
       )}
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
@@ -147,15 +151,19 @@ export function TokensCard() {
   )
 }
 
-export function SignOutAll() {
+export function SignOut() {
   const qc = useQueryClient()
   const [ask, setAsk] = useState(false)
+  const here = useMutation({ mutationFn: api.logout, onSuccess: () => { localStorage.removeItem(SAVED); forgetSaved(); return qc.resetQueries() }, onError: (e) => toast.error(`Could not sign out: ${e.message}`) })
   const out = useMutation({ mutationFn: api.logoutAll, onSuccess: () => void qc.resetQueries(), onError: fail })
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="font-medium">Sign out everywhere</h3>
-      <p className="text-sm text-muted-foreground">Ends every browser session, including this one. Access tokens keep working.</p>
-      <Button variant="outline" size="lg" className="w-fit" onClick={() => setAsk(true)}>Sign out everywhere</Button>
+      <h3 className="font-medium">Sign out</h3>
+      <p className="text-sm text-muted-foreground">Of this browser, or of every browser at once. Access tokens keep working.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="lg" loading={here.isPending} onClick={() => here.mutate()}><LogOut aria-hidden />Sign out</Button>
+        <Button variant="outline" size="lg" onClick={() => setAsk(true)}>Sign out everywhere</Button>
+      </div>
       <Confirm open={ask} title="Sign out everywhere?" description="Every phone and computer signed in to the hub will need the password again." confirm="Yes, sign out" busy={out.isPending} onConfirm={() => out.mutate()} onClose={() => setAsk(false)} />
     </div>
   )
@@ -177,7 +185,7 @@ export function TanksCard() {
   return (
     <>
       {list.length === 0 && <p className="text-sm text-muted-foreground">No tanks yet.</p>}
-      <ul className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
+      <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         {list.map((t) => {
           const c = connectivity(t, now)
           return (
@@ -194,7 +202,7 @@ export function TanksCard() {
                 <Button variant="outline" size="lg" disabled={t.status !== 'online' && t.status !== 'degraded'} onClick={() => setReboot(t.id)}><Power aria-hidden />Restart device</Button>
                 {t.status !== 'online' && t.status !== 'degraded' && <p className="basis-full text-sm text-muted-foreground">The device must be online to restart. Power-cycle it by hand if it does not come back.</p>}
                 <Button variant="outline" size="lg" onClick={() => setEdit(t.id)}><Pencil aria-hidden />Edit</Button>
-                <Button variant="outline" size="lg" onClick={() => setRemove(t.id)}><Trash2 aria-hidden />Remove</Button>
+                <Button variant="destructive" size="lg" onClick={() => setRemove(t.id)}><Trash2 aria-hidden />Remove</Button>
               </div>
             </li>
           )
@@ -208,8 +216,8 @@ export function TanksCard() {
         <DialogContent>
           <DialogHeader><DialogTitle>Remove {target(remove)?.name ?? 'this tank'}?</DialogTitle><DialogDescription>The hub stops talking to the device. The device keeps running its own schedule.</DialogDescription></DialogHeader>
           <div className="flex flex-col gap-2">
-            <Button size="lg" variant="ghost" onClick={() => setRemove(null)}>Cancel</Button>
-            <Button size="lg" variant="outline" disabled={del.isPending} onClick={() => remove && del.mutate({ id: remove, purge: false })}>Remove, keep its history</Button>
+            <Button size="lg" variant="outline" onClick={() => setRemove(null)}>Cancel</Button>
+            <Button size="lg" variant="destructive" disabled={del.isPending} onClick={() => remove && del.mutate({ id: remove, purge: false })}>Remove, keep its history</Button>
             <Label htmlFor="typed-name" className="mt-2 text-sm text-muted-foreground">To also delete its history, type <span className="font-semibold text-foreground">{target(remove)?.name}</span></Label>
             <Input id="typed-name" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} className="h-11" />
             <Button size="lg" variant="destructive" disabled={del.isPending || typed.trim() !== target(remove)?.name} onClick={() => remove && del.mutate({ id: remove, purge: true })}>Remove and delete its history</Button>
@@ -227,7 +235,8 @@ export function TimingForm({ s }: { s: HubSettings }) {
   const qc = useQueryClient(), [prefs] = usePrefs()
   const [q, setQ] = useState(s.quiet), [remind, setRemind] = useState(s.remind_after_min)
   const dirty = JSON.stringify([q, remind]) !== JSON.stringify([s.quiet, s.remind_after_min])
-  const save = useMutation({ mutationFn: () => api.saveSettings({ quiet: q, remind_after_min: remind }), onSuccess: () => toast.success('Saved'), onSettled: () => void qc.invalidateQueries({ queryKey: ['settings'] }), onError: fail })
+  const save = useMutation({ mutationFn: () => api.saveSettings({ quiet: q, remind_after_min: remind }),
+    onSuccess: () => say(['Notification times saved', `${EVERY}: ${[{ quiet: q }, { remind_after_min: remind }].map((b) => settingsNotice(b, '', prefs.clock)[0].toLowerCase()).join('; ')}.`]), onSettled: () => void qc.invalidateQueries({ queryKey: ['settings'] }), onError: fail })
   const bad = q.enabled && q.start === q.end
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (!bad) save.mutate() }}>
@@ -260,7 +269,7 @@ export function DataCard({ s, about }: { s: HubSettings; about?: About }) {
   const qc = useQueryClient()
   const [days, setDays] = useState(90), [ask, setAsk] = useState(false)
   const [shorter, setShorter] = useState<number | null>(null)
-  const keep = useMutation({ mutationFn: (d: number) => api.saveSettings({ retention_days: d }), onSuccess: () => toast.success('Saved'), onSettled: () => void qc.invalidateQueries({ queryKey: ['settings'] }), onError: fail })
+  const keep = useMutation({ mutationFn: (d: number) => api.saveSettings({ retention_days: d }), onSuccess: (_d, d) => say(settingsNotice({ retention_days: d }, EVERY, '24h')), onSettled: () => void qc.invalidateQueries({ queryKey: ['settings'] }), onError: fail })
   const prune = useMutation({ mutationFn: () => api.prune(days), onSuccess: (r) => { toast.success(`Deleted ${r.deleted.toLocaleString()} readings.`); setAsk(false) }, onSettled: () => void qc.invalidateQueries({ queryKey: ['about'] }), onError: fail })
   return (
     <>
@@ -272,7 +281,7 @@ export function DataCard({ s, about }: { s: HubSettings; about?: About }) {
         <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">Delete readings older than
           <select className={cn(SELECT, 'w-40 text-foreground')} value={days} onChange={(e) => setDays(Number(e.target.value))}>{RETENTION.filter(Boolean).map((d) => <option key={d} value={d}>{d} days</option>)}</select>
         </label>
-        <Button variant="outline" size="lg" onClick={() => setAsk(true)}><Trash2 aria-hidden />Delete now</Button>
+        <Button variant="destructive" size="lg" onClick={() => setAsk(true)}><Trash2 aria-hidden />Delete now</Button>
       </div>
       <Confirm open={shorter !== null} title={`Keep only ${shorter} days of readings?`} description="Older readings are deleted at the next daily clean-up, and cannot be brought back." confirm="Yes, keep less" danger busy={keep.isPending} onConfirm={() => shorter !== null && keep.mutate(shorter, { onSuccess: () => setShorter(null) })} onClose={() => setShorter(null)} />
       <Confirm open={ask} title={`Delete readings older than ${days} days?`} description="This cannot be undone. Alerts, settings and tanks are not touched." confirm="Yes, delete them" danger typed="delete" busy={prune.isPending} onConfirm={() => prune.mutate()} onClose={() => setAsk(false)} />
@@ -335,7 +344,7 @@ export function DisplayCard() {
   const [prefs, set] = usePrefs()
   return (
     <>
-      <Choice label="Theme" value={theme as 'system' | 'light' | 'dark'} onChange={setTheme} options={[['system', 'Match device'], ['light', 'Light'], ['dark', 'Dark']]} />
+      <Choice label="Theme" value={theme as 'system' | 'light' | 'dark'} onChange={(t) => fade(() => setTheme(t))} options={[['system', 'Match device'], ['light', 'Light'], ['dark', 'Dark']]} />
       <Choice label="Temperature" value={prefs.unit} onChange={(unit) => set({ unit })} options={[['C', '°C'], ['F', '°F']]} />
       <Choice label="Clock" value={prefs.clock} onChange={(clock) => set({ clock })} options={[['24h', '24 hour'], ['12h', '12 hour']]} />
       <Choice label="Animation" value={prefs.motion} onChange={(motion) => set({ motion })} options={[['full', 'Moving'], ['reduced', 'Still']]} />

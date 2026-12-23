@@ -43,7 +43,7 @@ function TankUpdate({ tank, images }: { tank: TankView; images: Firmware[] }) {
     <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <div><p className="text-sm font-medium">{tank.name}</p><p className="text-sm text-muted-foreground">{current ? `Running ${current}` : 'Version unknown'}</p>{state && <p role="status" className={failed ? 'text-sm text-destructive' : 'text-sm'}>{state}</p>}</div>
       <div className="flex gap-2">
-        <select aria-label={`Version for ${tank.name}`} value={version} onChange={(e) => setPicked(e.target.value)} className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/30">
+        <select aria-label={`Version for ${tank.name}`} value={version} onChange={(e) => setPicked(e.target.value)} className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/12">
           {images.map((f) => <option key={f.version} value={f.version}>{f.version}</option>)}
         </select>
         <Button size="lg" disabled={!reachable || !version || version === current || busy || start.isPending} onClick={() => setConfirm(true)}>{verb}</Button>
@@ -61,7 +61,7 @@ export function FirmwareCard() {
   const refresh = () => void qc.invalidateQueries({ queryKey: ['firmware'] })
   const upload = useMutation({
     mutationFn: () => api.uploadFirmware(file!, version.trim(), sig.trim(), notes.trim()),
-    onSuccess: () => { toast.success('Firmware uploaded'); setFile(null); setVersion(''); setSig(''); setNotes(''); setKey((k) => k + 1); refresh() },
+    onSuccess: () => { toast.success(`Firmware ${version.trim()} uploaded`, { description: 'No tank is updated until you choose it.' }); setFile(null); setVersion(''); setSig(''); setNotes(''); setKey((k) => k + 1); refresh() },
     onError: (e) => toast.error(e.message),
   })
   const [doomed, setDoomed] = useState<Firmware | null>(null)
@@ -79,7 +79,7 @@ export function FirmwareCard() {
                 <p className="text-sm"><span className="font-mono font-medium">{f.version}</span><span className="text-muted-foreground"> · {Math.round(f.size / 1024)} KB{f.created != null && ` · uploaded ${new Date(f.created * 1000).toLocaleDateString()}`}{f.kept && ' · kept for rollback'}</span></p>
                 {f.notes && <p className="text-sm text-muted-foreground">{f.notes}</p>}
               </div>
-              <Button variant="ghost" disabled={remove.isPending} onClick={() => (f.kept ? setDoomed(f) : remove.mutate(f))}>Delete {f.version}</Button>
+              <Button variant="destructive" disabled={remove.isPending} onClick={() => (f.kept ? setDoomed(f) : remove.mutate(f))}>Delete {f.version}</Button>
             </li>
           ))}
         </ul>

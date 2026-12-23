@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ScheduleEditor } from './ScheduleEditor'
 import type { ConfigDoc } from '@/lib/edit'
@@ -41,19 +41,44 @@ describe('ScheduleEditor', () => {
     expect(save()).toBeDisabled()
     expect(screen.getByText('The tank is offline.')).toBeInTheDocument()
   })
-  it('picks common day sets in one tap', () => {
+  it('a window is one line: times, day toggles and remove, with no week chart or presets', () => {
     const onSave = setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Light window 1: weekends' }))
+    expect(screen.queryByRole('img', { name: /weekly on-times/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /weekends/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Light window 1 Monday' }))
     fireEvent.click(save())
-    expect(onSave.mock.calls[0][0].relays[0].schedule.windows[0].days).toBe(96)
+    expect(onSave.mock.calls[0][0].relays[0].schedule.windows[0].days & 1).toBe(0)
   })
-  it('asks before a link throws away unsaved edits', () => {
+  it('explains auto-off in a hint instead of a paragraph', () => {
+    setup()
+    expect(screen.getByLabelText('Light auto-off in hours')).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: /^About .* auto-off$/ })[0])
+    expect(screen.getByText(/even if the schedule says on/)).toBeInTheDocument()
+  })
+  it('asks in an in-app dialog, not the browser, before a link throws away unsaved edits', () => {
     const confirm = vi.fn(() => false); vi.stubGlobal('confirm', confirm)
     setup()
-    const a = document.body.appendChild(Object.assign(document.createElement('a'), { href: '/elsewhere' }))
-    expect(fireEvent.click(a)).toBe(true); expect(confirm).not.toHaveBeenCalled()
+    const a = document.body.appendChild(Object.assign(document.createElement('a'), { href: '#elsewhere' }))
+    expect(fireEvent.click(a)).toBe(true)
     fireEvent.change(screen.getByLabelText('Light window 1 on'), { target: { value: '10:00' } })
-    expect(fireEvent.click(a)).toBe(false); expect(confirm).toHaveBeenCalledOnce()
+    expect(fireEvent.click(a)).toBe(false)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument()
+    const went = vi.fn(); a.addEventListener('click', went)
+    fireEvent.click(screen.getByRole('button', { name: 'Leave without saving' }))
+    expect(went).toHaveBeenCalledOnce()
+    a.remove()
+  })
+  it('keeps you on the page when you choose to keep editing', async () => {
+    setup()
+    const a = document.body.appendChild(Object.assign(document.createElement('a'), { href: '#elsewhere' }))
+    fireEvent.change(screen.getByLabelText('Light window 1 on'), { target: { value: '10:00' } })
+    fireEvent.click(a)
+    const went = vi.fn(); a.addEventListener('click', went)
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(went).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByLabelText('Light window 1 on')).toHaveValue('10:00')
     a.remove()
   })
 })

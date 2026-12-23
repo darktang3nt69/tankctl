@@ -2,6 +2,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
+import { say } from '@/components/notice'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, type Care, type CareKind } from '@/lib/api'
@@ -18,15 +19,24 @@ export function CareSettings({ id, care, relays, feeder }: { id: string; care: C
   const sched = draft.maintenance.schedule
   const save = useMutation({
     mutationFn: () => api.saveCare(id, { feed: { ...draft.feed, ...(draft.feed.times && { utc_offset_min: -new Date().getTimezoneOffset() }) }, maintenance: { ...draft.maintenance, schedule: sched && { ...sched, utc_offset_min: -new Date().getTimezoneOffset() } } }),
-    onSuccess: () => { setDirty(false); toast.success('Saved'); void qc.invalidateQueries({ queryKey: ['care', id] }) },
+    onSuccess: () => { setDirty(false); say(['Feeding and maintenance saved', WINDOWS.map(([k, title]) => `${title}: ${draft[k].relays.join(' and ')} off for ${draft[k].minutes} min.`).join(' ')]); void qc.invalidateQueries({ queryKey: ['care', id] }) },
     onError: (e) => toast.error(e.message),
   })
   const times = draft.feed.times ?? []
-  const bad = times.includes('') || WINDOWS.some(([k, , max]) => !draft[k].relays.length || !(draft[k].minutes >= 1 && draft[k].minutes <= max)) || (!!sched && (!sched.days || !sched.time))
+  const feedDays = draft.feed.days ?? 127
+  const bad = times.includes('') || (times.length > 0 && !feedDays) || WINDOWS.some(([k, , max]) => !draft[k].relays.length || !(draft[k].minutes >= 1 && draft[k].minutes <= max)) || (!!sched && (!sched.days || !sched.time))
   const submit = (e: FormEvent) => { e.preventDefault(); if (!bad && !save.isPending) save.mutate() }
   const check = 'flex min-h-11 cursor-pointer items-center gap-2 text-sm'
+  const dayPicker = (label: string, days: number, onChange: (days: number) => void) => (
+    <div role="group" aria-label={label} className="grid max-w-md grid-cols-7 gap-1">
+      {DAYS.map((d, i) => {
+        const on = !!(days >> i & 1)
+        return <button type="button" key={d} aria-pressed={on} onClick={() => onChange(days ^ (1 << i))} className={cn('min-h-11 rounded-lg text-sm font-medium', on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>{d}</button>
+      })}
+    </div>
+  )
   return (
-    <form onSubmit={submit} className="flex max-w-xl flex-col gap-4">
+    <form onSubmit={submit} className="grid gap-4 lg:grid-cols-2">
       {WINDOWS.map(([kind, title, max]) => (
         <fieldset key={kind} className="flex flex-col gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
           <legend className="float-left text-lg font-semibold">{title}</legend>
@@ -42,11 +52,12 @@ export function CareSettings({ id, care, relays, feeder }: { id: string; care: C
           </label>
           {kind === 'feed' && feeder && (
             <div className="flex flex-col gap-2">
-              <p className="text-sm font-medium">Feed automatically, every day</p>
+              <p className="text-sm font-medium">Feed automatically</p>
+              {times.length > 0 && dayPicker('Feeding days', feedDays, (days) => change('feed', { days }))}
               {times.map((v, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <Input type="time" aria-label={`Feeding time ${i + 1}`} className="h-11 w-36 font-mono" value={v} onChange={(e) => change('feed', { times: times.map((x, j) => (j === i ? e.target.value : x)) })} />
-                  <Button type="button" variant="ghost" size="lg" aria-label={`Remove feeding time ${i + 1}`} onClick={() => change('feed', { times: times.filter((_, j) => j !== i) })}>Remove</Button>
+                  <Button type="button" variant="destructive" size="lg" aria-label={`Remove feeding time ${i + 1}`} onClick={() => change('feed', { times: times.filter((_, j) => j !== i) })}>Remove</Button>
                 </div>
               ))}
               {times.length < 6 && <Button type="button" variant="outline" className="w-fit" onClick={() => change('feed', { times: [...times, ''] })}>Add a feeding time</Button>}
@@ -59,12 +70,7 @@ export function CareSettings({ id, care, relays, feeder }: { id: string; care: C
                 onChange={(e) => change(kind, { schedule: e.target.checked ? { days: 64, time: '10:00', every_weeks: 1, utc_offset_min: 0 } : null })} />Remind me on a schedule</label>
               {sched && (
                 <>
-                  <div role="group" aria-label="Days" className="flex flex-wrap gap-1">
-                    {DAYS.map((d, i) => {
-                      const on = !!(sched.days >> i & 1)
-                      return <button type="button" key={d} aria-pressed={on} onClick={() => change(kind, { schedule: { ...sched, days: sched.days ^ (1 << i) } })} className={cn('min-h-11 min-w-12 rounded-lg px-3 text-sm font-medium', on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>{d}</button>
-                    })}
-                  </div>
+                  {dayPicker('Days', sched.days, (days) => change(kind, { schedule: { ...sched, days } }))}
                   <div className="flex flex-wrap gap-3">
                     <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">Remind at
                       <Input type="time" className="h-11 w-36 font-mono text-foreground" value={sched.time} onChange={(e) => change(kind, { schedule: { ...sched, time: e.target.value } })} />
@@ -80,7 +86,7 @@ export function CareSettings({ id, care, relays, feeder }: { id: string; care: C
           )}
         </fieldset>
       ))}
-      <Button type="submit" size="lg" className="w-fit" loading={save.isPending} disabled={!dirty || bad}>Save feed and maintenance</Button>
+      <Button type="submit" size="lg" className="w-fit lg:col-span-2" loading={save.isPending} disabled={!dirty || bad}>Save feed and maintenance</Button>
     </form>
   )
 }

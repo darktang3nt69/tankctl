@@ -11,9 +11,18 @@ const REASON: Record<string, string> = {
 }
 export const reasonText = (r: string) => REASON[r] ?? r.replaceAll('_', ' ')
 
+/** Rule names in plain words. The stored name stays as it is; these match TITLES in hub/app/text.py, which the notifications use. */
+const RULE: Record<string, string> = {
+  'Cutoff tripped': 'Switched off for safety', 'Time untrusted': 'Tank clock not set', 'Config invalid': 'Settings problem',
+  'Sensor invalid': 'Sensor not working', 'Connection fault': 'Cannot connect to the tank',
+}
+export const ruleName = (name: string) => RULE[name] ?? name
+
 export type RelayKind = 'light' | 'pump' | 'air' | 'heater' | 'generic'
 export const relayKind = (name: string): RelayKind =>
   /light|lamp/.test(name) ? 'light' : /pump|filter/.test(name) ? 'pump' : /co2|air/.test(name) ? 'air' : /heat/.test(name) ? 'heater' : 'generic'
+/** Stopping these affects the animals, so ask first. */
+export const disruptive = (name: string) => ['pump', 'air', 'heater'].includes(relayKind(name))
 
 export function nextChangeText(ws: Window[] | null, sod: number, dow: number, clock: Prefs['clock'] = '24h'): string | null {
   const e = ws?.length ? nextEdge(ws, sod, dow) : null
@@ -40,8 +49,8 @@ export function describeEvent({ type, data }: { type: string; data: Record<strin
     case 'wifi_lost': return data.restarted ? out('Restarted itself after losing Wi-Fi', `Offline for ${Math.round(Number(data.down_s) / 60)} min (reason ${data.reason})`, 'warning') : out('Wi-Fi lost', data.reason ? `Reason ${data.reason}` : '', 'warning')
     case 'device_online': return out('Device came online')
     case 'boot': return out('Device started', data.fw ? `Firmware ${data.fw}` : '')
-    case 'alert_fired': return out(`Alert: ${data.rule}`, String(data.message ?? ''), 'warning')
-    case 'alert_resolved': return out(`Resolved: ${data.rule}`)
+    case 'alert_fired': return out(`Alert: ${ruleName(String(data.rule))}`, String(data.message ?? ''), 'warning')
+    case 'alert_resolved': return out(`Resolved: ${ruleName(String(data.rule))}`)
     case 'notify_failed': return out('Notification could not be sent', String(data.target ?? ''), 'warning')
     case 'address_changed': return out('Device moved to a new address', String(data.to ?? ''))
     case 'care_started': return out(data.kind === 'feed' ? 'Feeding started' : 'Maintenance started', (data.relays as string[] | undefined)?.length ? `${(data.relays as string[]).join(' and ')} off for ${data.minutes} min` : 'Nothing needed switching off')
@@ -60,8 +69,10 @@ export function describeEvent({ type, data }: { type: string; data: Record<strin
 }
 
 /** One sentence answering "is everything OK?" for the top of the overview. */
-export function verdict(tanks: TankView[], nowSec: number, unit: Prefs['unit'] = 'C'): { tone: 'ok' | 'warn' | 'bad'; text: string; to?: string } | null {
-  if (tanks.length === 0) return null
+export function verdict(all: TankView[], nowSec: number, unit: Prefs['unit'] = 'C'): { tone: 'ok' | 'warn' | 'bad'; text: string; to?: string } | null {
+  if (all.length === 0) return null
+  const tanks = all.filter((t) => !t.cached || t.alerts?.length)         // a saved tank is only known by its alerts until it is heard from
+  if (!tanks.length) return { tone: 'warn', text: 'Reconnecting to the hub…' }
   const bad = tanks.filter((t) => t.alerts?.length || connectivity(t, nowSec).tone === 'bad')
   const warn = tanks.filter((t) => !bad.includes(t) && (connectivity(t, nowSec).tone !== 'ok' || connectivity(t, nowSec).stale))
   const problems = [...bad, ...warn]
@@ -70,10 +81,13 @@ export function verdict(tanks: TankView[], nowSec: number, unit: Prefs['unit'] =
     return { tone: 'ok', text: tanks.length > 1 ? `All ${tanks.length} tanks are running normally.` : temp?.valid && temp.value != null ? `All good. ${tanks[0].name} is ${toUnit(temp.value, unit).toFixed(1)} ${unitLabel(unit)}.` : `All good. ${tanks[0].name} is running normally.` }
   }
   const anyAlert = tanks.some((t) => t.alerts?.length)
-  if (tanks.length > 1) return { tone: bad.length ? 'bad' : 'warn', text: `${problems.length} of ${tanks.length} tanks ${problems.length === 1 ? 'needs' : 'need'} attention.`, ...(anyAlert && { to: '/alerts' }) }
-  const t = tanks[0], c = connectivity(t, nowSec)
+  if (problems.length > 1) {
+    const who = problems.length <= 3 ? new Intl.ListFormat('en-GB').format(problems.map((t) => t.name)) : `${problems.length} of ${all.length} tanks`
+    return { tone: bad.length ? 'bad' : 'warn', text: `${who} need attention.`, ...(anyAlert && { to: '/alerts' }) }
+  }
+  const t = problems[0], c = connectivity(t, nowSec)
   if (t.alerts?.length) return { tone: 'bad', text: `${t.name}: ${t.alerts[0].message}`, to: '/alerts' }
-  const why = c.tone === 'ok' ? 'is showing old readings' : `is ${c.label.toLowerCase()}${c.detail ? ` (${c.detail})` : ''}`
+  const why = c.tone === 'ok' ? 'is showing old readings' : c.tone === 'pending' ? 'is still connecting' : `is ${c.label.toLowerCase()}${c.detail ? ` (${c.detail})` : ''}`
   return { tone: c.tone === 'bad' ? 'bad' : 'warn', text: `${t.name} ${why}.`, to: `/tanks/${t.id}` }
 }
 

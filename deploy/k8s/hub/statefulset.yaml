@@ -12,6 +12,9 @@ spec:
       automountServiceAccountToken: false
       imagePullSecrets: [ { name: ghcr-pull } ]   # the image is private
       terminationGracePeriodSeconds: 30
+      # Pinned: hephaestus powers itself back on after a power cut. If it is down, the hub waits for it instead of moving.
+      # It still needs thor (the only control plane) to be up before it can start again after a reboot.
+      nodeSelector: { kubernetes.io/hostname: hephaestus }
       securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: hub

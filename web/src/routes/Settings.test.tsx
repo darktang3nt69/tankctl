@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { ThemeProvider } from 'next-themes'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { SAVED } from '@/lib/live-provider'
 import { Settings } from './Settings'
 
 const api = vi.hoisted(() => ({
@@ -19,7 +20,7 @@ const api = vi.hoisted(() => ({
   backups: vi.fn(async () => ({ backups: [{ name: 'hub-20261215.db', at: 1, bytes: 2048 }, { name: 'hub-20261214.db', at: 0, bytes: 2048 }] })),
   restoreNamed: vi.fn(async () => ({ tanks: 1 })), restoreFile: vi.fn(async () => ({ tanks: 1 })),
   firmware: vi.fn(async () => ({ firmware: [] })),
-  logoutAll: vi.fn(async () => ({})), delTank: vi.fn(async () => ({})), reboot: vi.fn(async () => ({})), addTank: vi.fn(),
+  logout: vi.fn(async () => ({})), logoutAll: vi.fn(async () => ({})), delTank: vi.fn(async () => ({})), reboot: vi.fn(async () => ({})), addTank: vi.fn(),
 }))
 vi.mock('@/lib/api', () => ({ api }))
 
@@ -122,7 +123,7 @@ it('puts Backup before Restore', async () => {
 it('tells the browser the password form belongs to the signed-in user, and separates old from new', async () => {
   page('account')
   const form = within(await screen.findByRole('form', { name: 'Change password' }))
-  expect(form.getByText('Confirm it is you')).toBeInTheDocument(); expect(form.getByText('Choose a new password')).toBeInTheDocument()
+  expect(form.getByText('Confirm it is you')).toBeInTheDocument(); expect(form.getByText(/Choose a new password/)).toBeInTheDocument()
   expect(form.getByLabelText('Current password')).toHaveAttribute('autocomplete', 'current-password')
   expect(form.getByLabelText('New password')).toHaveAttribute('autocomplete', 'new-password')
 })
@@ -150,4 +151,12 @@ it('links to every section page and marks the one you are on', async () => {
   const links = within(nav).getAllByRole('link')
   expect(links.map((a) => a.getAttribute('href'))).toEqual(['/settings/display', '/settings/tanks', '/updates', '/settings/alerts', '/settings/account', '/settings/data', '/settings/about'])
   expect(within(nav).getByRole('link', { name: 'Tanks' })).toHaveAttribute('aria-current', 'page')
+})
+
+it('signs out this browser from Account, and forgets the tanks it had saved', async () => {
+  localStorage.setItem(SAVED, '{}'); localStorage.setItem('tankctl-saved:config:t1', '{}'); localStorage.setItem('tankctl-prefs', '{}')
+  page('account')
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+  await waitFor(() => expect(api.logout).toHaveBeenCalled())
+  await waitFor(() => expect(localStorage.getItem(SAVED)).toBeNull()); expect(localStorage.getItem('tankctl-saved:config:t1')).toBeNull(); expect(localStorage.getItem('tankctl-prefs')).toBe('{}'); expect(api.logoutAll).not.toHaveBeenCalled()
 })

@@ -41,7 +41,9 @@ def check(kind, c):
         times, off = c["times"], c.get("utc_offset_min", 0)
         if not (isinstance(times, list) and len(times) <= 6 and all(isinstance(t, str) and re.fullmatch(HHMM, t) for t in times)): return "give at most 6 feeding times as HH:MM"
         if type(off) is not int or not -840 <= off <= 840: return "bad time zone offset"
-        out["times"], out["utc_offset_min"] = sorted(set(times)), off
+        days = c.get("days", 127)                                              # bit0 = Monday, in the saver's time zone
+        if type(days) is not int or not 1 <= days <= 127: return "choose at least one feeding day"
+        out["times"], out["utc_offset_min"], out["days"] = sorted(set(times)), off, days
     if kind == "maintenance":
         s = c.get("schedule")
         if s is not None:
@@ -95,7 +97,7 @@ def register(app, hub, B, conn_or_404, err):
         if s := clean["maintenance"]["schedule"]:
             old = d["maintenance"].get("schedule")
             s["since"] = old["since"] if old and old["every_weeks"] == s["every_weeks"] else time.time()      # editing the time keeps which week is "on"
-        feeding = lambda f: (f.get("times", []), f.get("utc_offset_min", 0))
+        feeding = lambda f: (f.get("times", []), f.get("utc_offset_min", 0), f.get("days", 127))
         if feeding(clean["feed"]) != feeding(d["feed"]): d["feed_since"] = time.time()                           # a time set just now never fires for earlier today
         st.set_care(id, {**d, **clean}); return view(id)
 
@@ -151,6 +153,8 @@ def register(app, hub, B, conn_or_404, err):
         for hhmm in d["feed"].get("times", []):
             slot = slot_before(hhmm, d["feed"].get("utc_offset_min", 0), now)
             if marks.get(hhmm) == slot or slot < d.get("feed_since", 0): continue
+            weekday = time.gmtime(slot + d["feed"].get("utc_offset_min", 0) * 60).tm_wday
+            if not d["feed"].get("days", 127) >> weekday & 1: continue
             c = hub.conns.get(t["id"]); late = now - slot >= FEED_GRACE_S
             if not late and not (a and a["until"] > now) and not (c and c.status in ("online", "degraded")): continue      # may still come back in time
             d["fed_slots"] = marks = {**marks, hhmm: slot}; st.set_care(t["id"], d)                                      # marked before trying: never twice

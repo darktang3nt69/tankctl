@@ -2,7 +2,7 @@ import { Activity } from '@/components/Activity'
 import { WeekSummary } from '@/components/WeekSummary'
 import { PageHeader } from '@/components/PageHeader'
 import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { RangePicker, SeriesChart } from '@/components/history'
 import { fitted, Loading } from '@/components/bits'
@@ -30,9 +30,9 @@ export function History() {
   const setRange = (id: RangeId | 'custom') => setParams(id === 'custom' ? { range: id, from, to } : { range: id }, { replace: true })
   const tank = useQuery({ queryKey: ['tank', id], queryFn: () => api.state(id) })
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules }), fired = useQuery({ queryKey: ['events', id, 'alert_fired'], queryFn: () => api.events(id, 'alert_fired', 100) })
-  const q = useQuery({ queryKey: ['history', id, range, picked?.from, picked?.to], queryFn: () => (picked ? api.history(id, picked.from, picked.step, picked.to) : api.history(id, Math.floor(Date.now() / 1000) - preset.secs, preset.step)), refetchInterval: 60_000 })
+  const q = useQuery({ queryKey: ['history', id, range, picked?.from, picked?.to], queryFn: () => (picked ? api.history(id, picked.from, picked.step, picked.to) : api.history(id, Math.floor(Date.now() / 1000) - preset.secs, preset.step)), refetchInterval: 60_000, placeholderData: keepPreviousData })
   const notes = useQuery({ queryKey: ['events', id, 'note'], queryFn: () => api.events(id, 'note', 200) })
-  if (q.isPending) return <Loading />
+  if (q.isPending) return <Loading as="history" />
   if (q.error && !q.data) return <p role="alert" className="text-destructive">Could not load history: {q.error.message}</p>
   const now = Math.floor(Date.now() / 1000), lim = tempLimits(rules.data?.rules ?? [], id)
   const opt = { from: picked?.from ?? now - r.secs, to: picked?.to ?? now, step: r.step, w: 300, h: 100, notes: (notes.data?.events ?? []).map((e) => Date.parse(e.t) / 1000), marks: (fired.data?.events ?? []).map((e) => Date.parse(e.t) / 1000) }
@@ -48,7 +48,7 @@ export function History() {
       <PageHeader Icon={LineChart} title="History">{tank.data?.name ?? id}, averaged over {Math.round(r.step / 60)} minutes.</PageHeader>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <RangePicker value={range} onChange={setRange} />
-        <Button variant="outline" size="lg" disabled={!q.data.samples.length} onClick={() => download(`${id}-${iso(new Date())}.csv`, toCsv(q.data.samples, prefs.unit))}><Download aria-hidden />Download CSV</Button>
+        <Button variant="outline" size="lg" disabled={q.isPlaceholderData || !q.data.samples.length} onClick={() => download(`${id}-${iso(new Date())}.csv`, toCsv(q.data.samples, prefs.unit))}><Download aria-hidden />Download CSV</Button>
       </div>
       {custom && (
         <div className="flex flex-wrap items-end gap-3">

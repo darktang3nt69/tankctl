@@ -16,6 +16,7 @@ it('keeps the chosen range in the address, so a link or reload shows the same vi
   page('/tanks/t1/history')
   fireEvent.click(await screen.findByRole('radio', { name: '7 days' }))
   expect(screen.getByTestId('where')).toHaveTextContent('?range=7d')
+  expect(screen.getByRole('radio', { name: '7 days' })).toBeChecked()                    // still here while the new range loads: the page does not blink
 })
 it('opens on the range named in the address', async () => {
   page('/tanks/t1/history?range=30d')
