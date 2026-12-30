@@ -8,7 +8,7 @@ export function backTarget(path: string): { to: string; label: string } | null {
   return { to, label: to === '/' ? 'All tanks' : 'Back' }
 }
 
-const TITLES: [RegExp, string][] = [[/^\/$/, 'Overview'], [/^\/alerts$/, 'Alerts'], [/^\/alerts\/notifications$/, 'Notifications'], [/^\/settings(\/[^/]+)?$/, 'Settings'], [/^\/updates$/, 'Updates'], [/^\/tanks\/[^/]+$/, 'Tank'], [/^\/tanks\/[^/]+\/settings(\/[^/]+)?$/, "Tank's settings"], [/^\/tanks\/[^/]+\/history$/, 'History']]
+const TITLES: [RegExp, string][] = [[/^\/$/, 'Overview'], [/^\/alerts$/, 'Alerts'], [/^\/alerts\/notifications$/, 'Notifications'], [/^\/settings(\/[^/]+)?$/, 'Settings'], [/^\/updates$/, 'Updates'], [/^\/tanks\/[^/]+$/, 'Tank'], [/^\/tanks\/[^/]+\/settings(\/[^/]+)?$/, "Tank’s settings"], [/^\/tanks\/[^/]+\/history$/, 'History']]
 export const titleFor = (path: string) => `${TITLES.find(([re]) => re.test(path.replace(/(.)\/$/, '$1')))?.[1] ?? 'Not found'} · TankCtl`
 
 /** What counts as moving to another page. Sections of a settings page do not: its menu stays, only the section changes. */

@@ -39,7 +39,7 @@ it('keeps limits folded until Edit, and saves them for every tank', async () => 
   api.rules.mockResolvedValue({ rules: [{ ...rule(1, null), params: { min_c: 20, max_c: 30, for_s: 30 } }] })
   api.patchRule.mockResolvedValue({})
   page()
-  expect(await screen.findByText('Warning · 20–30 °C · alerts after 30 s')).toBeInTheDocument()
+  expect(await screen.findByText('Warning, 20–30 °C, alerts after 30 s')).toBeInTheDocument()
   expect(screen.queryByLabelText(/Alert above/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Edit limits for Water temperature' }))
   fireEvent.change(screen.getByLabelText(/Alert above/), { target: { value: '29' } })

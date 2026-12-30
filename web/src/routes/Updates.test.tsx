@@ -14,6 +14,6 @@ vi.mock('@/lib/live-provider', () => ({ useTanks: () => ({ data: {} }) }))
 it('lists releases with their notes and date, and past updates by tank', async () => {
   render(<QueryClientProvider client={new QueryClient()}><Updates /></QueryClientProvider>)
   expect(await screen.findByText('Fixes pump')).toBeInTheDocument()
-  expect(screen.getByText(/KB · uploaded/)).toBeInTheDocument()
+  expect(screen.getByText(/KB, uploaded/)).toBeInTheDocument()
   expect(await screen.findByText(/Living: Firmware rolled back by itself/)).toBeInTheDocument()
 })

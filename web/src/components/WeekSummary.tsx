@@ -11,7 +11,7 @@ export function WeekSummary({ id }: { id: string }) {
       <h2 id="week" className="mb-3 font-semibold">Last 7 days</h2>
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2">
         {weekTiles(week.data).map(([k, v]) => (
-          <div key={k} className="rounded-xl bg-muted/60 px-3 py-2.5"><dt className="text-sm text-muted-foreground">{k}</dt><dd className="font-mono text-xl font-semibold">{v}</dd></div>
+          <div key={k}><dt className="text-sm text-muted-foreground">{k}</dt><dd className="font-mono text-xl font-semibold">{v}</dd></div>
         ))}
       </dl>
     </section>

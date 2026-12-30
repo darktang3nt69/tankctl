@@ -41,7 +41,7 @@ export function Alerts() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Alerts" actions={<Button asChild variant="outline"><Link to="/alerts/notifications"><Settings2 aria-hidden />Notifications</Link></Button>}>What is wrong now, and what to watch.</PageHeader>
       {targets.data!.targets.length === 0 && (
-        <p className="rounded-2xl bg-warning/15 p-4 text-sm">No notifications are set up, so you will only see alerts on this page. <Link className="font-medium underline" to="/alerts/notifications">Set up notifications</Link></p>
+        <p className="rounded-2xl bg-warning/15 p-4 text-sm">No notifications are set up, so you will only see alerts on this page. <Link className="-my-3 inline-block py-3 font-medium underline" to="/alerts/notifications">Set up notifications</Link></p>
       )}
 
       <div className="grid items-start gap-6 xl:grid-cols-2">
@@ -52,7 +52,7 @@ export function Alerts() {
             <AnimatePresence initial={false}>{firing.map((a) => (
               <Folding as="li" gap={8} key={`${a.rule_id}/${a.tank_id}/${a.subject}`}><div className="flex flex-wrap items-center gap-3 rounded-lg bg-destructive/10 p-3 text-sm">
                 <AlertTriangle className="size-4 shrink-0 text-destructive" aria-hidden />
-                <Link to={`/tanks/${a.tank_id}`} className="min-w-0 flex-1 text-destructive"><strong>{tanks.data?.[a.tank_id]?.name ?? a.tank_id}: {ruleName(a.rule)}</strong> · {a.detail}</Link>
+                <Link to={`/tanks/${a.tank_id}`} className="min-w-0 flex-1 text-destructive"><strong>{tanks.data?.[a.tank_id]?.name ?? a.tank_id}: {ruleName(a.rule)}</strong>, {a.detail}</Link>
                 {a.acked ? <span className="text-muted-foreground">Acknowledged</span> : <Button variant="outline" disabled={ack.isPending} onClick={() => ack.mutate(a)}>Acknowledge</Button>}
               </div></Folding>
             ))}</AnimatePresence>

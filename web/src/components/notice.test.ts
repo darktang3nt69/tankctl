@@ -35,11 +35,11 @@ describe('settingsNotice names the setting, its new value and the tank', () => {
 describe('ruleNotice', () => {
   const r = { type: 'temp_range', name: 'Water temperature', params: { min_c: 20, max_c: 32, for_s: 30 } }
   it('limits, in the chosen unit', () => {
-    expect(ruleNotice(r, 'limits', 'Pond', 'C')).toEqual(['Limits changed: Water temperature', 'Pond: 20–32 °C · alerts after 30 s', undefined])
-    expect(ruleNotice(r, 'limits', 'Pond', 'F')[1]).toBe('Pond: 68–89.6 °F · alerts after 30 s')
+    expect(ruleNotice(r, 'limits', 'Pond', 'C')).toEqual(['Limits changed: Water temperature', 'Pond: 20–32 °C, alerts after 30 s', undefined])
+    expect(ruleNotice(r, 'limits', 'Pond', 'F')[1]).toBe('Pond: 68–89.6 °F, alerts after 30 s')
   })
   it('on says what you will be told about', () => {
-    expect(ruleNotice(r, 'on', 'Pond', 'C')).toEqual(['Alert on: Water temperature', 'Pond: you will be told if the water is too cold or too warm (20–32 °C · alerts after 30 s).', undefined])
+    expect(ruleNotice(r, 'on', 'Pond', 'C')).toEqual(['Alert on: Water temperature', 'Pond: you will be told if the water is too cold or too warm (20–32 °C, alerts after 30 s).', undefined])
   })
   it('off says what you will miss, and is marked as off', () => {
     expect(ruleNotice(r, 'off', 'Pond', 'C')).toEqual(['Alert off: Water temperature', 'Pond: no message, and no warning in the app, if the water is too cold or too warm.', 'off'])

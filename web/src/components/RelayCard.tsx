@@ -75,7 +75,7 @@ export function RelayCard({ name, relay, plan, planLoading, now, disabled, busy,
 
         <Reveal show={relay.latched} gap={16}>
           <div role="alert" className="flex gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> {relay.ceiling_s != null ? `Switched off because it ran past its ${hours(relay.ceiling_s)} auto-off time.` : 'Switched off by its safety limit.'} Check the equipment, then press Re-enable. To allow longer runs, change the auto-off under Tank's settings, Schedule.
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> {relay.ceiling_s != null ? `Switched off because it ran past its ${hours(relay.ceiling_s)} auto-off time.` : 'Switched off by its safety limit.'} Check the equipment, then press Re-enable. To allow longer runs, change the auto-off under Tank’s settings, Schedule.
           </div>
         </Reveal>
 

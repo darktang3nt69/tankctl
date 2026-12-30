@@ -19,7 +19,7 @@ export const RULE_DEFAULTS: Record<string, Record<string, number>> = {
 }
 const WAIT = { k: 'for_s', label: 'Wait before alerting (seconds)' }
 
-/** One line saying what a rule is set to, e.g. "20–30 °C · alerts after 30 s". */
+/** One line saying what a rule is set to, e.g. "20–30 °C , alerts after 30 s". */
 export function limitSummary(type: string, p: Params, unit: Prefs['unit'] = 'C'): string {
   const temp = type === 'temp_range'
   const [lo, hi] = temp ? [p.min_c, p.max_c] : [p.min, p.max]
@@ -28,7 +28,7 @@ export function limitSummary(type: string, p: Params, unit: Prefs['unit'] = 'C')
     : !temp && type !== 'tds_range' ? ''
     : lo != null && hi != null ? `${n(lo)}–${n(hi)}${u}` : lo != null ? `below ${n(lo)}${u}` : hi != null ? `above ${n(hi)}${u}` : 'no limits set'
   const wait = p.for_s ? `alerts after ${p.for_s} s` : 'alerts at once'
-  return range ? `${range} · ${wait}` : wait
+  return range ? `${range}, ${wait}` : wait
 }
 
 export function TempLimits({ type = 'temp_range', params, busy = false, unit = 'C', onSave, onChange }: { type?: string; params: Params; busy?: boolean; unit?: Prefs['unit']; onSave?: (p: Params, done: () => void) => void; onChange?: (p: Params | null, bad: boolean) => void }) {

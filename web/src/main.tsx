@@ -172,7 +172,7 @@ function Shell() {
           <Route path="/alerts/notifications" element={<Notifications />} />
           <Route path="/tanks/:id/schedule" element={<OldSchedule />} />
           <Route path="/tanks/:id/settings/:section?" element={<TankSettings />} />
-          <Route path="*" element={<p>Not found. <Link className="underline" to="/">Back to overview</Link></p>} />
+          <Route path="*" element={<p>Not found. <Link className="inline-block py-3 underline" to="/">Back to overview</Link></p>} />
         </Routes>
         </Suspense></PageError>
         </div>

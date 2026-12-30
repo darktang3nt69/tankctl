@@ -1,6 +1,6 @@
 /** One tank on the overview: what it reads, its switches and timers, and what is wrong. Each tank shows only what it has. */
 import NumberFlow from '@number-flow/react'
-import { AlertTriangle, ArrowRight, CalendarClock } from 'lucide-react'
+import { AlertTriangle, CalendarClock } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence } from 'motion/react'
 import { useEffect, useId, useState } from 'react'
@@ -72,13 +72,13 @@ export function TankTile({ t }: { t: TankView }) {
         {!!config.data?.intent?.doc.feeder && <CareBar id={t.id} disabled={c.stale} compact />}
         <Equipment t={t} timed={(name) => windows(name).length > 0} under={(name) => (clock && windows(name).length > 0 ? <DayBar windows={windows(name)} sod={clock.sod} dow={clock.dow} clock={prefs.clock} /> : null)} />
         {names.length > 0 && !config.isPending && (
-          <Link to={`/tanks/${t.id}/settings/schedule`} aria-label={`${timed ? 'Change' : 'Set'} times for ${t.name}`} className="flex min-h-9 w-fit items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground outline-none press hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60">
+          <Link to={`/tanks/${t.id}/settings/schedule`} aria-label={`${timed ? 'Change' : 'Set'} times for ${t.name}`} className="flex min-h-11 w-fit items-center gap-1.5 sm:min-h-9 rounded-md text-sm font-medium text-muted-foreground outline-none press hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60">
             <CalendarClock className="size-4" aria-hidden />{timed ? 'Change times' : 'No timers yet. Set times'}
           </Link>
         )}
         <div className="mt-auto flex items-center justify-between gap-3 text-xs text-muted-foreground">
-          <span>{t.last_seen == null ? 'Never heard from' : `Updated ${ago(now - t.last_seen)}`}{t.state?.net?.rssi != null && !c.stale && ` · Wi-Fi ${t.state.net.rssi} dBm`}</span>
-          <Link to={`/tanks/${t.id}`} aria-label={`Open ${t.name}`} className="press group/open flex min-h-9 items-center gap-1 rounded-md px-1 text-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/60">Open<ArrowRight className="size-4 transition-[translate] duration-150 ease-out group-hover/open:translate-x-0.5" aria-hidden /></Link>
+          <span>{t.last_seen == null ? 'Never heard from' : `Updated ${ago(now - t.last_seen)}`}{t.state?.net?.rssi != null && !c.stale && `, Wi-Fi ${t.state.net.rssi} dBm`}</span>
+          <Link to={`/tanks/${t.id}`} aria-label={`Open ${t.name}`} className="press flex min-h-11 min-w-11 items-center justify-end rounded-md px-1 hover:underline sm:min-h-9 text-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/60">Open</Link>
         </div>
       </div>
     </article>

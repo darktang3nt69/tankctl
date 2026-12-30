@@ -314,7 +314,7 @@ export function RestoreCard() {
       <div><h3 className="font-medium">Restore</h3><p className="text-sm text-muted-foreground">Put everything back as it was in a backup: tanks, alert rules, notification addresses, settings, history and the password.</p></div>
       {files.length > 0 && (
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground">From the hub's own backups
+          <label className="flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground">From the hub’s own backups
             <select className={cn(SELECT, 'max-w-full text-foreground')} value={chosen?.name ?? ''} onChange={(e) => setPick(e.target.value)}>{files.map((f) => <option key={f.name} value={f.name}>{backupLabel(f, clock)}</option>)}</select>
           </label>
           <Button variant="outline" size="lg" disabled={!chosen || go.isPending} onClick={() => chosen && setAsk({ what: backupLabel(chosen, clock), run: () => api.restoreNamed(chosen.name) })}>Restore this one</Button>

@@ -31,10 +31,10 @@ beforeEach(() => {
 
 it('names the tank, and only marks what is this tank\u2019s own', async () => {
   page()
-  expect(await screen.findByRole('heading', { level: 1, name: "Pond's settings" })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { level: 1, name: "Pond’s settings" })).toBeInTheDocument()
   for (const t of ['Water temperature', 'Quiet hours', 'Remind again', 'Send alerts to', 'Pause alerts', 'Keep readings']) await row(t)
   expect(screen.queryByText('Custom')).not.toBeInTheDocument(); expect(screen.queryByText('Global')).not.toBeInTheDocument()
-  expect((await row('Water temperature')).getByText('20–30 °C · alerts after 30 s')).toBeInTheDocument()
+  expect((await row('Water temperature')).getByText('20–30 °C, alerts after 30 s')).toBeInTheDocument()
 })
 
 it('keeps the page short: limit editors open on demand, and Save shows only after a change', async () => {

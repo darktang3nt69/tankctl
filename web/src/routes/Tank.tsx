@@ -51,7 +51,7 @@ export function Tank() {
 
   if (tanks.isPending) return <Loading as="tank" />
   if (tanks.isError && !t) return <p role="alert" className="text-destructive">Could not load this tank.</p>
-  if (!t) return <p>Unknown tank. <Link className="underline" to="/">Back to overview</Link></p>
+  if (!t) return <p>Unknown tank. <Link className="inline-block py-3 underline" to="/">Back to overview</Link></p>
   const c = connectivity(t, Date.now() / 1000)
   const usable = t.status === 'online' || t.status === 'degraded'
   const plan = (relay: string): RelayPlan | null => {                    // null: not known (yet), so the card must not claim anything
@@ -61,7 +61,7 @@ export function Tank() {
   const now = () => (t.state?.time.trusted ? tankNow(t.state.time.local, Date.now()) : null)
   const relays = Object.entries(t.state?.relays ?? {}), sensors = t.state?.sensors
   const fed = events.data?.events.find((e) => e.type === 'fed')
-  const note = [c.detail ?? c.reasons.join(' · '), c.stale && !t.cached && 'readings may be out of date'].filter(Boolean).join(' · ')
+  const note = [c.detail ?? c.reasons.join(', '), c.stale && !t.cached && 'readings may be out of date'].filter(Boolean).join(', ')
   return (
     <div className="flex flex-col gap-6">
       <Water relays={t.state?.relays} still={!usable} photo={photoUrl(t)} className="rounded-2xl p-5 pb-12 shadow-surface sm:p-7 sm:pb-14">
@@ -71,7 +71,7 @@ export function Tank() {
           {t.config && <span className={cn('rounded-full bg-card px-2.5 py-1 text-sm', t.config.phase === 'rejected' ? 'text-destructive' : 'text-muted-foreground')}>{t.config.phase === 'rejected' ? 'The tank refused the settings' : t.config.phase === 'pending' ? 'Settings waiting to be sent' : 'Settings saved on the tank'}</span>}
           <div className="flex w-full flex-wrap gap-2 text-foreground sm:ml-auto sm:w-auto *:bg-card! *:shadow-md">
             <Button asChild variant="outline"><Link to={`/tanks/${id}/history`}><LineChart aria-hidden />History</Link></Button>
-            <Button asChild variant="outline"><Link to={`/tanks/${id}/settings`}><Settings2 aria-hidden />Tank's settings</Link></Button>
+            <Button asChild variant="outline"><Link to={`/tanks/${id}/settings`}><Settings2 aria-hidden />Tank’s settings</Link></Button>
             {config.data && !config.data.intent && <Button asChild variant="outline"><Link to={`/tanks/${id}/settings/schedule`}><CalendarClock aria-hidden />Set up this tank</Link></Button>}
           </div>
         </div>
@@ -83,10 +83,10 @@ export function Tank() {
       ))}
       {t.drift === 'device_ahead' && (
         <div role="alert" className="flex flex-col gap-3 rounded-2xl bg-warning/15 p-4 text-sm">
-          <p className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />The settings on the tank are not the ones saved in this app (tank revision {config.data?.device_rev}). This happens when the board was set up or changed from somewhere else. Nothing changes until you choose: keep what the tank is running now, or send this app's settings to it.</p>
+          <p className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />The settings on the tank are not the ones saved in this app (tank revision {config.data?.device_rev}). This happens when the board was set up or changed from somewhere else. Nothing changes until you choose: keep what the tank is running now, or send this app’s settings to it.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" disabled={resolve.isPending} onClick={() => resolve.mutate('adopt')}>Keep what the tank has</Button>
-            <Button variant="destructive" disabled={resolve.isPending} onClick={() => setConfirming(true)}>Send the app's settings</Button>
+            <Button variant="destructive" disabled={resolve.isPending} onClick={() => setConfirming(true)}>Send the app’s settings</Button>
           </div>
         </div>
       )}
@@ -137,7 +137,7 @@ export function Tank() {
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Replace the device's settings?</DialogTitle><DialogDescription>Changes made directly on the device will be replaced with the hub version.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Replace the device’s settings?</DialogTitle><DialogDescription>Changes made directly on the device will be replaced with the hub version.</DialogDescription></DialogHeader>
           <div className="flex flex-wrap justify-end gap-2">
             <Button size="lg" variant="outline" onClick={() => setConfirming(false)}>Cancel</Button>
             <Button size="lg" variant="destructive" disabled={resolve.isPending} onClick={() => resolve.mutate('overwrite')}>Yes, replace them</Button>

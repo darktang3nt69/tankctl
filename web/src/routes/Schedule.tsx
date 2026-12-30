@@ -35,7 +35,7 @@ export function Schedule({ part }: { part: 'schedule' | 'pins' | 'care' }) {
   const error = save.error as ApiError | null
   return (
     <div className="flex flex-col gap-4">
-      {intent && part === 'schedule' && <p className="text-sm text-muted-foreground">Times are in the tank's time zone, {tzLabel(intent.doc.device.tz)}.</p>}
+      {intent && part === 'schedule' && <p className="text-sm text-muted-foreground">Times are in the tank’s time zone, {tzLabel(intent.doc.device.tz)}.</p>}
       {intent && part === 'pins' && <p role="note" className="rounded-lg bg-warning/15 p-3 text-sm text-warning">Power the tank off before moving a wire, and use Test to check each one afterwards.</p>}
       {error && (
         <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">

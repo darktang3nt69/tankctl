@@ -23,7 +23,7 @@ function Ask({ p }: { p: Pending }) {
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl bg-primary/10 p-4 ring-1 ring-primary/40">
       <div>
         <p className="text-sm font-semibold">New tank waiting: <span className="font-mono">{p.id}</span></p>
-        <p className="font-mono text-xs text-muted-foreground">{p.address} · {p.mac || 'no MAC'}{p.fw && ` · firmware ${p.fw}`}</p>
+        <p className="font-mono text-xs text-muted-foreground">{p.address}, {p.mac || 'no MAC'}{p.fw && `, firmware ${p.fw}`}</p>
         {p.replaces && <p className="mt-1 text-sm text-warning">A tank called {p.id} already exists. Accept only if you reset or replaced that device: it takes over the existing tank.</p>}
       </div>
       <div className="flex flex-wrap items-end gap-2">

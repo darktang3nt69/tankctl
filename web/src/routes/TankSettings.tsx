@@ -26,7 +26,7 @@ import { Schedule } from './Schedule'
 
 const SECTIONS = [
   ['alerts', 'Alerts', "Alerts and notifications for this tank. Anything set here applies to this tank only; the rest follows the global setting."],
-  ['schedule', 'Schedule', "When this tank's devices switch on and off. Saved to the tank itself."],
+  ['schedule', 'Schedule', "When this tank’s devices switch on and off. Saved to the tank itself."],
   ['care', 'Care', 'What is switched off while feeding or cleaning, how long, and automatic feeding times. Saved on the hub.'],
   ['pins', 'Pins', 'Which pin each device is wired to. Saved to the tank itself.'],
 ] as const
@@ -50,12 +50,12 @@ export function TankSettings() {
   const summary: Record<string, string | undefined> = {
     alerts: changed == null ? undefined : changed ? `${changed} changed` : 'Nothing changed',
     schedule: doc?.relays.map((r) => { const w = r.schedule?.windows?.[0]; return w ? `${cap(r.name)} ${w.on}–${w.off}` : `${cap(r.name)} always ${r.default_state}` }).join(', '),
-    care: care.data && `${care.data.feed.times?.length ? `Feeds at ${care.data.feed.times.join(', ')}${onDays(care.data.feed.days)}` : 'No automatic feeding'}${care.data.maintenance.schedule ? ' · Maintenance reminders' : ''}`,
+    care: care.data && `${care.data.feed.times?.length ? `Feeds at ${care.data.feed.times.join(', ')}${onDays(care.data.feed.days)}` : 'No automatic feeding'}${care.data.maintenance.schedule ? ', Maintenance reminders' : ''}`,
     pins: doc && `GPIO ${[...doc.relays.map((r) => r.gpio), ...(doc.sensors ?? []).map((x) => x.gpio), ...(doc.feeder ? [doc.feeder.gpio] : [])].join(', ')}`,
   }
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={`${t?.name ?? id}'s settings`} actions={t && <StatusBadge conn={connectivity(t, Date.now() / 1000)} />}>{about}</PageHeader>
+      <PageHeader title={`${t?.name ?? id}’s settings`} actions={t && <StatusBadge conn={connectivity(t, Date.now() / 1000)} />}>{about}</PageHeader>
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-10">
         <m.nav layoutScroll aria-label="Sections" className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
           {SECTIONS.map(([key, name]) => (
@@ -92,7 +92,7 @@ function Overrides({ id }: { id: string }) {
   const ruleCall = useMutation({ mutationFn: ({ run }: { run: () => Promise<unknown>; notice: Notice }) => run(), onSuccess: (_d, { notice }) => say(notice), onSettled: refresh, onError: fail })
 
   if (view.isPending || rules.isPending || targets.isPending) return <Loading as="section" />
-  if (view.error || rules.error || targets.error) return <p role="alert" className="text-destructive">Could not load this tank's settings: {(view.error ?? rules.error ?? targets.error)!.message}</p>
+  if (view.error || rules.error || targets.error) return <p role="alert" className="text-destructive">Could not load this tank’s settings: {(view.error ?? rules.error ?? targets.error)!.message}</p>
   const v = view.data as TankSettingsView
   const mine = (type: string) => rules.data!.rules.find((r) => r.tank_id === id && r.type === type)
   const globals = usefulRules(rules.data!.rules.filter((r) => r.tank_id === null), Object.values(tanks.data ?? {}))
@@ -141,7 +141,7 @@ function Overrides({ id }: { id: string }) {
         </ul>
       </section>
       </div>
-      <p className="text-sm text-muted-foreground">The tank's own safety limits are not set here. They live on the board and always apply.</p>
+      <p className="text-sm text-muted-foreground">The tank’s own safety limits are not set here. They live on the board and always apply.</p>
     </div>
   )
 }
@@ -175,9 +175,9 @@ function Where({ chosen, targets, busy, custom, onReset, onSave }: Common & { ch
   return (
     <Row title="Send alerts to" summary={none ? 'No destinations are set up yet.' : undefined} custom={custom} busy={busy} onReset={onReset}
       aside={none
-        ? <Link className="text-sm font-medium text-primary hover:underline" to="/alerts/notifications">Set up notifications</Link>
+        ? <Link className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-0" to="/alerts/notifications">Set up notifications</Link>
         : <fieldset className="flex gap-4 text-sm">
-            <legend className="sr-only">Where this tank's alerts go</legend>
+            <legend className="sr-only">Where this tank’s alerts go</legend>
             {[false, true].map((o) => <label key={String(o)} className="flex min-h-9 cursor-pointer items-center gap-2"><input type="radio" name="where" className="size-4 accent-primary" checked={only === o} onChange={() => setOnly(o)} />{o ? 'Only these' : 'All destinations'}</label>)}
           </fieldset>}>
       {!none && (only || dirty) && (
@@ -188,7 +188,7 @@ function Where({ chosen, targets, busy, custom, onReset, onSave }: Common & { ch
             </label>
           ))}
           {dirty && <Button type="submit" disabled={busy}>Save</Button>}
-          {only && ids.length === 0 && <p role="alert" className="basis-full text-sm text-warning">Nothing is chosen, so no one will be told about this tank's alerts. They still show in the app.</p>}
+          {only && ids.length === 0 && <p role="alert" className="basis-full text-sm text-warning">Nothing is chosen, so no one will be told about this tank’s alerts. They still show in the app.</p>}
         </form>
       )}
     </Row>

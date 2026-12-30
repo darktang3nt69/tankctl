@@ -96,7 +96,7 @@ it('keeps display choices in this browser', async () => {
 
 it('restores a chosen backup only after a clear warning', async () => {
   page('data')
-  fireEvent.change(await screen.findByLabelText("From the hub's own backups"), { target: { value: 'hub-20261214.db' } })
+  fireEvent.change(await screen.findByLabelText("From the hub’s own backups"), { target: { value: 'hub-20261214.db' } })
   fireEvent.click(screen.getByRole('button', { name: 'Restore this one' }))
   expect(api.restoreNamed).not.toHaveBeenCalled()
   expect(await screen.findByText(/saved first as/)).toBeInTheDocument()

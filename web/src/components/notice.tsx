@@ -41,7 +41,7 @@ export function settingsNotice(b: Record<string, unknown>, who: string, clock: P
 const WATCHES: Record<string, string> = {
   device_offline: 'the tank stops answering', connection_fault: 'the tank refuses the hub or another device answers in its place',
   temp_range: 'the water is too cold or too warm', tds_range: 'the water reading leaves its limits', sensor_invalid: 'a sensor stops giving readings',
-  cutoff_tripped: 'something is switched off for safety', time_untrusted: "the tank's clock is not set", config_invalid: 'the tank cannot use its settings', wifi_weak: 'the Wi-Fi signal is weak',
+  cutoff_tripped: 'something is switched off for safety', time_untrusted: "the tank’s clock is not set", config_invalid: 'the tank cannot use its settings', wifi_weak: 'the Wi-Fi signal is weak',
 }
 export const watches = (type: string) => WATCHES[type] ?? 'this happens'
 

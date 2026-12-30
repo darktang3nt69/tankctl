@@ -29,7 +29,7 @@ export function Equipment({ t, under, timed }: { t: TankView; under?: (relay: st
         {relays.map(([name, r]) => {
           const Icon = RELAY_ICON[relayKind(name)], busy = !!t.pending?.[name], back = timed && !timed(name) ? 'back to normal' : 'back to schedule'
           return (
-            <li key={name} className="flex flex-wrap items-center gap-x-2.5 rounded-lg bg-muted/60 px-2.5">
+            <li key={name} className="flex flex-wrap items-center gap-x-2.5 rounded-lg">
               <span className={cn('grid size-7 shrink-0 place-items-center rounded-lg transition-colors', r.on ? 'bg-primary/15 text-primary' : 'bg-background text-muted-foreground')}><Icon className="size-4" aria-hidden /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{cap(name)}</p>

@@ -38,7 +38,7 @@ export function SeriesChart({ title, unit, model, secs = 86_400, limitLabels = [
       <h2 className="text-lg font-semibold">{title}</h2>
       {!model ? <p className="text-sm text-muted-foreground">No readings in this period yet.</p> : (
         <>
-          <p role="status" className="min-h-6 font-mono text-sm">{at ? <>{whenLabel(at.ts, secs, undefined, clock)} <span className="text-muted-foreground">·</span> <strong>{f(at.v)}</strong></> : <span className="font-sans text-muted-foreground">Point at the chart for exact values</span>}</p>
+          <p role="status" className="min-h-6 text-sm">{at ? <>{whenLabel(at.ts, secs, undefined, clock)} <span className="sr-only">: </span><span className="inline-block w-2" /><strong>{f(at.v)}</strong></> : <span className="font-sans text-muted-foreground">Point at the chart for exact values</span>}</p>
           <div role="group" tabIndex={0} aria-label={`${title} chart. Use the left and right arrow keys to read values.`} onKeyDown={key} onBlur={() => setIdx(null)}
             className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
             <div className="flex flex-col justify-between py-0.5 text-right font-mono text-xs text-muted-foreground" aria-hidden><span>{model.top.toFixed(1)}</span><span>{model.bottom.toFixed(1)}</span></div>
@@ -66,7 +66,7 @@ export function SeriesChart({ title, unit, model, secs = 86_400, limitLabels = [
           </div>
           {(model.lines.length > 0 || model.marks.length > 0 || model.notes.length > 0) && (
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              {model.lines.length > 0 && <span><span aria-hidden className="mr-1 inline-block w-4 border-t border-dashed border-warning align-middle" />{limitLabels.join(' · ')}</span>}
+              {model.lines.length > 0 && <span><span aria-hidden className="mr-1 inline-block w-4 border-t border-dashed border-warning align-middle" />{limitLabels.join(', ')}</span>}
               {model.marks.length > 0 && <span><span aria-hidden className="mr-1 inline-block h-3 border-l border-dashed border-destructive align-middle" />{model.marks.length} alert{model.marks.length === 1 ? '' : 's'} started in this period</span>}
               {model.notes.length > 0 && <span><span aria-hidden className="mr-1 inline-block h-3 border-l-2 border-success align-middle" />{model.notes.length} note{model.notes.length === 1 ? '' : 's'}</span>}
             </p>
