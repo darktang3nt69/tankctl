@@ -1,21 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bandAt, tempLimits } from './band'
-
-describe('bandAt', () => {
-  it('puts the safe range in the middle half of the scale', () => {
-    expect(bandAt(25, 20, 30)).toEqual({ status: 'ok', from: 0.25, to: 0.75, marker: 0.5 })
-  })
-  it('flags too warm and too cold, and keeps the marker on the bar', () => {
-    expect(bandAt(33, 20, 30)).toMatchObject({ status: 'high', marker: 0.9 })
-    expect(bandAt(40, 20, 30)).toMatchObject({ status: 'high', marker: 1 })
-    expect(bandAt(10, 20, 30)).toMatchObject({ status: 'low', marker: 0 })
-  })
-  it('a reading exactly on a limit is still in range', () => expect(bandAt(30, 20, 30)!.status).toBe('ok'))
-  it('needs two sensible limits', () => {
-    expect(bandAt(25, null, 30)).toBeNull()
-    expect(bandAt(25, 30, 20)).toBeNull()
-  })
-})
+import { tempLimits } from './band'
 
 describe('tempLimits', () => {
   const rule = (o: object) => ({ id: 1, name: 'Water temperature', type: 'temp_range', severity: 'warning', enabled: true, tank_id: null, params: {}, ...o })

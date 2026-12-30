@@ -51,8 +51,8 @@ export function ThemeToggle() {
 const Block = ({ className }: { className: string }) => <div className={cn('rounded-2xl bg-muted', className)} />
 const some = (n: number, className: string) => Array.from({ length: n }, (_, i) => <Block key={i} className={className} />)
 const SHAPES = {
-  overview: <><Block className="h-14 w-2/3" /><Block className="h-14" /><div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">{some(3, 'h-96')}</div></>,
-  tank: <><Block className="h-44 sm:h-36" /><Block className="h-36 md:h-24" /><div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]"><div className="grid gap-4 sm:grid-cols-2">{some(2, 'h-16')}{some(2, 'h-72')}</div><Block className="h-96" /></div></>,
+  overview: <><Block className="h-14 w-2/3" /><Block className="h-14" /><div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">{some(3, 'h-[32rem]')}</div></>,
+  tank: <><Block className="h-44 sm:h-36" /><div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]"><div className="grid gap-4 sm:grid-cols-2"><Block className="h-56 sm:col-span-2" />{some(2, 'h-16')}{some(2, 'h-72')}</div><Block className="h-96" /></div></>,
   alerts: <><Block className="h-14 w-2/3" /><div className="grid items-start gap-6 xl:grid-cols-2"><Block className="h-24" /><Block className="h-[32rem]" /></div></>,
   settings: <><Block className="h-14 w-2/3" /><Block className="h-12" /><Block className="h-80 max-w-3xl" /></>,
   history: <><Block className="h-14 w-2/3" /><Block className="h-12" /><Block className="h-80" /></>,

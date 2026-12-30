@@ -2,7 +2,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { useQuery } from '@tanstack/react-query'
 import { Fragment } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { BellRing, Database, Info, KeyRound, Monitor, Server, Settings2 } from 'lucide-react'
+import { BellRing, Database, Info, KeyRound, Monitor, Server } from 'lucide-react'
 import * as m from 'motion/react-m'
 import { Pill } from '@/components/motion'
 import { Loading } from '@/components/bits'
@@ -24,7 +24,7 @@ export function Settings() {
   if (s.error && !s.data) return <p role="alert" className="text-destructive">Could not load settings: {s.error.message}</p>
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader Icon={Settings2} title="Settings">Your account, your tanks, and how the hub behaves.</PageHeader>
+      <PageHeader title="Settings">Your account, your tanks, and how the hub behaves.</PageHeader>
       <m.nav layoutScroll aria-label="Sections" className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 py-2">
         {SECTIONS.map(([key, name]) => (
           <Fragment key={key}>

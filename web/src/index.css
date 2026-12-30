@@ -12,7 +12,7 @@
 [data-sonner-toast][data-styled].notice-off [data-icon], [data-sonner-toast][data-styled].notice-off [data-title] { color: var(--muted-foreground); }
 [data-sonner-toast][data-type="success"] [data-icon] { color: var(--primary); }
 /* pop-ups sit bottom right: above the phone tab bar, and above a page's Save bar */
-:root { --toast-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+:root { --toast-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 @media (min-width: 64rem) { :root { --toast-bottom: 1.5rem; } }
 :root:has([data-savebar]) { --toast-bottom: calc(9.5rem + env(safe-area-inset-bottom)); }
 @media (min-width: 64rem) { :root:has([data-savebar]) { --toast-bottom: 6rem; } }
@@ -31,7 +31,7 @@
   --sidebar-bg: #ffffff;
   --border: #dbe4e8; --input: #7b8e98; --ring: #0b6e65;
   --radius: 0.625rem;
-  --shadow-card: 0 1px 2px rgb(10 15 20 / 6%), 0 10px 24px -16px rgb(10 15 20 / 18%);
+  --shadow-card: 0 1px 3px rgb(10 15 20 / 9%);
   --glow: rgb(11 110 101 / 5%);
 }
 .dark {
@@ -47,7 +47,7 @@
   --chart: #55b8e8;
   --sidebar-bg: #101820;
   --border: #22313c; --input: #647d8e; --ring: #9ae6d3;
-  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 3%), 0 14px 30px -20px rgb(0 0 0 / 70%);
+  --shadow-card: none;
   --glow: rgb(54 214 195 / 6%);
 }
 
@@ -68,7 +68,7 @@
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
+  --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px); --radius-2xl: 1.25rem;
 }
 
 @layer base {
@@ -155,4 +155,8 @@
   html:not(.calm) details::details-content { height: 0; overflow: clip; overflow-clip-margin: 4px; transition: height 0.25s cubic-bezier(0.23, 1, 0.32, 1), content-visibility 0.25s allow-discrete; }
   html:not(.calm) details[open]::details-content { height: auto; }
 }
+/* Feed rises out of the phone's tab bar, except where a Save bar sits right above it */
+.feed-raised { margin-top: -1.25rem; transition: margin-top 0.15s; }
+:root:has([data-savebar]) .feed-raised { margin-top: 0.25rem; height: 1.75rem; width: 1.75rem; }
+:root:has([data-savebar]) .feed-raised svg { width: 1.1rem; height: 1.1rem; }
 .sway { animation: sway 1.8s ease-in-out infinite; }

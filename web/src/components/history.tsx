@@ -34,7 +34,7 @@ export function SeriesChart({ title, unit, model, secs = 86_400, limitLabels = [
     setIdx(p ? pts.indexOf(p) : null)
   }
   return (
-    <section className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-surface ring-1 ring-foreground/10" aria-label={title}>
+    <section className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-surface" aria-label={title}>
       <h2 className="text-lg font-semibold">{title}</h2>
       {!model ? <p className="text-sm text-muted-foreground">No readings in this period yet.</p> : (
         <>

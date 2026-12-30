@@ -4,6 +4,7 @@ import { ThemeProvider, useTheme } from 'next-themes'
 import { lazy, StrictMode, Suspense, useEffect, useRef, useState, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { FeedTab } from '@/components/FeedTab'
 import { Motion, Pill } from '@/components/motion'
 import { PageError } from '@/components/PageError'
 import { PendingTanks } from '@/components/PendingTanks'
@@ -95,20 +96,26 @@ function Where() {
   )
 }
 
-/** Phones and tablets: the four places people go, within reach of a thumb. */
+/** Phones and tablets: the places people go, within reach of a thumb, with Feed in the middle once there is a tank. */
 function TabBar() {
   const { pathname } = useLocation()
   const firing = useFiring()
   const tanks = Object.values(useTanks().data ?? {})
   const on = (to: string) => pathname === to || (to === '/settings' && pathname.startsWith('/settings/'))
-  const tabs: [string, string, typeof Bell][] = [['/', 'Overview', Fish], ...(tanks.length === 1 ? [[`/tanks/${tanks[0].id}`, tanks[0].name, Waves] as [string, string, typeof Bell]] : []), ['/alerts', 'Alerts', Bell], ['/settings', 'Settings', Gear]]
+  type Tab = [string, string, typeof Bell]
+  const alerts: Tab = ['/alerts', 'Alerts', Bell]
+  const left: Tab[] = [['/', 'Overview', Fish], ...(tanks.length === 1 ? [[`/tanks/${tanks[0].id}`, tanks[0].name, Waves] as Tab] : [alerts])]
+  const right: Tab[] = [...(tanks.length === 1 ? [alerts] : tanks.length ? [['/updates', 'Updates', Cpu] as Tab] : []), ['/settings', 'Settings', Gear]]
+  const tab = ([to, label, Icon]: Tab) => (
+    <Link key={to} to={to} aria-current={on(to) ? 'page' : undefined} className={cn('flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium outline-none press focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:ring-inset', on(to) ? 'text-primary' : 'text-muted-foreground')}>
+      <span className="relative isolate grid h-7 w-14 place-items-center">{on(to) && <Pill group="tabs" className="rounded-full bg-primary/15" />}<Icon className="size-5" aria-hidden />{to === '/alerts' && <Count n={firing} className="absolute -top-1 left-7" />}</span><span className="max-w-full truncate">{label}</span>
+    </Link>
+  )
   return (
-    <m.nav layoutScroll aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
-      {tabs.map(([to, label, Icon]) => (
-        <Link key={to} to={to} aria-current={on(to) ? 'page' : undefined} className={cn('flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium outline-none press focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:ring-inset', on(to) ? 'text-primary' : 'text-muted-foreground')}>
-          <span className="relative isolate grid h-7 w-14 place-items-center">{on(to) && <Pill group="tabs" className="rounded-full bg-primary/15" />}<Icon className="size-5" aria-hidden />{to === '/alerts' && <Count n={firing} className="absolute -top-1 left-7" />}</span><span className="max-w-full truncate">{label}</span>
-        </Link>
-      ))}
+    <m.nav layoutScroll aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-30 flex bg-sidebar pb-[env(safe-area-inset-bottom)] lg:hidden">
+      {left.map(tab)}
+      {tanks.length > 0 && <FeedTab tanks={tanks} />}
+      {right.map(tab)}
     </m.nav>
   )
 }
