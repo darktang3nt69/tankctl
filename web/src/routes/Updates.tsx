@@ -1,4 +1,3 @@
-import { Cpu } from 'lucide-react'
 /** Firmware in one place: what each tank runs, the releases uploaded, and what happened to past updates. */
 import { PageHeader } from '@/components/PageHeader'
 import { useQuery } from '@tanstack/react-query'
@@ -12,13 +11,13 @@ export function Updates() {
   const rows = history.data?.history ?? []
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader Icon={Cpu} title="Updates">Tank firmware: what is installed, what you have uploaded, and what changed when.</PageHeader>
+      <PageHeader title="Updates">Tank firmware: what is installed, what you have uploaded, and what changed when.</PageHeader>
       <div className="grid items-start gap-6 xl:grid-cols-2">
       <FirmwareCard />
       <section aria-labelledby="ota-history">
         <h2 id="ota-history" className="mb-3 text-lg font-semibold">Update history</h2>
         {rows.length ? (
-          <ol className="divide-y rounded-2xl bg-card ring-1 ring-foreground/10">
+          <ol className="divide-y rounded-2xl bg-card shadow-surface">
             {rows.map((e) => {
               const d = describeEvent(e)
               return (

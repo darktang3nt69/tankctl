@@ -1,6 +1,5 @@
 import { onDays } from '@/lib/schedule'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Settings2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -56,7 +55,7 @@ export function TankSettings() {
   }
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader Icon={Settings2} title={`${t?.name ?? id}'s settings`} actions={t && <StatusBadge conn={connectivity(t, Date.now() / 1000)} />}>{about}</PageHeader>
+      <PageHeader title={`${t?.name ?? id}'s settings`} actions={t && <StatusBadge conn={connectivity(t, Date.now() / 1000)} />}>{about}</PageHeader>
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-10">
         <m.nav layoutScroll aria-label="Sections" className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
           {SECTIONS.map(([key, name]) => (

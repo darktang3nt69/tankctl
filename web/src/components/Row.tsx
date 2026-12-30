@@ -10,7 +10,7 @@ import type { Prefs } from '@/lib/prefs'
 import { ruleName } from '@/lib/present'
 import { cn } from '@/lib/utils'
 
-export const LIST = 'divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10'
+export const LIST = 'divide-y overflow-hidden rounded-2xl bg-card shadow-surface'
 
 /** One line of a list: title (and a summary), this tank's own mark with a way back to global, and an optional control on the right. */
 export function Row({ title, summary, off, custom, onReset, busy, aside, children }: { title: string; summary?: string; off?: boolean; custom?: boolean; onReset?: () => void; busy?: boolean; aside?: ReactNode; children?: ReactNode }) {

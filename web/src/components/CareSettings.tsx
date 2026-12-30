@@ -38,7 +38,7 @@ export function CareSettings({ id, care, relays, feeder }: { id: string; care: C
   return (
     <form onSubmit={submit} className="grid gap-4 lg:grid-cols-2">
       {WINDOWS.map(([kind, title, max]) => (
-        <fieldset key={kind} className="flex flex-col gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+        <fieldset key={kind} className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-surface">
           <legend className="float-left text-lg font-semibold">{title}</legend>
           <div className="clear-left flex flex-wrap items-center gap-x-5 gap-y-1">
             <span className="text-sm text-muted-foreground">Switch off</span>

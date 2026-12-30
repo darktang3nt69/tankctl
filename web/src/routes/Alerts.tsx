@@ -2,7 +2,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
-import { AlertTriangle, BellRing, CheckCircle2, Settings2, Bell } from 'lucide-react'
+import { AlertTriangle, BellRing, CheckCircle2, Settings2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { EVERY, ruleNotice, say } from '@/components/notice'
@@ -39,7 +39,7 @@ export function Alerts() {
   const firing = active.data!.active.filter((a) => a.state === 'firing')
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader Icon={Bell} title="Alerts" actions={<Button asChild variant="outline"><Link to="/alerts/notifications"><Settings2 aria-hidden />Notifications</Link></Button>}>What is wrong now, and what to watch.</PageHeader>
+      <PageHeader title="Alerts" actions={<Button asChild variant="outline"><Link to="/alerts/notifications"><Settings2 aria-hidden />Notifications</Link></Button>}>What is wrong now, and what to watch.</PageHeader>
       {targets.data!.targets.length === 0 && (
         <p className="rounded-2xl bg-warning/15 p-4 text-sm">No notifications are set up, so you will only see alerts on this page. <Link className="font-medium underline" to="/alerts/notifications">Set up notifications</Link></p>
       )}

@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { TankTile } from './TankTile'
 import type { TankView } from '@/lib/status'
 
-const api = vi.hoisted(() => ({ config: vi.fn(async (id: string) => ({ intent: { doc: { relays: id === 'a' ? [{ name: 'light', schedule: { windows: [{ on: '09:00', off: '21:00', days: 127 }] } }] : [{ name: 'light', schedule: null }], feeder: id === 'c' ? { gpio: 25 } : undefined } } })), override: vi.fn(async () => ({})), cancel: vi.fn(async () => ({})), care: vi.fn(async () => ({ feed: { relays: ['pump'], minutes: 10 }, maintenance: { relays: ['pump'], minutes: 60, schedule: null }, active: null })), startCare: vi.fn(async () => ({})), stopCare: vi.fn(async () => ({})) }))
+const api = vi.hoisted(() => ({ rules: vi.fn(async () => ({ rules: [{ type: 'temp_range', enabled: true, tank_id: null, params: { min_c: 22, max_c: 27 } }] })), history: vi.fn(async (_id: string) => ({ samples: [24, 0].map((h) => ({ ts: Date.now() / 1000 - h * 3600, water_temp: h ? 25 : 28, tds: null })) })), config: vi.fn(async (id: string) => ({ intent: { doc: { relays: id === 'a' ? [{ name: 'light', schedule: { windows: [{ on: '09:00', off: '21:00', days: 127 }] } }] : [{ name: 'light', schedule: null }], feeder: id === 'c' ? { gpio: 25 } : undefined } } })), override: vi.fn(async () => ({})), cancel: vi.fn(async () => ({})), care: vi.fn(async () => ({ feed: { relays: ['pump'], minutes: 10 }, maintenance: { relays: ['pump'], minutes: 60, schedule: null }, active: null })), startCare: vi.fn(async () => ({})), stopCare: vi.fn(async () => ({})) }))
 vi.mock('@/lib/api', () => ({ api }))
 afterEach(() => { cleanup(); localStorage.clear() })
 
@@ -50,4 +50,16 @@ it('has its timers and feed button at once on the next visit, so the page does n
   first.unmount(); api.config.mockImplementationOnce(() => new Promise(() => {})).mockImplementationOnce(() => new Promise(() => {})); api.care.mockImplementationOnce(() => new Promise(() => {}))
   show()
   expect(screen.getByText('On 09:00 to 21:00')).toBeInTheDocument(); expect(screen.getByRole('button', { name: /^Feed now/ })).toBeInTheDocument()
+})
+
+it('draws the last day against the tank\'s own alert limits, and says when it is too warm', async () => {
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><TankTile t={tank('b', 'Reef', 28)} /></MemoryRouter></QueryClientProvider>)
+  expect(await screen.findByText('Too warm')).toBeInTheDocument()
+  expect(await screen.findByRole('img', { name: 'Last 24 hours: 25.0 to 28.0 °C. The alert range is 22 to 27 °C.' })).toBeInTheDocument()
+})
+it('a tank with no probe has no temperature, and asks for no history', () => {
+  api.history.mockClear()
+  const t = tank('b', 'Reef', 26); t.state!.sensors = { tds: { value: 310, valid: true } }
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><TankTile t={t} /></MemoryRouter></QueryClientProvider>)
+  expect(screen.getByText('310.0')).toBeInTheDocument(); expect(screen.queryByText('°C')).toBeNull(); expect(api.history).not.toHaveBeenCalled()
 })

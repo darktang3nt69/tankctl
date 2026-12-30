@@ -23,7 +23,7 @@ export function Notifications() {
   if (targets.error) return <p role="alert" className="text-destructive">Could not load notifications: {targets.error.message}</p>
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <PageHeader Icon={Send} title="Notifications">Where alerts are sent when something needs you.</PageHeader>
+      <PageHeader title="Notifications">Where alerts are sent when something needs you.</PageHeader>
 
       <section aria-labelledby="phones">
         <h2 id="phones" className="mb-3 flex items-center gap-2 text-lg font-semibold"><Smartphone className="size-5 text-muted-foreground" aria-hidden />Phone and chat</h2>

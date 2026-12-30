@@ -1,4 +1,4 @@
-import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
+import { usePrefs } from '@/lib/prefs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CalendarClock, LineChart, Settings2, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
@@ -6,8 +6,10 @@ import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { fitted, Loading, readings, Trend } from '@/components/bits'
 import { CareBar } from '@/components/CareBar'
-import { TempBand } from '@/components/TempBand'
+import { FeedWeek } from '@/components/FeedWeek'
+import { TempCard } from '@/components/TempCard'
 import { tempLimits } from '@/lib/band'
+import { useDay } from '@/lib/day'
 import { RelayCard, type RelayPlan } from '@/components/RelayCard'
 import { StaleNote, StatusBadge } from '@/components/StatusBadge'
 import { StatTiles } from '@/components/widgets'
@@ -35,7 +37,7 @@ export function Tank() {
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
   const [confirming, setConfirming] = useState(false)
-  const history = useQuery({ queryKey: ['history', id], queryFn: () => api.history(id, Math.floor(Date.now() / 1000) - 86400), refetchInterval: 60_000 })
+  const history = useDay(id)
   const t = tanks.data?.[id]
   const events = useQuery({ queryKey: ['events', id], queryFn: () => api.events(id) })
   const fail = (e: Error) => toast.error(e.message)
@@ -57,7 +59,7 @@ export function Tank() {
     return r ? { windows: r.schedule?.windows ?? null, defaultState: r.default_state } : null
   }
   const now = () => (t.state?.time.trusted ? tankNow(t.state.time.local, Date.now()) : null)
-  const relays = Object.entries(t.state?.relays ?? {})
+  const relays = Object.entries(t.state?.relays ?? {}), sensors = t.state?.sensors
   const fed = events.data?.events.find((e) => e.type === 'fed')
   const note = [c.detail ?? c.reasons.join(' · '), c.stale && !t.cached && 'readings may be out of date'].filter(Boolean).join(' · ')
   return (
@@ -90,31 +92,24 @@ export function Tank() {
       )}
 
       <StaleNote conn={c} lastSeen={t.last_seen} className="rounded-lg bg-warning/10 p-3" />
-      {(fitted(t.state?.sensors, 'water_temp') || fitted(t.state?.sensors, 'tds')) && (
-      <section aria-label="Readings" className={cn('grid gap-6 border-b pb-6', fitted(t.state?.sensors, 'water_temp') && fitted(t.state?.sensors, 'tds') && 'lg:grid-cols-[2fr_1fr]')}>
-        {fitted(t.state?.sensors, 'water_temp') && (
-        <div className="flex flex-col gap-2">
-          <h2 className="text-sm text-muted-foreground">Water temperature</h2>
-          <TempBand value={t.state?.sensors?.water_temp?.valid ? (t.state.sensors.water_temp.value ?? null) : null} limits={tempLimits(rules.data?.rules ?? [], id)} waiting={rules.isPending} unit={prefs.unit}>
-            <Trend className="ml-0 w-full sm:w-full md:w-40" data={trend(history.data?.samples ?? [], 'water_temp', (c) => toUnit(c, prefs.unit))} unit={unitLabel(prefs.unit)} />
-          </TempBand>
-        </div>
-        )}
-        {fitted(t.state?.sensors, 'tds') && (
-        <div className="flex flex-col gap-2">
-          <h2 className="text-sm text-muted-foreground">TDS</h2>
-          <div className="flex flex-wrap items-center gap-6">
-          <p className="font-mono text-3xl font-semibold tabular-nums">{readings(t.state?.sensors, prefs.unit).find((r) => r.key === 'tds')?.value}<span className="ml-1 text-base font-normal text-muted-foreground">ppm</span></p>
-          <Trend data={trend(history.data?.samples ?? [], 'tds')} unit="ppm" />
-          </div>
-        </div>
-        )}
-      </section>
-      )}
-
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
-      <section aria-labelledby="controls" className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
+        {fitted(sensors, 'water_temp') && (
+          <section aria-labelledby="temp" className="flex flex-col gap-2 rounded-2xl bg-card p-4 shadow-surface sm:p-5">
+            <h2 id="temp" className="text-sm text-muted-foreground">Water temperature</h2>
+            <TempCard value={sensors?.water_temp?.valid ? sensors.water_temp.value : null} limits={tempLimits(rules.data?.rules ?? [], id)} unit={prefs.unit} samples={history.data?.samples ?? (history.isError ? [] : undefined)} stale={c.stale} />
+          </section>
+        )}
+        {fitted(sensors, 'tds') && (
+          <section aria-labelledby="tds" className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl bg-card p-4 shadow-surface sm:p-5">
+            <div><h2 id="tds" className="text-sm text-muted-foreground">TDS</h2>
+            <p className="font-mono text-3xl font-semibold">{readings(sensors, prefs.unit).find((r) => r.key === 'tds')?.value}<span className="ml-1 text-base font-normal text-muted-foreground">ppm</span></p></div>
+            <Trend data={trend(history.data?.samples ?? [], 'tds')} unit="ppm" />
+          </section>
+        )}
         <CareBar id={id} disabled={!usable} />
+        {!!config.data?.intent?.doc.feeder && <FeedWeek id={id} />}
+        <section aria-labelledby="controls" className="mt-2 flex flex-col gap-4">
         <h2 id="controls" className="flex items-center gap-2 text-lg font-semibold"><SlidersHorizontal className="size-5 text-muted-foreground" aria-hidden />Controls</h2>
         {!usable && !t.cached && <p className="rounded-2xl bg-warning/10 p-3 text-sm">The buttons are off because the hub cannot reach this tank. Check that the board has power and Wi-Fi.</p>}
         {relays.length === 0 ? <p className="rounded-2xl border border-dashed p-6 text-sm text-muted-foreground">No settings on this device yet, so there is nothing to control.</p> : (
@@ -127,14 +122,17 @@ export function Tank() {
             ))}
           </div>
         )}
+        </section>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-6">
       {usable && (
         <StatTiles rssi={t.state?.net?.rssi} uptime={uptimeNow(t.state, Date.now() / 1000)}
           lastFed={fed ? `${dayLabel(fed.t, Date.now())} ${new Date(fed.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : null} />
       )}
         <WeekSummary id={id} />
-      </section>
-
-      <Activity id={id} />
+        <Activity id={id} />
+      </div>
       </div>
 
       <Dialog open={confirming} onOpenChange={setConfirming}>

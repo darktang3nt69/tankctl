@@ -124,3 +124,13 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 ## Pop-ups (2026-12-22)
 
 Bottom right, above the phone tab bar and above a Save bar. The title names the setting and its new value; the line below names the tank and what it means. `components/notice.tsx` holds the wording. Anything that means fewer messages (an alert off, reminders off, a pause) is grey and dashed with a crossed bell, never a green tick. A tank value equal to the global one is not kept, so "Custom" always means different.
+
+## Restyle (2026-12-30)
+
+Layout ideas from openGym's home screen (big number, trend, small chart, week strip); colours, water and wording stay ours. The look before it is the git tag `web-before-restyle`.
+
+- **Temperature** (`TempCard`, replaces `TempBand`): reading, a word, the change since yesterday, and the last 24 hours between the dashed alert limits. The same card on the overview and the tank page. An old reading says "Last reading" and is never called fine.
+- **Feeder this week** (`FeedWeek`): fed, missed or nothing given, per local day, from the hub's `fed` and `feed_missed` events. Only on tanks with a feeder; feeding by hand is not counted.
+- **Feed in the middle of the phone's tab bar** (`FeedTab`): always asks which tank, also with one, so a stray tap never drops food. With several tanks the bar also has Updates.
+- **Flat panels:** no hairline ring, no shadow in dark, a faint one in light. Page titles are bigger, without an icon or a rule.
+- The tank page keeps readings, feeding and controls on the left; facts, the week and activity on the right.
