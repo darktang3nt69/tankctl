@@ -45,7 +45,7 @@ export function TempCard({ value, limits, unit = 'C', samples, stale }: { value:
               <span aria-hidden className={cn('absolute size-2 -translate-1/2 rounded-full bg-current', line)} style={{ left: `${end.x / 3}%`, top: `${end.y}%` }} />
               {day.lines.map((l) => <span key={l.v} aria-hidden className="absolute -left-9 -translate-y-1/2 font-mono" style={{ top: `${l.y}%` }}>{limit(l.v)}°</span>)}
             </div>
-            <p className="flex justify-between gap-2"><span>24 h ago</span><span>{`Low ${one(day.low)} · High ${one(day.high)}`}</span><span>Now</span></p>
+            <p className="flex justify-between gap-2"><span>24 h ago</span><span>{`Low ${one(day.low)}, high ${one(day.high)}`}</span><span>Now</span></p>
           </>
         ) : samples && <p className="grid flex-1 place-items-center rounded-lg bg-muted/60 px-3 text-center">No readings in the last 24 hours yet.</p>}
       </div>

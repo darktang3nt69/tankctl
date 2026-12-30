@@ -14,7 +14,7 @@ describe('TempCard', () => {
     expect(screen.getByText('Within range')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Last 24 hours: 24.1 to 25.0 °C. The alert range is 20 to 30 °C.' })).toBeInTheDocument()
     expect(screen.getByText('20°')).toBeInTheDocument(); expect(screen.getByText('30°')).toBeInTheDocument()
-    expect(screen.getByText('Low 24.1 · High 25.0')).toBeInTheDocument()
+    expect(screen.getByText('Low 24.1, high 25.0')).toBeInTheDocument()
   })
   it('says how it changed since yesterday, only when it knows yesterday', () => {
     const { rerender } = render(<TempCard value={25} limits={limits} samples={day([24, 24.6], [0, 25])} />)
@@ -54,6 +54,6 @@ describe('TempCard', () => {
     expect(screen.getByText('77.0')).toBeInTheDocument(); expect(screen.getByText('°F')).toBeInTheDocument()
     expect(screen.getByText('68°')).toBeInTheDocument(); expect(screen.getByText('86°')).toBeInTheDocument()
     expect(screen.getByText('+1.8 since yesterday')).toBeInTheDocument()
-    expect(screen.getByText('Low 75.2 · High 77.0')).toBeInTheDocument()
+    expect(screen.getByText('Low 75.2, high 77.0')).toBeInTheDocument()
   })
 })

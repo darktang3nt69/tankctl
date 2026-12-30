@@ -63,7 +63,8 @@ export function Dashboard() {
   const online = tanks.filter((t) => t.status === 'online' || t.status === 'degraded').length
   const firing = tanks.reduce((n, t) => n + (t.alerts?.length ?? 0), 0)
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
-  const summary = `${today} · ${tanks.length} ${tanks.length === 1 ? 'tank' : 'tanks'} · ${online} online · ${firing ? `${firing} ${firing === 1 ? 'alert' : 'alerts'}` : 'no alerts'}`
+  const summary = [today, `${tanks.length} ${tanks.length === 1 ? 'tank' : 'tanks'}`, `${online} online`, firing ? `${firing} ${firing === 1 ? 'alert' : 'alerts'}` : 'no alerts']
+    .map((part) => part.replaceAll(' ', '\u00a0')).join(', ')   // a line breaks between facts, never inside one
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Overview" actions={(tanks.length > 0 || !showSetup) ? <Button variant="outline" onClick={() => setAdding(true)}><Plus aria-hidden />Add tank</Button> : undefined}>{tanks.length > 0 && summary}</PageHeader>

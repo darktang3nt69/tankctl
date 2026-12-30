@@ -20,7 +20,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_'
 function PinSelect({ label, value, pins, onChange }: { label: string; value: number; pins: number[]; onChange: (gpio: number) => void }) {
   return (
     <label className="flex flex-col gap-1 text-sm text-muted-foreground">{label}
-      <select aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-11 w-32 rounded-lg border border-input bg-transparent px-3 font-mono text-sm text-foreground dark:bg-input/12">
+      <select aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-11 w-32 rounded-lg border border-input bg-transparent px-3 text-sm text-foreground dark:bg-input/12">
         {(pins.includes(value) ? pins : [value, ...pins]).map((p) => <option key={p} value={p}>GPIO {p}</option>)}
       </select>
     </label>
@@ -52,7 +52,7 @@ function RelayEditor({ relay, part, problems, test, onChange }: { relay: RelayDo
         <div role="group" aria-label={`${name} runs`} className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
           {([['on', 'Always on'], ['off', 'Always off'], ['schedule', 'On a schedule']] as const).map(([k, label]) => {
             const picked = (windows.length ? 'schedule' : relay.default_state) === k
-            return <Button key={k} variant="ghost" className={cn('relative isolate', picked && 'text-primary-foreground hover:bg-transparent hover:text-primary-foreground dark:hover:bg-transparent')} aria-pressed={picked}
+            return <Button key={k} variant="ghost" className={cn('relative isolate h-auto min-h-9 px-1 leading-tight whitespace-normal', picked && 'text-primary-foreground hover:bg-transparent hover:text-primary-foreground dark:hover:bg-transparent')} aria-pressed={picked}
               onClick={() => (k === 'schedule' ? !windows.length && setWindows([{ on: '09:00', off: '17:00', days: 127 }]) : onChange({ ...relay, schedule: null, default_state: k }))}>{picked && <Pill group={`runs-${relay.name}`} className="bg-primary shadow-sm" />}{label}</Button>
           })}
         </div>
@@ -61,17 +61,17 @@ function RelayEditor({ relay, part, problems, test, onChange }: { relay: RelayDo
             <div className="flex items-center gap-1">
               {(['on', 'off'] as const).map((k, n) => (
                 <span key={k} className="contents">
-                  {n === 1 && <span className="text-muted-foreground" aria-hidden>–</span>}
+                  {n === 1 && <span className="text-muted-foreground" aria-hidden>to</span>}
                   <Input type="time" title={clock === '12h' && w[k] ? hhmm(w[k], '12h') : undefined} className="h-9 w-28 font-mono text-foreground" aria-label={`${name} window ${i + 1} ${k}`} value={w[k]} onChange={(e) => setWindow(i, { [k]: e.target.value })} />
                 </span>
               ))}
             </div>
-            <div className="flex gap-0.5">
+            <div className="flex w-full gap-0.5 sm:w-auto">
               {DAYS.map((d, dow) => {
                 const on = !!(w.days >> dow & 1)
                 return (
                   <button key={d} type="button" aria-pressed={on} aria-label={`${name} window ${i + 1} ${d}`} title={d} onClick={() => setWindow(i, { days: w.days ^ (1 << dow) })}
-                    className={cn('press size-9 rounded-md text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60', on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/70')}>
+                    className={cn('press h-11 min-w-0 flex-1 sm:size-9 sm:flex-none rounded-md text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60', on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/70')}>
                     {d[0]}
                   </button>
                 )
@@ -168,9 +168,9 @@ export function ScheduleEditor({ doc, part, blocked, saving, onSave, relays, onT
         </CardContent>
       </Card>}
       </div>
-      <Confirm open={!!leaving} title="Leave without saving?" description="Your changes to this tank's settings are not saved yet. Leave now and they are lost." confirm="Leave without saving" cancel="Keep editing" danger
+      <Confirm open={!!leaving} title="Leave without saving?" description="Your changes to this tank’s settings are not saved yet. Leave now and they are lost." confirm="Leave without saving" cancel="Keep editing" danger
         onClose={() => setLeaving(null)} onConfirm={() => { const a = leaving!; setLeaving(null); pass.current = true; a.click(); pass.current = false }} />
-      <Confirm open={confirming} title="Change output pins?" description="Move the wires to match, with the tank's power off. Until they match, the app can show a relay as on while something else, or nothing, is switched." confirm="Yes, change the pins"
+      <Confirm open={confirming} title="Change output pins?" description="Move the wires to match, with the tank’s power off. Until they match, the app can show a relay as on while something else, or nothing, is switched." confirm="Yes, change the pins"
         onClose={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onSave(shown) }}>
         <ul className="font-mono text-sm">{moved.map((m) => <li key={m}>{m}</li>)}</ul>
       </Confirm>

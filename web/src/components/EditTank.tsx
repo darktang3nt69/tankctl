@@ -21,7 +21,7 @@ export function EditTank({ tank, onClose }: { tank: { id: string; name: string; 
   })
   const photo = useMutation({
     mutationFn: async (file: File | null) => (file ? api.putPhoto(tank.id, await shrink(file)) : api.delPhoto(tank.id)),
-    onSuccess: (_d, file) => { say(file ? ['Picture changed', `${tank.name}: it shows behind the tank's name.`] : ['Picture removed', `${tank.name}: the usual water background is back.`]); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
+    onSuccess: (_d, file) => { say(file ? ['Picture changed', `${tank.name}: it shows behind the tank’s name.`] : ['Picture removed', `${tank.name}: the usual water background is back.`]); void qc.invalidateQueries({ queryKey: ['tanks'] }) },
     onError: (e) => toast.error(e.message),
   })
   const dirty = name !== tank.name || address !== (tank.address ?? '') || token !== ''
@@ -37,7 +37,7 @@ export function EditTank({ tank, onClose }: { tank: { id: string; name: string; 
           <Button size="lg" type="submit" disabled={!dirty || save.isPending}>Save changes</Button>
         </form>
         <div className="flex flex-col gap-2 border-t pt-3">
-          <Label htmlFor="edit-photo">Picture shown behind the tank's name</Label>
+          <Label htmlFor="edit-photo">Picture shown behind the tank’s name</Label>
           {tank.photo && <img src={photoUrl(tank)} alt={`Current picture of ${tank.name}`} className="h-28 w-full rounded-lg object-cover" />}
           <FileInput id="edit-photo" accept="image/*" disabled={photo.isPending} onChange={(e) => { const f = e.target.files?.[0]; if (f) photo.mutate(f); e.target.value = '' }} />
           {tank.photo && <Button variant="destructive" size="lg" className="w-fit" loading={photo.isPending} onClick={() => photo.mutate(null)}>Remove picture</Button>}

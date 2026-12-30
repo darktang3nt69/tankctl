@@ -42,7 +42,7 @@ export function RuleRow({ rule, unit, busy, note, custom, onReset, open, onOpen,
 }) {
   const name = ruleName(rule.name), params = { ...RULE_DEFAULTS[rule.type], ...rule.params }
   return (
-    <Row title={name} off={!rule.enabled} summary={rule.enabled ? [note, limitSummary(rule.type, params, unit)].filter(Boolean).join(' · ') : `Off: no warning if ${watches(rule.type)}.`} custom={custom} onReset={onReset} busy={busy}
+    <Row title={name} off={!rule.enabled} summary={rule.enabled ? [note, limitSummary(rule.type, params, unit)].filter(Boolean).join(', ') : `Off: no warning if ${watches(rule.type)}.`} custom={custom} onReset={onReset} busy={busy}
       aside={<>
         <Button variant={open ? 'secondary' : 'outline'} size="sm" aria-expanded={open} aria-label={`Edit limits for ${name}`} onClick={() => onOpen(!open)}>Edit</Button>
         <Switch checked={!!rule.enabled} label={name} disabled={busy} onChange={onToggle} />

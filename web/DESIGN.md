@@ -125,6 +125,10 @@ The hub's whole state is one SQLite file (tanks and device tokens, config histor
 
 Bottom right, above the phone tab bar and above a Save bar. The title names the setting and its new value; the line below names the tank and what it means. `components/notice.tsx` holds the wording. Anything that means fewer messages (an alert off, reminders off, a pause) is grey and dashed with a crossed bell, never a green tick. A tank value equal to the global one is not kept, so "Custom" always means different.
 
+## Polish after the Hallmark audit (2026-12-30)
+
+Phones give everything pressable 44 px. Facts in one line are joined by commas, not middle dots. No box inside a card, no arrow after a link, no overshoot, no animated height or width; nothing but the water moves for longer than 200 ms. Apostrophes are typographic.
+
 ## Restyle (2026-12-30)
 
 Layout ideas from openGym's home screen (big number, trend, small chart, week strip); colours, water and wording stay ours. The look before it is the git tag `web-before-restyle`.
