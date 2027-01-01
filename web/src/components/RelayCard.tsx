@@ -45,7 +45,7 @@ export function RelayCard({ name, relay, plan, planLoading, now, disabled, busy,
     <Card className={cn('relative isolate py-0 transition-shadow duration-300 before:absolute before:inset-0 before:-z-10 before:bg-linear-to-br before:from-success/12 before:to-transparent before:to-60% before:transition-opacity before:duration-500', relay.latched ? 'ring-destructive' : relay.on && 'ring-success/35', (relay.latched || !relay.on) && 'before:opacity-0')}>
       <CardContent className="flex h-full flex-col gap-4 p-4">
         <div className="flex items-start gap-3">
-          <span className={cn('grid size-12 shrink-0 place-items-center rounded-2xl transition-colors duration-200', relay.on ? 'bg-success text-success-foreground' : 'bg-muted text-muted-foreground')}>
+          <span className={cn('grid size-12 shrink-0 place-items-center rounded-2xl transition-colors duration-200', relay.on ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground')}>
             <Icon className={cn('size-6', relay.on && relayKind(name) === 'pump' && 'sway')} aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
@@ -61,7 +61,7 @@ export function RelayCard({ name, relay, plan, planLoading, now, disabled, busy,
         <div className="flex min-h-5 min-w-0 flex-1 flex-col gap-1 text-sm text-muted-foreground">
           {!plan && <span>{planLoading ? 'Loading its schedule…' : 'Its schedule is not known.'}</span>}
           {!!plan?.windows?.length && (
-            <ul aria-label="Schedule" className="mb-1 flex flex-col gap-0.5 font-mono text-foreground">
+            <ul aria-label="Schedule" className="mb-1 flex flex-col gap-0.5 text-foreground">
               {plan.windows.map((w) => <li key={`${w.on}${w.off}${w.days}`}>{`${hhmm(w.on, clockPref)} to ${hhmm(w.off, clockPref)}, ${days(w.days)}`}</li>)}
             </ul>
           )}

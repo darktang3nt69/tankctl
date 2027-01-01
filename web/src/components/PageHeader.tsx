@@ -5,7 +5,7 @@ export function PageHeader({ title, children, actions }: { title: string; childr
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
       <div className="min-w-0 flex-1">
-        <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
         {children && <p className="text-sm text-muted-foreground">{children}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
