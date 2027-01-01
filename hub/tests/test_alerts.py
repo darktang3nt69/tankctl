@@ -65,6 +65,18 @@ class Engine_(unittest.TestCase):
         self.ev(0, off); self.assertEqual(self.ev(60, off), [("firing", "")])
         self.assertEqual(self.ev(70, snap()), [("resolved", "")])                              # no "online" card still saying offline
 
+    def test_a_hub_restart_keeps_the_alert_and_its_ack(self):
+        # After a restart every tank is "connecting" for a while: the hub does not know yet whether it is back.
+        off, unknown = {"status": "offline", "state": None}, {"status": "connecting", "state": None}
+        off_id = self.st.add_rule("off", "device_offline", None, {"for_s": 60, "notify_on_resolve": True}, "critical", 600)
+        fault_id = self.st.add_rule("fault", "connection_fault", "tank2", {}, "critical", 600)
+        self.ev(0, off); self.ev(60, off); self.ev(0, {"status": "auth_failed", "state": None}, "tank2")
+        self.assertTrue(self.eng.ack(off_id, "tank1", "")); self.assertTrue(self.eng.ack(fault_id, "tank2", "auth_failed"))
+        for t in (100, 200):
+            self.assertEqual(self.ev(t, unknown), []); self.assertEqual(self.ev(t, unknown, "tank2"), [])
+        self.assertEqual(self.ev(5000, off), [])                                                 # still the same, acknowledged alert
+        self.assertEqual([a["acked"] for a in self.st.active_alerts()], [1, 1])
+
     def test_a_wait_does_not_count_time_the_tank_was_away(self):
         self.st.add_rule("t", "time_untrusted", None, {"for_s": 300}, "warning", 600)
         bad = snap(time={"trusted": False})
