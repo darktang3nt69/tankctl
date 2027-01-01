@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { fitted, Loading, readings, Trend } from '@/components/bits'
 import { CareBar } from '@/components/CareBar'
+import { BoardLine } from '@/components/BoardLine'
 import { FeedWeek } from '@/components/FeedWeek'
 import { TempCard } from '@/components/TempCard'
 import { tempLimits } from '@/lib/band'
@@ -130,6 +131,7 @@ export function Tank() {
         <StatTiles rssi={t.state?.net?.rssi} uptime={uptimeNow(t.state, Date.now() / 1000)}
           lastFed={fed ? `${dayLabel(fed.t, Date.now())} ${new Date(fed.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : null} />
       )}
+        <BoardLine t={t} />
         <WeekSummary id={id} />
         <Activity id={id} />
       </div>

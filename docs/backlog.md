@@ -29,4 +29,5 @@ Source: https://snyk.io/articles/top-claude-skills-ui-ux-engineers/
 - The token proof (`/info?nonce=`) does not bind the board's address: a host that can relay the nonce to the real board still passes.
 - A forged SNTP reply can still move a trusted clock by up to 10 minutes per sync.
 - `hub/requirements.txt` pins versions but not hashes.
+- A device that signed out still receives web push alerts until it is removed on the Notifications page.
 - Whoever holds a tank's token can declare a heater's pin as another kind, or re-arm a tripped relay, and so pass its time limit. Stopping that needs a step at the board itself.

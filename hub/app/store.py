@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS ota_status(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS tank_care(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS photos(tank_id TEXT PRIMARY KEY, data BLOB, ts REAL);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS vapid(id INTEGER PRIMARY KEY CHECK(id=1), key TEXT);   -- signs web push; not a setting, so no API shows it
 CREATE TABLE IF NOT EXISTS tank_settings(tank_id TEXT, key TEXT, value TEXT, PRIMARY KEY(tank_id, key));
 CREATE TABLE IF NOT EXISTS samples(tank_id TEXT, ts INTEGER, water_temp REAL, tds REAL, flags INTEGER, PRIMARY KEY(tank_id, ts));
 """
@@ -234,6 +235,10 @@ class Store:
     def add_target(self, name, kind, config):
         with self.lock:
             cur = self.db.execute("INSERT INTO notify_targets(name,kind,config) VALUES(?,?,?)", (name, kind, json.dumps(config))); self.db.commit(); return cur.lastrowid
+    def vapid_key(self):
+        from .webpush import new_key
+        self.q("INSERT OR IGNORE INTO vapid VALUES(1,?)", (new_key(),))
+        return self.q("SELECT key FROM vapid")[0]["key"]
     def outbox_add(self, target_id, notice):
         with self.lock:
             id = self.db.execute("INSERT INTO outbox(target_id, notice) VALUES(?,?)", (target_id, json.dumps(notice))).lastrowid; self.db.commit(); return id

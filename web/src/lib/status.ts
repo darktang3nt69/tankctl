@@ -14,6 +14,7 @@ export type TankView = {
   id: string; name: string; address?: string; status: string; last_seen: number | null; drift: string | null
   state?: DeviceState | null
   photo?: number | null
+  proven?: boolean                                                        // the board has shown it holds the token
   cached?: boolean                                                        // kept from the last visit, shown until live data arrives
   pending?: Record<string, boolean>                                     // relay name -> command in flight (no optimistic relay state, principle 9)
   config?: { phase: 'pending' | 'applied' | 'rejected'; rev: number; errors?: { pointer: string; code: string }[] }

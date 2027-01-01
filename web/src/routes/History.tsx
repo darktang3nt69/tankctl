@@ -1,4 +1,5 @@
 import { Activity } from '@/components/Activity'
+import { WaterTests } from '@/components/WaterTests'
 import { WeekSummary } from '@/components/WeekSummary'
 import { PageHeader } from '@/components/PageHeader'
 import { toUnit, unitLabel, usePrefs } from '@/lib/prefs'
@@ -39,6 +40,7 @@ export function History() {
   if (tank.data && !fitted(tank.data.state?.sensors, 'water_temp') && !fitted(tank.data.state?.sensors, 'tds')) return (
     <div className="flex flex-col gap-6">
       <PageHeader title="History">{tank.data.name ?? id} has no water sensors, so there is nothing to chart. This is what it has been doing.</PageHeader>
+      <WaterTests notes={notes.data?.events ?? []} />
       <WeekSummary id={id} />
       <Activity id={id} />
     </div>
@@ -65,6 +67,7 @@ export function History() {
         limitLabels={lim ? [`Alert limits ${toUnit(lim.min, prefs.unit).toFixed(1)} to ${toUnit(lim.max, prefs.unit).toFixed(1)} ${unitLabel(prefs.unit)}`] : []} />
       )}
       {fitted(tank.data?.state?.sensors, 'tds') && <SeriesChart title="TDS" unit="ppm" model={chartModel(q.data.samples, 'tds', opt)} secs={r.secs} />}
+      <WaterTests notes={notes.data?.events ?? []} />
     </div>
   )
 }

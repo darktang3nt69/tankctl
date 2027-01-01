@@ -378,6 +378,7 @@ When a relay's schedule changes through the hub UI, the hub proposes `ceiling_s 
 - Target config encrypted at rest (secret key env).
 - Per-target rate limit: 30 messages / 10 min with a summarising "N more suppressed" message.
 - Test endpoint `POST /api/v1/notify/targets/{id}/test`.
+- A target of kind `webpush` is a browser's push subscription (`GET /api/v1/push/key` gives the VAPID key). The app's service worker shows the alert with an Acknowledge button; a subscription the push service reports gone is removed.
 
 ## 8. Fleet operations
 

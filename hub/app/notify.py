@@ -1,6 +1,7 @@
-"""ntfy + Discord + webhook delivery (06 §7.3): retries, HMAC signature, per-target rate limit. Target config is stored in plaintext (ponytail: Fernet-encrypt with a secret env key)."""
+"""ntfy + Discord + webhook + web push delivery (06 §7.3): retries, HMAC signature, per-target rate limit. Target config is stored in plaintext (ponytail: Fernet-encrypt with a secret env key)."""
 import asyncio, hashlib, hmac, json, logging, time
 import httpx
+from . import webpush
 from .alerts.engine import iso
 from .text import compose, title
 
@@ -44,6 +45,7 @@ class Notifier:
             try:
                 async with httpx.AsyncClient(timeout=5) as c: r = await c.post(url, content=body, headers=headers)
                 if r.status_code < 300: return True
+                if t["kind"] == "webpush" and r.status_code in (404, 410): self.st.del_target(t["id"]); return False   # the browser dropped this subscription
                 err = f"HTTP {r.status_code}"
             except httpx.HTTPError as e: err = str(e) or type(e).__name__
             if i < len(self.retry): await asyncio.sleep(self.retry[i])
@@ -52,6 +54,11 @@ class Notifier:
 
     def _request(self, t, n):
         c, r, kind = t["config"], n["rule"], n["kind"]
+        if t["kind"] == "webpush":
+            data = {"title": title(n)[:200], "body": compose(n)[:1000], "kind": kind, "rule_id": r.get("id"), "tank_id": n["tank_id"], "subject": n.get("subject", "")}
+            h = {"Authorization": webpush.authorization(c["endpoint"], self.st.vapid_key()), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream",
+                 "TTL": "86400", "Urgency": "high" if r["severity"] == "critical" else "normal"}
+            return c["endpoint"], h, webpush.encrypt(json.dumps(data).encode(), c["keys"]["p256dh"], c["keys"]["auth"])
         if t["kind"] == "ntfy":
             h = {"Title": title(n).encode("ascii", "replace").decode(),
                  "Priority": PRIO.get(r["severity"], "3"), "Tags": "white_check_mark" if kind == "resolved" else TAG.get(r["severity"], "warning")}

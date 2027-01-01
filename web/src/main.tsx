@@ -11,8 +11,8 @@ import { PendingTanks } from '@/components/PendingTanks'
 import * as m from 'motion/react-m'
 import { BackLink, LiveDot, Loading, ThemeToggle } from '@/components/bits'
 import { Toaster } from '@/components/ui/sonner'
-import { api } from '@/lib/api'
-import { LiveProvider, useLiveStatus, useTanks } from '@/lib/live-provider'
+import { ApiError, api } from '@/lib/api'
+import { savedTanks, LiveProvider, useLiveStatus, useTanks } from '@/lib/live-provider'
 import { backTarget, pageKey, titleFor } from '@/lib/nav'
 import { ago } from '@/lib/status'
 import { makeQueryClient } from '@/lib/query'
@@ -35,6 +35,8 @@ const Notifications = lazy(pages.Notifications), History = lazy(pages.History), 
 setTimeout(() => Object.values(pages).forEach((load) => load().catch(() => {})), 3000)      // so they open at once, also after the hub is updated or drops out
 
 const qc = makeQueryClient()
+/** Not a refusal by the hub, and there is something saved to show. */
+const unreachable = (e: unknown) => !(e instanceof ApiError && e.status < 500) && !!savedTanks()
 
 const NAV = [['/', 'Overview', Fish], ['/alerts', 'Alerts', Bell], ['/alerts/notifications', 'Notifications', Send], ['/updates', 'Updates', Cpu], ['/settings', 'Settings', Gear]] as const
 
@@ -187,13 +189,21 @@ function Shell() {
 const OldSchedule = () => <Navigate replace to={`/tanks/${useParams().id}/settings/schedule`} />
 
 function App() {
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false })
+  // the hub is out of reach, which is not the same as signed out: show what was last seen and keep asking
+  const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false, refetchInterval: (q) => (q.state.status === 'error' && unreachable(q.state.error) ? 5000 : false) })
   const was = useRef(false)                                 // signed in earlier in this page: an expiry then keeps the page (and unsaved edits) under the sign-in box
-  if (me.isPending) { was.current = false; return null }
-  if (me.isError && !was.current) return <Login />
-  was.current = true
-  return <><div inert={me.isError}><LiveProvider><Shell /></LiveProvider></div>{me.isError && <Login expired />}</>
+  const away = useRef(false)
+  if (me.isError) away.current = unreachable(me.error)
+  else if (me.data) away.current = false
+  const offline = away.current && (me.isError || me.isPending)
+  if (me.isPending && !offline) { was.current = false; return null }
+  if (me.isError && !offline && !was.current) return <Login />
+  if (!offline) was.current = true
+  const expired = me.isError && !offline
+  return <><div inert={expired}><LiveProvider><Shell /></LiveProvider></div>{expired && <Login expired />}</>      // the shell itself says when it is reconnecting
 }
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

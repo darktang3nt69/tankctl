@@ -10,13 +10,13 @@ import type { trend } from '@/lib/present'
 import type { Sensor } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
-export function Trend({ data, unit, className = 'ml-auto' }: { data: ReturnType<typeof trend>; unit: string; className?: string }) {
+export function Trend({ data, unit, className = 'ml-auto', label = 'Last 24 hours' }: { data: ReturnType<typeof trend>; unit: string; className?: string; label?: string }) {
   if (!data) return <span className={cn('flex h-16 items-end justify-end text-xs text-muted-foreground', className)}>No history yet</span>
   const range = data.low === data.high ? `Steady at ${data.low.toFixed(1)} ${unit}` : `${data.low.toFixed(1)} to ${data.high.toFixed(1)} ${unit}`
   return (
     <figure className={cn('flex w-32 flex-col items-end gap-1 sm:w-40', className)}>
-      <span className="text-xs text-muted-foreground">Last 24 hours</span>
-      <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="h-6 w-full text-chart" role="img" aria-label={`Last 24 hours: ${range}`}>
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="h-6 w-full text-chart" role="img" aria-label={`${label}: ${range}`}>
         <polyline points={data.points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
       <figcaption className="text-xs text-muted-foreground">{range}</figcaption>

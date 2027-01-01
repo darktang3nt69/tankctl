@@ -6,10 +6,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.background import BackgroundTask
 from .store import Store
+from . import webpush
 from .conn import Conn
 from .alerts.engine import Engine
 from . import care, hello, ota, extras, tank_settings
-from .alerts.rules import TYPES, DEFAULT_PARAMS
+from .alerts.rules import TYPES
 from .notify import Notifier
 from .bus import Bus
 from .auth import sha, hash_pw, check_pw, new_token
@@ -223,7 +224,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.exception_handler(KeyError)
     async def _nf(_, e): return err(404, "unknown_tank", f"no tank {e.args[0]}")
 
-    def view(c): return {"id": c.id, "name": c.tank["name"], "address": c.tank["address"], "status": c.status, "last_seen": c.last_seen, "drift": c.drift, "photo": hub.store.photo_ts(c.id)}
+    def view(c): return {"id": c.id, "name": c.tank["name"], "address": c.tank["address"], "status": c.status, "last_seen": c.last_seen, "drift": c.drift, "photo": hub.store.photo_ts(c.id), "proven": hub.store.proven(c.id)}
 
     @app.post(B + "/tanks", status_code=201)
     async def add_tank(request: Request):
@@ -363,13 +364,18 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         hub.bus.publish(t["id"], "tank_address", {"address": address})
         return {"address": address, "changed": True}
 
-    NOTE_KINDS = ("water_change", "feeding", "filter_clean", "dosing", "maintenance", "other")
+    NOTE_KINDS = ("water_test", "water_change", "feeding", "filter_clean", "dosing", "maintenance", "other")
+    WATER = {"ph": 14, "ammonia": 100, "nitrite": 100, "nitrate": 1000}       # the largest value that makes sense
     @app.post(B + "/tanks/{id}/notes", status_code=201)
     async def add_note(id: str, request: Request):
         b = await request.json(); conn_or_404(id); text = b.get("text", "")
         if b.get("kind") not in NOTE_KINDS: return err(422, "validation_failed", f"kind must be one of {list(NOTE_KINDS)}")
         if not isinstance(text, str) or len(text) > 200: return err(422, "validation_failed", "text must be at most 200 characters")
-        hub.store.add_event(id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note", {"kind": b["kind"], "text": text.strip()}, "user")
+        values = b.get("values", {})
+        if not isinstance(values, dict) or not all(k in WATER and type(v) in (int, float) and 0 <= v <= WATER[k] for k, v in values.items()):
+            return err(422, "validation_failed", f"values must be numbers for {list(WATER)}")
+        if (b["kind"] == "water_test") != bool(values): return err(422, "validation_failed", "a water test needs at least one value, and only a water test has them")
+        hub.store.add_event(id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note", {"kind": b["kind"], "text": text.strip(), **values}, "user")
         return {"added": True}
     @app.delete(B + "/tanks/{id}/notes/{event_id}")
     def del_note(id: str, event_id: int): conn_or_404(id); hub.store.del_note(id, event_id); return {"deleted": event_id}
@@ -420,12 +426,17 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.post(B + "/alerts/{rid}/{tank}/ack")
     def ack(rid: int, tank: str, subject: str = ""):
         return {"acked": True} if hub.engine.ack(rid, tank, subject) else err(409, "not_firing", "no firing alert to ack")
+    @app.get(B + "/push/key")
+    def push_key(): return {"key": webpush.b64(webpush.point(webpush.load(hub.store.vapid_key())))}
     @app.get(B + "/notify/targets")
     def targets(): return {"targets": hub.store.targets()}
     @app.post(B + "/notify/targets", status_code=201)
     async def add_target(request: Request):
         b = await request.json()
-        if b.get("kind") not in ("ntfy", "webhook", "discord"): return err(422, "validation_failed", "kind must be ntfy, discord or webhook")
+        if b.get("kind") not in ("ntfy", "webhook", "discord", "webpush"): return err(422, "validation_failed", "kind must be ntfy, discord, webhook or webpush")
+        if b["kind"] == "webpush":
+            if not webpush.valid(b.get("config")): return err(422, "validation_failed", "config must be a browser's push subscription")
+            b["config"] = {"endpoint": b["config"]["endpoint"], "keys": {k: b["config"]["keys"][k] for k in ("p256dh", "auth")}}
         if b["kind"] == "discord" and not DISCORD_URL.match(str((b.get("config") or {}).get("url", ""))): return err(422, "validation_failed", "config.url must be a Discord webhook address")
         if any(t["kind"] == b["kind"] and t["config"] == b["config"] for t in hub.store.targets()): return err(409, "exists", "that destination is already added")
         return {"id": hub.store.add_target(b.get("name", b["kind"]), b["kind"], b["config"])}
@@ -472,7 +483,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             old = list(hub.conns.values()); hub.conns.clear()
             for c in old: await c.stop()
             try: hub.store.restore(src)
-            except sqlite3.Error as e: return err(422, "invalid_backup", "This backup could not be restored; nothing was changed.")
+            except sqlite3.Error: return err(422, "invalid_backup", "This backup could not be restored; nothing was changed.")
             finally:
                 for t in hub.store.tanks(): hub.conns[t["id"]] = c = Conn(hub, t); c.start()
             if backup_dir:                                          # prune only after success, and never the file just used

@@ -26,7 +26,10 @@ async function fetchTanks(): Promise<Tanks> {
 
 export function useTanks() {
   const live = useContext(LiveCtx)
-  return useQuery({ queryKey: ['tanks'], queryFn: fetchTanks, placeholderData: savedTanks, refetchInterval: live ? false : 30_000 })
+  const q = useQuery({ queryKey: ['tanks'], queryFn: fetchTanks, placeholderData: savedTanks, refetchInterval: live ? false : 30_000 })
+  // opened while the hub is out of reach: the first fetch fails and drops the placeholder, so keep showing what was saved
+  const kept = q.isError && !q.data ? savedTanks() : undefined
+  return kept ? ({ ...q, data: kept, isError: false, isPending: false, error: null } as unknown as typeof q) : q
 }
 export const useLiveStatus = () => useContext(LiveCtx)
 
