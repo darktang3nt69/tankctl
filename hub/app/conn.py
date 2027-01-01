@@ -1,5 +1,5 @@
 """One TankConnection per tank (06 §2-§4): handshake -> sync (reconcile config, backfill history, catch up events) -> WS stream."""
-import asyncio, json, random, time
+import asyncio, json, logging, random, re, time
 from datetime import datetime
 import httpx
 from websockets.asyncio.client import connect
@@ -11,6 +11,27 @@ def stamp_override(relay, now):
     o = relay.get("override")
     if o and o.get("remaining_s") is not None: o["until"] = now + o["remaining_s"]
     return relay
+
+# What a board sends is untrusted: it is cut down to this shape here, once, before rules, storage and the browser see it.
+NAME = re.compile(r"[a-z][a-z0-9_]{0,15}")      # relay and sensor names (contract/config.schema.json); they end up in URL paths
+def named(v): return {k: x for k, x in list(v.items())[:16] if NAME.fullmatch(k) and isinstance(x, dict)} if isinstance(v, dict) else {}
+def number(v): return v if type(v) in (int, float) else None
+
+def clean_state(s):
+    if not isinstance(s, dict): raise ValueError("state is not an object")
+    s = {**s, **{k: s[k] if isinstance(s.get(k), dict) else {} for k in ("config", "time", "net")}, "relays": named(s.get("relays")), "sensors": named(s.get("sensors"))}
+    for v in s["sensors"].values():
+        if "value" in v: v["value"] = number(v["value"])
+    if "rssi" in s["net"]: s["net"]["rssi"] = number(s["net"]["rssi"])
+    if "fw" in s and not isinstance(s["fw"], str): del s["fw"]
+    return s
+
+def clean_event(e):
+    """The event if it is usable, else None."""
+    if not (isinstance(e, dict) and isinstance(e.get("t"), str) and type(e.get("seq")) is int and isinstance(e.get("type"), str) and re.fullmatch(r"[a-z_]{1,40}", e["type"])): return None
+    d = e["data"] if isinstance(e.get("data"), dict) and len(json.dumps(e["data"])) <= 1024 else {}
+    if e["type"] == "relay_changed" and not (isinstance(d.get("relay"), str) and NAME.fullmatch(d["relay"]) and "on" in d): return None
+    return {**e, "data": d}
 
 class Fault(Exception): pass          # identity_mismatch / auth_failed: retry with backoff, never push config
 
@@ -25,6 +46,7 @@ class Conn:
         self.last_seen, self.lost_at, self.task, self.pub_status = None, time.time(), None, None
         self.pub_drift = None
         self.why_pending = None                            # why the last settings push is still waiting
+        self.catch_up = False                              # first sync after a hub start: tell what happened meanwhile
 
     # -- status ---------------------------------------------------------------------------------------------------
     def degraded(self):
@@ -54,6 +76,7 @@ class Conn:
             except asyncio.CancelledError: raise
             except Fault as f: self.fault = str(f)
             except (httpx.HTTPError, OSError, WebSocketException, asyncio.TimeoutError, ValueError, KeyError): pass
+            except Exception: logging.getLogger("hub").exception("tank %s: connection failed", self.id)    # never let the task die: the tank would stay "online"
             if self.streaming: self.lost_at = time.time()
             self.streaming = False
             b = self.hub.backoff[min(i, len(self.hub.backoff) - 1)]; i += 1
@@ -67,7 +90,7 @@ class Conn:
         if info["id"] != self.id: raise Fault("identity_mismatch")
         r = await self.call("GET", "/state")
         if r.status_code == 401: raise Fault("auth_failed")
-        self.fault = None; self.state = r.json(); self.last_seen = self.state["uptime_at"] = time.time()
+        self.fault = None; self.state = clean_state(r.json()); self.last_seen = self.state["uptime_at"] = time.time()
         self.hub.store.add_event(self.id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "device_online", {"boot_id": self.state["boot_id"]}, "hub")
         async with self.lock: await self.sync()
         self.hub.evaluate(self)
@@ -87,12 +110,31 @@ class Conn:
             page = (await self.call("GET", "/history", params={"since": since})).json().get("samples", [])
             for s in page:
                 ts = epoch(s["t"])
-                if ts >= last - 120: self.hub.store.add_sample_if_minute_empty(self.id, ts, s.get("water_temp"), s.get("tds"), s.get("flags", 0))
+                if ts >= last - 120: self.hub.store.add_sample_if_minute_empty(self.id, ts, number(s.get("water_temp")), number(s.get("tds")), number(s.get("flags")) or 0)
             if len(page) < 500: break
             since = int(epoch(page[-1]["t"])) + 1
         known = self.hub.store.last_device_event(self.id) or {"boot_id": 0, "seq": 0}
         ev = (await self.call("GET", "/events", params={"boot_id": known["boot_id"], "since_seq": known["seq"]})).json()
-        for e in ev["events"]: self.hub.store.add_event(self.id, ev["boot_id"], e["seq"], e["t"], e["type"], e["data"], "device")
+        events = [e for e in map(clean_event, ev["events"]) if e]
+        for e in events: self.hub.store.add_event(self.id, ev["boot_id"], e["seq"], e["t"], e["type"], e["data"], "device")
+        if known["boot_id"]: self.away(events)         # a tank never heard before has only history
+        self.catch_up = False
+
+    def away(self, events):
+        """One message, not a replay, for switching and feeding while the hub was down (last 24 h only)."""
+        if not self.catch_up: return
+        self.catch_up = False
+        count = {}
+        for e in events:
+            if e["type"] not in ("relay_changed", "fed") or time.time() - epoch(e["t"]) > 86400: continue
+            what = f"the {e['data']['relay']} switched" if e["type"] == "relay_changed" else "the feeder fed"
+            count[what] = count.get(what, 0) + 1
+        if not count: return
+        times = lambda n: "once" if n == 1 else f"{n} times"
+        n = {"kind": "firing", "tank_id": self.id, "tank_name": self.tank["name"] or self.id, "ts": int(time.time()),
+             "message": "While the hub was away: " + ", ".join(f"{w} {times(c)}" for w, c in count.items()) + ".",
+             "rule": {"id": 0, "name": "While the hub was away", "type": "relay", "severity": "info", "notify_targets": None}}
+        task = asyncio.create_task(self.hub.notifier.dispatch(n)); self.hub.tasks.add(task); task.add_done_callback(self.hub.tasks.discard)
 
     # -- config reconcile (06 §6.2) --------------------------------------------------------------------------------
     async def reconcile(self):
@@ -126,7 +168,8 @@ class Conn:
             st.set_rev_state(self.id, rev, "applied"); self.drift = None; self.hub.bus.publish(self.id, "config_applied", {"rev": rev, "hash": row["hash"]})
             if self.state: self.state["config"] = {"rev": rev, "hash": row["hash"], "valid": True}
             return "applied"
-        err = r.json().get("error", {})
+        try: err = dict(r.json().get("error", {}))
+        except (ValueError, TypeError, AttributeError): err = {}
         if r.status_code == 422:
             st.set_rev_state(self.id, rev, "rejected", err.get("details", {}).get("errors"))
             self.hub.bus.publish(self.id, "config_rejected", {"rev": rev, "errors": err.get("details", {}).get("errors")})
@@ -145,7 +188,7 @@ class Conn:
         try: r = await self.call("GET", "/state")
         except (httpx.HTTPError, OSError): return                    # the next hello brings it
         if r.status_code != 200: return
-        s = r.json()
+        s = clean_state(r.json())
         before = self.state
         for v in s.get("relays", {}).values(): stamp_override(v, time.time())
         self.state = {**s, "uptime_at": time.time()}
@@ -168,8 +211,18 @@ class Conn:
     # -- ingest (06 §4) -------------------------------------------------------------------------------------------
     async def on_frame(self, m):
         t, d, st = m["type"], m.get("data", {}), self.hub.store
-        if t == "relay": stamp_override(d, time.time())
+        if t == "relay":
+            if not NAME.fullmatch(str(d["name"])): return
+            stamp_override(d, time.time())
+        if t == "event":
+            d = clean_event(d)
+            if not d: return
+        if t == "sample":
+            d = {k: v for k, v in d.items() if k not in ("water_temp", "tds", "rssi") or (isinstance(v, dict) if k != "rssi" else number(v) is not None)}
+            for k in ("water_temp", "tds"):
+                if k in d: d[k] = {"v": number(d[k].get("v")), "valid": bool(d[k].get("valid"))}
         if t == "hello":
+            d = {**d, "state": clean_state(d["state"])}
             for r in d["state"].get("relays", {}).values(): stamp_override(r, time.time())
         if t in ("relay", "sample"): self.hub.bus.publish(self.id, t, d)
         if t == "hello": self.state = {**d["state"], "uptime_at": time.time()}          # so a page can keep counting from here

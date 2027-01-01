@@ -23,3 +23,10 @@ Source: https://snyk.io/articles/top-claude-skills-ui-ux-engineers/
 | AccessLint | Later, maybe. Strong WCAG audit but runs `npx -y @accesslint/mcp@latest` (unpinned remote code) and needs a browser MCP. Pin a version before trying. |
 | Bencium UX Designer | Skip. 72 stars, no licence. |
 | Vercel React Native | Not applicable. |
+
+## Left from the security review (2027-01-01)
+
+- The hub sends a tank's token to any host that answers `/info` with that id. Needs the board to prove it holds the token first (firmware and hub change).
+- A forged SNTP reply can move the board's clock. The design says SNTP wins over the RTC; changing that is a design decision.
+- Idle unauthenticated connections can push the hub's WebSocket off the board (7 sockets, least recently used is purged).
+- `hub/requirements.txt` pins versions but not hashes.

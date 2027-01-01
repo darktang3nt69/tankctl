@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS sessions(sid TEXT PRIMARY KEY, user TEXT, csrf TEXT, 
 CREATE TABLE IF NOT EXISTS api_tokens(name TEXT PRIMARY KEY, sid TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS firmware(version TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, sig TEXT, token TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS pending(id TEXT PRIMARY KEY, address TEXT, token TEXT, mac TEXT, fw TEXT, state TEXT, created REAL, seen REAL);
+CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY AUTOINCREMENT, target_id INTEGER, notice TEXT);
 CREATE TABLE IF NOT EXISTS ota_status(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS tank_care(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS photos(tank_id TEXT PRIMARY KEY, data BLOB, ts REAL);
@@ -75,7 +76,7 @@ class Store:
             with self.lock:
                 toks = self.db.execute("SELECT * FROM api_tokens").fetchall()                # access tokens belong to this hub: a restore must not revive revoked ones
                 src.backup(self.db); self.migrate()                           # one transaction in the backup call; SCHEMA adds tables an older backup lacks
-                self.db.execute("DELETE FROM api_tokens"); self.db.executemany("INSERT INTO api_tokens VALUES(?,?,?)", [tuple(t) for t in toks]); self.db.commit()
+                self.db.execute("DELETE FROM sessions"); self.db.execute("DELETE FROM api_tokens"); self.db.executemany("INSERT INTO api_tokens VALUES(?,?,?)", [tuple(t) for t in toks]); self.db.commit()
         finally: src.close()
 
     def backup(self, dir, day, keep=14):
@@ -153,6 +154,9 @@ class Store:
     def add_event(self, id, boot_id, seq, t, type, data, source):
         if t < "2025": t = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())     # the device had no clock yet: date it on arrival
         self.q("INSERT OR IGNORE INTO events(tank_id,boot_id,seq,t,type,data,source) VALUES(?,?,?,?,?,?,?)", (id, boot_id, seq, t, type, json.dumps(data), source))
+    def prune_events(self, keep=20000):
+        """Newest `keep` per tank; notes are the user's own and stay. A misbehaving board must not fill the volume."""
+        self.q("DELETE FROM events WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY tank_id ORDER BY id DESC) n FROM events WHERE type!='note') WHERE n>?)", (keep,))
     def last_device_event(self, id):
         r = self.q("SELECT boot_id, seq FROM events WHERE tank_id=? AND source='device' ORDER BY id DESC LIMIT 1", (id,)); return r[0] if r else None
     def events(self, id, limit=100, type=None):
@@ -225,6 +229,11 @@ class Store:
     def add_target(self, name, kind, config):
         with self.lock:
             cur = self.db.execute("INSERT INTO notify_targets(name,kind,config) VALUES(?,?,?)", (name, kind, json.dumps(config))); self.db.commit(); return cur.lastrowid
+    def outbox_add(self, target_id, notice):
+        with self.lock:
+            id = self.db.execute("INSERT INTO outbox(target_id, notice) VALUES(?,?)", (target_id, json.dumps(notice))).lastrowid; self.db.commit(); return id
+    def outbox(self): return [{**r, "notice": json.loads(r["notice"])} for r in self.q("SELECT * FROM outbox ORDER BY id")]
+    def outbox_del(self, id): self.q("DELETE FROM outbox WHERE id=?", (id,))
     def targets(self): return [self._target(t) for t in self.q("SELECT * FROM notify_targets ORDER BY id")]
     def target(self, id): t = self.q("SELECT * FROM notify_targets WHERE id=?", (id,)); return self._target(t[0]) if t else None
     def del_target(self, id): self.q("DELETE FROM notify_targets WHERE id=?", (id,))

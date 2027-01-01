@@ -13,4 +13,4 @@ export function useSavedQuery<T extends object>(key: [string, string], queryFn: 
 }
 
 /** On signing out. Display choices stay. */
-export const forgetSaved = () => Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k))
+export const forgetSaved = () => Object.keys(localStorage).filter((k) => k === 'tankctl-tanks' || k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k))

@@ -6,4 +6,4 @@ const BY_TYPE: Record<string, typeof Info> = {
 }
 /** A picture for an event, so a long list can be scanned without reading each line. */
 export const eventIcon = (type: string, data: Record<string, unknown>) =>
-  type === 'care_started' ? (data.kind === 'feed' ? Fish : Wrench) : type.startsWith('ota') ? Cpu : type.startsWith('cutoff_tripped') ? AlertTriangle : (BY_TYPE[type] ?? Info)
+  type === 'care_started' ? (data.kind === 'feed' ? Fish : Wrench) : type.startsWith('ota') ? Cpu : type.startsWith('cutoff_tripped') ? AlertTriangle : (Object.hasOwn(BY_TYPE, type) ? BY_TYPE[type] : Info)

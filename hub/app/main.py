@@ -1,4 +1,4 @@
-import asyncio, contextlib, functools, gzip, hmac, ipaddress, logging, mimetypes, os, pathlib, re, shutil, sqlite3, tempfile, time
+import asyncio, contextlib, functools, gzip, hmac, ipaddress, json, logging, mimetypes, os, pathlib, re, shutil, sqlite3, tempfile, time
 from urllib.parse import urlparse
 from collections import deque
 from fastapi import WebSocket, WebSocketDisconnect
@@ -55,6 +55,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
 
     def daily():                                                 # once a day (and at start): backup, then drop samples older than the retention setting
         daily_backup()
+        hub.store.prune_events()
         days, own, now = hub.store.get_settings()["retention_days"], hub.store.retention_overrides(), time.time()
         if days: hub.store.prune_samples(now - days * 86400, skip=tuple(own))             # tanks with their own retention are done below
         for tank, d in own.items():
@@ -65,7 +66,9 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         for c in list(hub.conns.values()):
             i = hub.store.intent(c.id)
             if c.streaming and not c.fault and i and i["state"] == "pending":
-                async with c.lock: await c.reconcile()
+                try:
+                    async with c.lock: await c.reconcile()
+                except Exception: logging.getLogger("hub").exception("retry failed for %s", c.id)
     hub.retry_saves = retry_saves
 
     async def tick():                                           # time-based transitions (for_s, offline), 06 §7.2
@@ -75,12 +78,16 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             try:
                 if day != (day := time.strftime("%Y%m%d")): daily()
                 hub.care_tick(); hub.ota_tick(); await retry_saves()
-                for c in list(hub.conns.values()): evaluate(c)
-            except Exception: logging.getLogger("hub").exception("tick failed")       # one bad rule or tank must not stop offline detection for all
+            except Exception: logging.getLogger("hub").exception("tick failed")
+            for c in list(hub.conns.values()):
+                try: evaluate(c)
+                except Exception: logging.getLogger("hub").exception("alert check failed for %s", c.id)    # one bad rule or tank must not stop offline detection for all
 
     @contextlib.asynccontextmanager
     async def lifespan(app):
-        for t in hub.store.tanks(): hub.conns[t["id"]] = c = Conn(hub, t); c.start()
+        resend = asyncio.create_task(hub.notifier.resend()); hub.tasks.add(resend); resend.add_done_callback(hub.tasks.discard)
+        for t in hub.store.tanks(): hub.conns[t["id"]] = c = Conn(hub, t); c.catch_up = True; c.start()
+        hub.ota_boot(); hub.care_boot()
         hub.care_tick()                                     # a maintenance window that was open before a restart
         daily()
         ticker = asyncio.create_task(tick())
@@ -116,10 +123,19 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         for k, v in HARDEN.items(): r.headers.setdefault(k, v)
         return r
 
+    async def small_json(request, cap=4096):
+        """The body of a route that needs no login, or None if too big: it is never buffered beyond the cap."""
+        body = b""
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > cap: return None
+        return json.loads(body)
+
     # -- auth -----------------------------------------------------------------------------------------------------
     @app.post(B + "/auth/login")
     async def login(request: Request):
-        b, ip, now = await request.json(), request.client.host if request.client else "?", time.time()
+        b, ip, now = await small_json(request), request.client.host if request.client else "?", time.time()
+        if b is None: return err(413, "too_large", "that request is too big")
         q = attempts.setdefault(ip, deque())
         while q and now - q[0] > 60: q.popleft()
         if len(q) >= 5: return err(429, "rate_limited", "too many login attempts; wait a minute")
@@ -162,14 +178,16 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         await sock.accept()
         origin = sock.headers.get("origin")
         if origin and urlparse(origin).netloc != sock.headers.get("host"): await sock.close(4403); return
-        if auth_on and not hub.store.session(sha(sock.cookies.get("tc_session", ""))): await sock.close(4401); return
+        signed_in = lambda: not auth_on or hub.store.session(sha(sock.cookies.get("tc_session", "")))
+        if not signed_in(): await sock.close(4401); return
         c = hub.bus.add()
         try:
             await sock.send_json({"v": 1, "type": "hello", "data": {"tanks": [view(x) for x in hub.conns.values()]}})
             recv = asyncio.create_task(sock.receive_json())
             while not c.dead:
                 waiter = asyncio.create_task(c.ev.wait())
-                done, _ = await asyncio.wait({recv, waiter}, return_when=asyncio.FIRST_COMPLETED)
+                done, _ = await asyncio.wait({recv, waiter}, timeout=30, return_when=asyncio.FIRST_COMPLETED)
+                if not signed_in(): waiter.cancel(); await sock.close(4401); break     # logout, password change or expiry
                 if recv in done:
                     m = recv.result(); recv = asyncio.create_task(sock.receive_json())
                     if m.get("op") == "ping": c.q.append({"v": 1, "type": "pong"}); c.ev.set()
@@ -308,12 +326,13 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         if hub.store.tank(id): hub.store.update_tank(id, name=name, address=address, token=token)
         else: hub.store.add_tank(id, name, address, token)
         hub.conns[id] = c = Conn(hub, hub.store.tank(id)); c.start()
-    hello.register(app, hub, B, restoring, attempts, lan_address, connect, err)
+    hello.register(app, hub, B, restoring, attempts, lan_address, connect, err, small_json)
 
     @app.post(B + "/announce")
     async def announce(request: Request):
         """A device reporting its current address, proved with its own token (04 §1). The hub follows it."""
-        b, src, now = await request.json(), request.client.host if request.client else "?", time.time()
+        b, src, now = await small_json(request), request.client.host if request.client else "?", time.time()
+        if b is None: return err(413, "too_large", "that request is too big")
         q = attempts.setdefault(("announce", src), deque())
         while q and now - q[0] > 60: q.popleft()
         if len(q) >= 20: return err(429, "rate_limited", "too many failed reports; wait a minute")

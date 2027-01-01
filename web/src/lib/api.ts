@@ -3,12 +3,15 @@ import type { Week } from './week'
 import type { DeviceState, Relay, TankView } from './status'
 import type { ConfigDoc } from './edit'
 import type { Sample } from './present'
+import { forgetSaved } from './saved-query'
 
 export class ApiError extends Error {
   status: number; code: string; errors?: ConfigError[]
   constructor(status: number, code: string, message: string, errors?: ConfigError[]) { super(message); this.status = status; this.code = code; this.errors = errors }
 }
 let csrf = ''
+// relay names come from the board: encoded, so one can never steer a click to another route
+const relayPath = (id: string, relay: string) => `/tanks/${encodeURIComponent(id)}/relays/${encodeURIComponent(relay)}`
 
 async function call<T>(method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
   const r = await fetch(`/api/v1${path}`, {
@@ -24,7 +27,7 @@ async function call<T>(method: string, path: string, body?: unknown, extra?: Rec
 export type ConfigError = { pointer?: string; code?: string; message?: string }
 export type Config = { intent: { rev: number; doc: ConfigDoc } | null; device_rev: number; drift: string | null }
 export type ActiveAlert = { rule_id: number; rule: string; severity: string; tank_id: string; subject: string; detail: string; state: string; acked: number }
-export type Pending = { id: string; address: string; mac: string; fw: string; replaces: boolean }
+export type Pending = { id: string; address: string; mac: string; fw: string; replaces: boolean; key: string }
 export type OtaStatus = { version: string; state: 'sending' | 'acknowledged' | 'installed' | 'refused' | 'no_answer' | 'rolled_back' | 'timed_out'; detail: string }
 export type Firmware = { version: string; size: number; sha256?: string; created?: number; kept?: boolean; notes?: string }
 export type CareKind = 'feed' | 'maintenance'
@@ -41,7 +44,11 @@ export type BackupFile = { name: string; at: number; bytes: number }
 export type About = { version: string; uptime_s: number; db_bytes: number; tanks: number; samples: number; oldest_sample: number | null; backup: { latest: string | null; at: number | null; count: number } }
 
 export const api = {
-  me: async () => { const m = await call<{ user: string | null; csrf: string | null }>('GET', '/auth/me'); csrf = m.csrf ?? ''; return m },
+  me: async () => {
+    // every way a session ends (expiry, sign out everywhere, new password, restore) ends up here: drop what this browser kept
+    const m = await call<{ user: string | null; csrf: string | null }>('GET', '/auth/me').catch((e) => { if (e.status === 401) forgetSaved(); throw e })
+    csrf = m.csrf ?? ''; return m
+  },
   login: async (name: string, password: string) => { const r = await call<{ user: string; csrf: string }>('POST', '/auth/login', { name, password }); csrf = r.csrf; return r },
   logout: () => call('POST', '/auth/logout'),
   week: (id: string) => call<Week>('GET', `/tanks/${id}/week`),
@@ -80,7 +87,7 @@ export const api = {
   feeder: (id: string) => call('POST', `/tanks/${id}/feeder`),
   pinTest: (id: string, b: PinTest) => call('POST', `/tanks/${id}/pintest`, b),
   pending: () => call<{ pending: Pending[] }>('GET', '/pending'),
-  acceptPending: (id: string, name: string) => call('POST', `/pending/${id}/accept`, { name }),
+  acceptPending: (id: string, name: string, key: string) => call('POST', `/pending/${id}/accept`, { name, key }),
   rejectPending: (id: string) => call('DELETE', `/pending/${id}`),
   otaStatus: () => call<{ tanks: Record<string, OtaStatus> }>('GET', '/firmware/status'),
   otaHistory: () => call<{ history: (EventRow & { tank_id: string; tank: string })[] }>('GET', '/firmware/history'),
@@ -102,7 +109,7 @@ export const api = {
   testTarget: (id: number) => call<{ delivered: boolean }>('POST', `/notify/targets/${id}/test`),
   delTarget: (id: number) => call('DELETE', `/notify/targets/${id}`),
   override: (id: string, relay: string, state: 'on' | 'off', ttl_s: number) =>
-    call<{ relay: Relay }>('POST', `/tanks/${id}/relays/${relay}/override`, { state, ttl_s, id: `ui-${Math.random().toString(36).slice(2, 10)}`, source: 'web' }),
-  cancel: (id: string, relay: string) => call('DELETE', `/tanks/${id}/relays/${relay}/override`),
-  rearm: (id: string, relay: string) => call('POST', `/tanks/${id}/relays/${relay}/rearm`),
+    call<{ relay: Relay }>('POST', `${relayPath(id, relay)}/override`, { state, ttl_s, id: `ui-${Math.random().toString(36).slice(2, 10)}`, source: 'web' }),
+  cancel: (id: string, relay: string) => call('DELETE', `${relayPath(id, relay)}/override`),
+  rearm: (id: string, relay: string) => call('POST', `${relayPath(id, relay)}/rearm`),
 }

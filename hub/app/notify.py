@@ -1,5 +1,5 @@
 """ntfy + Discord + webhook delivery (06 §7.3): retries, HMAC signature, per-target rate limit. Target config is stored in plaintext (ponytail: Fernet-encrypt with a secret env key)."""
-import asyncio, hashlib, hmac, json, time
+import asyncio, hashlib, hmac, json, logging, time
 import httpx
 from .alerts.engine import iso
 from .text import compose, title
@@ -16,8 +16,18 @@ class Notifier:
     async def dispatch(self, n):
         want = n["rule"]["notify_targets"]
         if want is None: want = self.st.settings_for(n["tank_id"])["notify_targets"]         # then the tank's own choice; None means everyone
-        for t in self.st.targets():
-            if t["enabled"] and (want is None or t["id"] in want): await self.send(t, n)
+        jobs = [(self.st.outbox_add(t["id"], n), t) for t in self.st.targets() if t["enabled"] and (want is None or t["id"] in want)]
+        for row, t in jobs:
+            await self.send(t, n); self.st.outbox_del(row)        # a restart skips the delete, and resend() picks it up
+
+    async def resend(self):
+        """Messages a restart cut off. Older than an hour is stale news and is dropped."""
+        for row in self.st.outbox():
+            t = self.st.target(row["target_id"])
+            try:
+                if t and t["enabled"] and time.time() - row["notice"]["ts"] < 3600: await self.send(t, row["notice"])
+            except Exception: logging.getLogger("hub").exception("resend failed")
+            self.st.outbox_del(row["id"])
 
     async def send(self, t, n, now=None):
         now = time.time() if now is None else now

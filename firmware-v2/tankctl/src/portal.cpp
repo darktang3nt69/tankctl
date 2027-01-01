@@ -9,6 +9,7 @@
 
 static DNSServer dns;
 static String scan_options;
+static String form_key;                                 // in the form and back again: another web page cannot post it
 
 void portal_start() {
   const NetCfg net = store_net();
@@ -20,6 +21,7 @@ void portal_start() {
   const String pin = store_ap_pin();
   WiFi.softAP(name, pin.c_str());
   dns.start(53, "*", WiFi.softAPIP());
+  form_key = String(esp_random(), HEX) + String(esp_random(), HEX);
   WiFi.scanNetworks(true);
   Serial.printf("Setup: join WiFi '%s' (password %s), then open http://192.168.4.1/\n", name, pin.c_str());
 }
@@ -47,7 +49,11 @@ static bool from_ap(httpd_req_t* r) {                  // the LAN must never be 
   socklen_t len = sizeof a;
   if (getsockname(httpd_req_to_sockfd(r), (sockaddr*)&a, &len)) return false;
   const uint32_t ip = a.sin6_family == AF_INET ? ((sockaddr_in*)&a)->sin_addr.s_addr : a.sin6_addr.un.u32_addr[3];
-  return ip == (uint32_t)WiFi.softAPIP();
+  if (ip != (uint32_t)WiFi.softAPIP()) return false;
+  len = sizeof a;                                      // and the caller must be on the hotspot, not routed in from the LAN
+  if (getpeername(httpd_req_to_sockfd(r), (sockaddr*)&a, &len)) return false;
+  const uint32_t from = a.sin6_family == AF_INET ? ((sockaddr_in*)&a)->sin_addr.s_addr : a.sin6_addr.un.u32_addr[3];
+  return (from & 0x00FFFFFF) == (ip & 0x00FFFFFF);     // same /24 (network byte order)
 }
 
 static esp_err_t page(httpd_req_t* r, const char* message) {
@@ -58,6 +64,7 @@ static esp_err_t page(httpd_req_t* r, const char* message) {
       "<style>body{font:16px system-ui;max-width:28em;margin:2em auto;padding:0 1em}label{display:block;margin-top:1em}"
       "input,textarea,button{width:100%;box-sizing:border-box;font:inherit;padding:.5em}button{margin-top:1.5em}</style><h1>TankCtl setup</h1>";
   h += std::string("<p><strong>") + message + "</strong></p><form method=post action=/save>";
+  h += std::string("<input type=hidden name=key value=") + form_key.c_str() + ">";
   h += "<label>WiFi name<input name=ssid list=nets maxlength=32 required value=\"" + esc(net.ssid) + "\"></label><datalist id=nets>" + scan_options.c_str() + "</datalist>";
   h += "<label>WiFi password<input name=pass type=password maxlength=63></label>";
   h += "<label>Hub address<input name=hub type=url pattern='https://.+' maxlength=128 required placeholder=https://hub.example.com value=\"" + esc(net.hub) + "\"></label>";
@@ -92,6 +99,7 @@ static esp_err_t save(httpd_req_t* r) {
   }
   const NetCfg old = store_net();
   auto v = [&](const char* k) { return String(tc::form_value(body, k).c_str()); };
+  if (v("key") != form_key) return page(r, "This page is out of date. Check the details and save again.");
   NetCfg n{v("ssid"), v("pass"), v("hub"), v("ca"), v("id")};
   n.hub.trim();
   while (n.hub.endsWith("/")) n.hub.remove(n.hub.length() - 1);
