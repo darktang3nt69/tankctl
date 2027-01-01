@@ -131,6 +131,13 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             if len(body) > cap: return None
         return json.loads(body)
 
+    def still_allowed(request):
+        """Asked again once a slow body has arrived: signing out must also stop a request that was already open."""
+        if not auth_on: return True
+        if request.state.sid: return bool(hub.store.session(request.state.sid))
+        return hub.store.token_ok(sha(request.headers.get("authorization", "")[7:]))
+    gone = lambda: err(401, "unauthorized", "login required")
+
     # -- auth -----------------------------------------------------------------------------------------------------
     @app.post(B + "/auth/login")
     async def login(request: Request):
@@ -153,8 +160,11 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     def me(request: Request): return {"user": request.state.user, "csrf": request.state.csrf} if auth_on else {"user": None, "csrf": None}
     @app.post(B + "/auth/password")
     async def password(request: Request):
-        b, u = await request.json(), request.state.user
-        if not check_pw(b.get("old", ""), hub.store.user_pw(u) or ""): return err(401, "bad_credentials", "wrong current password")
+        b, u, now = await request.json(), request.state.user, time.time()
+        q = attempts.setdefault(("password", u), deque())
+        while q and now - q[0] > 60: q.popleft()
+        if len(q) >= 5: return err(429, "rate_limited", "too many attempts; wait a minute")
+        if not check_pw(b.get("old", ""), hub.store.user_pw(u) or ""): q.append(now); return err(401, "bad_credentials", "wrong current password")
         if len(b.get("new", "")) < 8: return err(422, "validation_failed", "new password must be at least 8 characters")
         hub.store.set_user(u, hash_pw(b["new"])); hub.store.del_user_sessions(u); return {"ok": True}
     @app.post(B + "/auth/logout-all")
@@ -165,6 +175,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     async def make_token(request: Request):
         name = (await request.json()).get("name")
         if not isinstance(name, str) or not re.fullmatch(r"[\w-]{1,40}", name): return err(422, "validation_failed", "name must be 1-40 letters, numbers, dashes or underscores")
+        if not still_allowed(request): return gone()
         if name in hub.store.tokens(): return err(409, "exists", "a token with that name exists already")      # replacing it would silently kill the old one
         tok = new_token("hub_"); hub.store.add_token(name, sha(tok)); return {"name": name, "token": tok}   # shown once
     @app.get(B + "/auth/tokens")
@@ -479,6 +490,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
                     n += len(chunk)
                     if n > cap: return err(413, "too_large", "That file is too big to be a TankCtl backup.")
                     out.write(chunk)
+            if not still_allowed(request): return gone()
             return await do_restore(f)
     @app.post(B + "/backups/{name}/restore")
     async def restore_named(name: str):

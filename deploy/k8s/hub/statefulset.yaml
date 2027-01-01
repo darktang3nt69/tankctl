@@ -34,9 +34,10 @@ spec:
           resources:
             requests: { cpu: 50m, memory: 128Mi }
             limits: { memory: 256Mi }          # no CPU limit: it would throttle the event loop
-          startupProbe: { httpGet: { path: /healthz, port: http }, failureThreshold: 30, periodSeconds: 2 }
-          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
-          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 20, failureThreshold: 3 }
+          # exec, not httpGet: Cilium labels kubelet probes "world" here, and the port stays closed to everything but the gateway
+          startupProbe: { exec: &healthz { command: [python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=4)"] }, failureThreshold: 30, periodSeconds: 2, timeoutSeconds: 5 }
+          readinessProbe: { exec: *healthz, periodSeconds: 10, timeoutSeconds: 5 }
+          livenessProbe: { exec: *healthz, periodSeconds: 20, failureThreshold: 3, timeoutSeconds: 5 }
       volumes:
         - { name: tmp, emptyDir: {} }
   volumeClaimTemplates:

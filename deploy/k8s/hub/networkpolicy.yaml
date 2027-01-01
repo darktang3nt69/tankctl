@@ -1,5 +1,5 @@
 # Locks the hub pod down to what it needs. Enforced by Cilium.
-#   in : the Envoy gateway pods on the web port (kubelet probes: see ciliumpolicy.yaml)
+#   in : the Envoy gateway pods on the web port (kubelet probes run inside the pod)
 #   out: DNS, the tank devices on the home LAN (port 80), and the internet on 443 (Discord, ntfy.sh)
 # Everything else, including other pods in the cluster, is refused.
 # Roll back with: kubectl -n tankctl delete networkpolicy tankctl-hub

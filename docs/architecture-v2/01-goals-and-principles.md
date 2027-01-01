@@ -90,7 +90,7 @@ Trust boundaries: (a) browser ↔ hub (authenticated session); (b) hub ↔ devic
 | Scheduler/logic bug | Independent ceiling task still cuts relay at its ceiling | n/a | `cutoff_tripped` event + alert |
 | Heap exhaustion from network load | Net task sheds WS clients; control unaffected; TWDT reboots only if control starves | Reconnect | `heap_low` warning |
 | Hub DB corruption | n/a | Restore from daily backup; devices unaffected; intended configs re-adopted from devices | Admin recovery doc (08) |
-| Hub compromise | Device clamps config to hard limits; signed OTA only | Attacker can change configs/overrides within limits | Mitigation: network isolation, tokens |
+| Hub compromise | Device clamps config to hard limits; signed OTA only | Attacker can change configs and overrides, re-arm trips, and redeclare a pin's kind to escape its limit | Mitigation: network isolation, tokens |
 | Water sensor failure | `valid=false`, `sensor_invalid` event; heater (future) fails to off | Alert | Stat tile shows "—" |
 
 ## 8. Scale and performance targets

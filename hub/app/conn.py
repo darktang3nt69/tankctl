@@ -1,10 +1,10 @@
 """One TankConnection per tank (06 §2-§4): handshake -> sync (reconcile config, backfill history, catch up events) -> WS stream."""
-import asyncio, json, logging, random, re, time
+import asyncio, hashlib, hmac, json, logging, random, re, secrets, time
 from datetime import datetime
 import httpx
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
-from .config import canonical_hash
+from .config import canonical_hash, schema_errors
 
 def stamp_override(relay, now):
     """The device reports seconds remaining at send time; keep a deadline so it stays true when read later."""
@@ -17,9 +17,16 @@ NAME = re.compile(r"[a-z][a-z0-9_]{0,15}")      # relay and sensor names (contra
 def named(v): return {k: x for k, x in list(v.items())[:16] if NAME.fullmatch(k) and isinstance(x, dict)} if isinstance(v, dict) else {}
 def number(v): return v if type(v) in (int, float) else None
 
+def clean_relay(v):
+    if not isinstance(v.get("reason", ""), str): v["reason"] = ""
+
 def clean_state(s):
     if not isinstance(s, dict): raise ValueError("state is not an object")
     s = {**s, **{k: s[k] if isinstance(s.get(k), dict) else {} for k in ("config", "time", "net")}, "relays": named(s.get("relays")), "sensors": named(s.get("sensors"))}
+    if type(s["config"].get("rev", 0)) is not int: s["config"]["rev"] = 0
+    if not isinstance(s["config"].get("hash", ""), (str, type(None))): s["config"]["hash"] = None
+    if not isinstance(s["time"].get("local", ""), str): del s["time"]["local"]
+    for v in s["relays"].values(): clean_relay(v)
     for v in s["sensors"].values():
         if "value" in v: v["value"] = number(v["value"])
     if "rssi" in s["net"]: s["net"]["rssi"] = number(s["net"]["rssi"])
@@ -29,7 +36,9 @@ def clean_state(s):
 def clean_event(e):
     """The event if it is usable, else None."""
     if not (isinstance(e, dict) and isinstance(e.get("t"), str) and type(e.get("seq")) is int and isinstance(e.get("type"), str) and re.fullmatch(r"[a-z_]{1,40}", e["type"])): return None
-    d = e["data"] if isinstance(e.get("data"), dict) and len(json.dumps(e["data"])) <= 1024 else {}
+    if e["type"] == "note" or e["type"].startswith("care_") or len(e["t"]) > 32: return None        # written by people and by the hub only
+    d = e["data"] if isinstance(e.get("data"), dict) else {}
+    d = {k: v for k, v in list(d.items())[:12] if len(k) <= 32 and (type(v) in (int, float, bool) or isinstance(v, str) and len(v) <= 64)}
     if e["type"] == "relay_changed" and not (isinstance(d.get("relay"), str) and NAME.fullmatch(d["relay"]) and "on" in d): return None
     return {**e, "data": d}
 
@@ -46,6 +55,7 @@ class Conn:
         self.last_seen, self.lost_at, self.task, self.pub_status = None, time.time(), None, None
         self.pub_drift = None
         self.why_pending = None                            # why the last settings push is still waiting
+        self.trusted = False                               # this session: the board has shown it holds the token (or is too old to)
         self.catch_up = False                              # first sync after a hub start: tell what happened meanwhile
 
     # -- status ---------------------------------------------------------------------------------------------------
@@ -78,16 +88,37 @@ class Conn:
             except (httpx.HTTPError, OSError, WebSocketException, asyncio.TimeoutError, ValueError, KeyError): pass
             except Exception: logging.getLogger("hub").exception("tank %s: connection failed", self.id)    # never let the task die: the tank would stay "online"
             if self.streaming: self.lost_at = time.time()
-            self.streaming = False
+            self.streaming = self.trusted = False
             b = self.hub.backoff[min(i, len(self.hub.backoff) - 1)]; i += 1
             await asyncio.sleep(b * random.uniform(0.8, 1.2))
 
-    def call(self, method, path, headers=None, **kw):
-        return self.client.request(method, path, headers={"Authorization": f"Bearer {self.tank['token']}", **(headers or {})}, **kw)
+    async def call(self, method, path, headers=None, **kw):
+        if not self.trusted and (self.fault == "identity_mismatch" or self.hub.store.proven(self.id)): raise httpx.ConnectError("not verified")    # never hand the token to an unchecked host
+        return await self.fetch(method, path, headers={"Authorization": f"Bearer {self.tank['token']}", **(headers or {})}, **kw)
+
+    async def fetch(self, method, path, limit=1 << 20, **kw):
+        """A reply from the tank's address, cut off at `limit` bytes and 30 s: whatever answers there must not fill the hub's memory."""
+        async def read():
+            async with self.client.stream(method, path, **kw) as r:
+                body = b""
+                async for chunk in r.aiter_bytes():
+                    body += chunk
+                    if len(body) > limit: raise httpx.ReadError("the reply is too big")
+                return httpx.Response(r.status_code, content=body)
+        return await asyncio.wait_for(read(), 30)
 
     async def session(self):
-        info = (await self.client.get("/info")).json()
+        nonce = secrets.token_hex(16)
+        info = (await self.fetch("GET", "/info", params={"nonce": nonce})).json()
         if info["id"] != self.id: raise Fault("identity_mismatch")
+        # Proof before token. Firmware without it is taken on its word until it has proved itself once.
+        st, proof = self.hub.store, info.get("proof")
+        if proof is not None:
+            want = hmac.new(self.tank["token"].encode(), f"tankctl-proof:{nonce}".encode(), hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(str(proof).encode(), want.encode()): raise Fault("auth_failed")
+            st.set_proven(self.id)
+        elif st.proven(self.id): raise Fault("identity_mismatch")
+        self.trusted = True
         r = await self.call("GET", "/state")
         if r.status_code == 401: raise Fault("auth_failed")
         self.fault = None; self.state = clean_state(r.json()); self.last_seen = self.state["uptime_at"] = time.time()
@@ -104,19 +135,21 @@ class Conn:
     # -- sync (06 §3) ---------------------------------------------------------------------------------------------
     async def sync(self):
         await self.reconcile()
-        last = self.hub.store.q("SELECT MAX(ts) m FROM samples WHERE tank_id=?", (self.id,))[0]["m"] or 0
+        soon = time.time() + 86400                           # a board clock far ahead must not stop the backfill for good
+        last = self.hub.store.q("SELECT MAX(ts) m FROM samples WHERE tank_id=? AND ts<?", (self.id, soon))[0]["m"] or 0
         since = max(0, int(last) - 120)
         for _ in range(10):                                  # the device sends at most 500, oldest first; it holds 1440
             page = (await self.call("GET", "/history", params={"since": since})).json().get("samples", [])
             for s in page:
                 ts = epoch(s["t"])
-                if ts >= last - 120: self.hub.store.add_sample_if_minute_empty(self.id, ts, number(s.get("water_temp")), number(s.get("tds")), number(s.get("flags")) or 0)
+                if last - 120 <= ts < soon: self.hub.store.add_sample_if_minute_empty(self.id, ts, number(s.get("water_temp")), number(s.get("tds")), number(s.get("flags")) or 0)
             if len(page) < 500: break
             since = int(epoch(page[-1]["t"])) + 1
         known = self.hub.store.last_device_event(self.id) or {"boot_id": 0, "seq": 0}
         ev = (await self.call("GET", "/events", params={"boot_id": known["boot_id"], "since_seq": known["seq"]})).json()
         events = [e for e in map(clean_event, ev["events"]) if e]
         for e in events: self.hub.store.add_event(self.id, ev["boot_id"], e["seq"], e["t"], e["type"], e["data"], "device")
+        if any(e["type"] == "rtc_drift_large" for e in events): await self.set_clock()
         if known["boot_id"]: self.away(events)         # a tank never heard before has only history
         self.catch_up = False
 
@@ -154,6 +187,7 @@ class Conn:
 
     async def candidate(self):
         r = (await self.call("GET", "/config")).json()
+        if type(r["rev"]) is not int or schema_errors({k: v for k, v in r["config"].items() if k != "rev"}): return    # never keep a config that does not fit the contract
         # ponytail: INSERT OR IGNORE: a hub rev with the same number but different content keeps its row; revs are max(hub, device)+1 so collisions need out-of-band edits
         self.hub.store.add_rev(self.id, r["rev"], {k: v for k, v in r["config"].items() if k != "rev"}, r["hash"], "device", "device ahead", "candidate")
         self.drift = "device_ahead"
@@ -184,6 +218,11 @@ class Conn:
         self.hub.bus.publish(self.id, "config_pending", {"rev": rev})
         return rev, await self.push(rev)
 
+    async def set_clock(self):
+        """The board will not let internet time move its clock by more than 10 minutes; the hub, which it trusts, may."""
+        try: await self.call("POST", "/time", json={"utc": int(time.time())})
+        except (httpx.HTTPError, OSError): pass
+
     async def refresh_state(self):
         try: r = await self.call("GET", "/state")
         except (httpx.HTTPError, OSError): return                    # the next hello brings it
@@ -202,6 +241,7 @@ class Conn:
             name, message = f"{relay.capitalize()} {state}", f"The {relay} turned {state}{why.get(data.get('reason'), '')}."
         elif type == "fed":
             p = data.get("portions", 1)
+            if not isinstance(p, int) or not 0 < p <= 10: p = 1
             name, message = "Fed", f"The feeder dropped food ({p} portion{'' if p == 1 else 's'})."
         else: return
         n = {"kind": "firing", "tank_id": self.id, "tank_name": self.tank["name"] or self.id, "message": message, "ts": int(time.time()),
@@ -213,7 +253,8 @@ class Conn:
         t, d, st = m["type"], m.get("data", {}), self.hub.store
         if t == "relay":
             if not NAME.fullmatch(str(d["name"])): return
-            stamp_override(d, time.time())
+            clean_relay(d); stamp_override(d, time.time())
+        if t == "config" and type(d.get("rev")) is not int: return
         if t == "event":
             d = clean_event(d)
             if not d: return
@@ -229,6 +270,7 @@ class Conn:
         elif t == "relay" and self.state: self.state.setdefault("relays", {})[d["name"]] = {k: v for k, v in d.items() if k != "name"}
         elif t == "event":
             st.add_event(self.id, m["boot_id"], d["seq"], d["t"], d["type"], d["data"], "device")
+            if d["type"] == "rtc_drift_large": await self.set_clock()
             self.announce(d["type"], d["data"])     # live events only: history fetched after an outage is not replayed to the phone
             await self.refresh_state()      # deltas only carry on/off changes: not the clock, a new countdown or a new auto-off
             self.hub.bus.publish(self.id, t, d)
@@ -236,7 +278,7 @@ class Conn:
             got = {k: d[k] for k in ("water_temp", "tds") if d.get(k)}             # a sensor that is not fitted is simply not there
             if got:
                 s = lambda k: got[k]["v"] if k in got and got[k]["valid"] else None
-                st.add_sample(self.id, epoch(m["ts"]), s("water_temp"), s("tds"), 0 if got.get("water_temp", {}).get("valid", True) else 3)
+                if epoch(m["ts"]) < time.time() + 86400: st.add_sample(self.id, epoch(m["ts"]), s("water_temp"), s("tds"), 0 if got.get("water_temp", {}).get("valid", True) else 3)
             if self.state:
                 for k, v in got.items(): self.state.setdefault("sensors", {}).setdefault(k, {}).update(value=v["v"], valid=v["valid"])
                 if "rssi" in d: self.state.setdefault("net", {})["rssi"] = d["rssi"]

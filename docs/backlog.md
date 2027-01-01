@@ -6,7 +6,7 @@ Written 2026-12-15. Items are things we chose to leave for later, with why.
 - **Row-level `transition-all` in shadcn primitives** (`button.tsx`, `badge.tsx`). Cosmetic; list the properties if animation ever looks heavy.
 
 ## Ops
-- **Hub NetworkPolicy: live since 2026-12-15 (networkpolicy.yaml + ciliumpolicy.yaml).** Kubelet probes reach the pod as Cilium identity "world" (not host), so `ciliumpolicy.yaml` opens 8080 to host/remote-node/world; pod IPs are not routable from outside the cluster. Tighter option: find why the probe is labelled world and allow only the host entity. Egress is locked to DNS, devices (192.168.2.0/24:80) and internet :443 (not private ranges): update it if devices move subnet or a self-hosted ntfy on the LAN is added.
+- **Hub NetworkPolicy** (networkpolicy.yaml). Egress is locked to DNS, devices (192.168.2.0/24:80) and internet :443 (not private ranges): update it if devices move subnet or a self-hosted ntfy on the LAN is added.
 
 ## Firmware
 
@@ -26,7 +26,7 @@ Source: https://snyk.io/articles/top-claude-skills-ui-ux-engineers/
 
 ## Left from the security review (2027-01-01)
 
-- The hub sends a tank's token to any host that answers `/info` with that id. Needs the board to prove it holds the token first (firmware and hub change).
-- A forged SNTP reply can move the board's clock. The design says SNTP wins over the RTC; changing that is a design decision.
-- Idle unauthenticated connections can push the hub's WebSocket off the board (7 sockets, least recently used is purged).
+- The token proof (`/info?nonce=`) does not bind the board's address: a host that can relay the nonce to the real board still passes.
+- A forged SNTP reply can still move a trusted clock by up to 10 minutes per sync.
 - `hub/requirements.txt` pins versions but not hashes.
+- Whoever holds a tank's token can declare a heater's pin as another kind, or re-arm a tripped relay, and so pass its time limit. Stopping that needs a step at the board itself.

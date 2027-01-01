@@ -2,8 +2,9 @@
 import asyncio, pathlib, sys, tempfile, unittest
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1])]
 from fastapi.testclient import TestClient
+import httpx
 from starlette.websockets import WebSocketDisconnect
-from app.conn import clean_event, clean_state
+from app.conn import Conn, Fault, clean_event, clean_state
 from app.main import create_app
 from app.store import Store
 
@@ -28,6 +29,32 @@ class Untrusted(unittest.TestCase):
         for i in range(5): st.add_event("a", 1, i, "2026-01-01T00:00:00Z", "fed", {}, "device")
         st.prune_events(keep=2)
         self.assertEqual([e["type"] for e in st.events("a")], ["fed", "fed", "note"])
+
+    def test_the_token_is_never_sent_to_a_host_that_cannot_prove_it_holds_it(self):
+        async def run():
+            seen = []
+            def impostor(request):
+                seen.append(request.headers.get("authorization"))
+                return httpx.Response(200, json={"id": "a"})                  # knows the public id, not the token
+            st = Store(":memory:"); st.add_tank("a", "A", "http://192.168.2.9", "t" * 32); st.set_proven("a")
+            c = Conn(type("Hub", (), {"store": st})(), st.tank("a")); c.client = httpx.AsyncClient(transport=httpx.MockTransport(impostor), base_url="http://x")
+            with self.assertRaises(Fault): await c.session()
+            with self.assertRaises(httpx.ConnectError): await c.call("POST", "/feeder")
+            await c.client.aclose(); st.db.close()
+            self.assertEqual(seen, [None])
+        asyncio.run(run())
+
+    def test_board_cannot_write_notes_or_break_the_tank_list(self):
+        self.assertIsNone(clean_event({"seq": 1, "t": "2026-01-01T00:00:00Z", "type": "note", "data": {}}))
+        self.assertEqual(clean_state({"config": {"rev": "9"}})["config"]["rev"], 0)
+
+    def test_an_endless_reply_is_cut_off(self):
+        async def run():
+            c = Conn(type("Hub", (), {})(), {"id": "a", "address": "http://192.168.2.9"})
+            c.client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=b"x" * 2000)), base_url="http://x")
+            with self.assertRaises(httpx.ReadError): await c.fetch("GET", "/info", limit=1000)
+            await c.client.aclose()
+        asyncio.run(run())
 
     def test_restore_ends_every_session(self):
         with tempfile.TemporaryDirectory() as d:

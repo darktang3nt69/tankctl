@@ -217,7 +217,10 @@ static void rtc_write(time_t t) {
   Wire.write((uint8_t)(status & ~0x80));                             // clear the oscillator-stop flag
   Wire.endTransmission();
 }
-static void set_clock(int64_t utc) { timeval tv{(time_t)utc, 0}; settimeofday(&tv, nullptr); }
+static int64_t anchor_utc;                   // the clock as last set by a source we took: SNTP overwrites the system one before we can judge it
+static uint64_t anchor_at;
+static void anchor(int64_t utc) { anchor_utc = utc; anchor_at = mono_ms(); }
+static void set_clock(int64_t utc) { timeval tv{(time_t)utc, 0}; settimeofday(&tv, nullptr); anchor(utc); }
 
 static void rtc_poll() {
   int64_t utc; bool osf;
@@ -227,10 +230,12 @@ static void rtc_poll() {
   rtc_osf = ok && osf;
   rtc_ok = ok && !osf && utc >= TANKCTL_BUILD_UTC && utc < 4102444800LL;
   if (rtc_ok && !sntp_fresh() && !manual_time && llabs(utc - (int64_t)time(nullptr)) > 1) set_clock(utc);
+  else if (rtc_ok && !sntp_fresh() && !manual_time) anchor(utc);
 }
 
 void time_sntp_synced() { sntp_pending = true; }
 void time_set_manual(int64_t utc) {
+  if (g_rtc_present) rtc_write(utc);                    // or a wrong RTC comes back at the next boot
   Lock l;
   set_clock(utc);
   manual_time = true;
@@ -240,10 +245,18 @@ void time_set_manual(int64_t utc) {
 
 static void handle_sntp() {
   if (!sntp_pending.exchange(false)) return;
-  const time_t now = time(nullptr);
-  int64_t rtc = now; bool osf;
+  const time_t now = time(nullptr);                     // SNTP has already set the system clock
+  const int64_t own = anchor_at ? anchor_utc + (int64_t)((mono_ms() - anchor_at) / 1000) : now;
+  int64_t rtc = own; bool osf;
   if (g_rtc_present) rtc_read(rtc, osf);
-  { Lock l; sntp_at_ms = mono_ms(); last_sntp = now; g_core.time_sntp(now, rtc); }
+  { Lock l;
+    const bool trusted = g_core.time_trusted();
+    if (!tankctl::tt_sntp_ok(trusted, now, own, TANKCTL_BUILD_UTC)) {
+      if (trusted) g_core.time_sntp(now, own);          // stays trusted and reports rtc_drift_large; the hub answers with POST /time
+      if (anchor_at) set_clock(own);
+      return;
+    }
+    sntp_at_ms = mono_ms(); last_sntp = now; anchor(now); g_core.time_sntp(now, rtc); }
   if (g_rtc_present) { rtc_write(now); rtc_poll(); }
 }
 

@@ -119,6 +119,7 @@ def register(app, hub, B, folder, public_url, conn_or_404, proxy, err):
         back = older(version, (c.state or {}).get("fw"))
         d = {"version": version, "state": "sending", "detail": "", "sent": time.time(), "done": None, "after": st.last_event_id(id, "ota_rolled_back")}
         st.set_ota_status(id, d); log(id, "ota_started", {"version": version, "rollback": back})
+        if back: st.forget_proof(id)          # the older firmware may not know how to prove itself
         res = await proxy(c, "POST", "/ota", headers={"X-Force": "1"} if back else None, json={"version": version, "url": f"{base}/fw/{version}/{f['token']}/tankctl-esp32.bin", "size": f["size"], "sha256": f["sha256"], "sig": f["sig"]})
         if res.status_code < 300:
             d["state"] = "acknowledged"; st.set_ota_status(id, d); log(id, "ota_ack", {"version": version})

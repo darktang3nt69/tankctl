@@ -56,6 +56,13 @@ static bool from_ap(httpd_req_t* r) {                  // the LAN must never be 
   return (from & 0x00FFFFFF) == (ip & 0x00FFFFFF);     // same /24 (network byte order)
 }
 
+// Captive DNS answers for every name: only our own address counts, or a web page could read the form key under its own name.
+static bool own_host(httpd_req_t* r) {
+  char h[24];
+  return httpd_req_get_hdr_value_str(r, "Host", h, sizeof h) == ESP_OK && !strcmp(h, "192.168.4.1");
+}
+static esp_err_t closing(httpd_req_t* r, esp_err_t e) { return r->content_len ? ESP_FAIL : e; }   // an unread body is not drained
+
 static esp_err_t page(httpd_req_t* r, const char* message) {
   const NetCfg net = store_net();
   auto esc = [](const String& s) { return tc::html_escape(s.c_str()); };
@@ -78,19 +85,19 @@ static esp_err_t page(httpd_req_t* r, const char* message) {
 }
 
 static esp_err_t get_page(httpd_req_t* r) {
-  if (!from_ap(r)) return httpd_resp_send_404(r);
-  if (strcmp(r->uri, "/")) {                           // captive-portal probes: send the phone to the form
+  if (!from_ap(r)) return closing(r, httpd_resp_send_404(r));
+  if (strcmp(r->uri, "/") || !own_host(r)) {                           // captive-portal probes: send the phone to the form
     httpd_resp_set_status(r, "302 Found");
     httpd_resp_set_hdr(r, "Location", "http://192.168.4.1/");
-    return httpd_resp_send(r, nullptr, 0);
+    return closing(r, httpd_resp_send(r, nullptr, 0));
   }
   WiFi.scanNetworks(true);
-  return page(r, "Choose your WiFi and enter the hub address.");
+  return closing(r, page(r, "Choose your WiFi and enter the hub address."));
 }
 
 static esp_err_t save(httpd_req_t* r) {
-  if (!from_ap(r)) return httpd_resp_send_404(r);
-  if (r->content_len > 8192) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "too large");
+  if (!from_ap(r) || !own_host(r)) return closing(r, httpd_resp_send_404(r));
+  if (r->content_len > 8192) return closing(r, httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "too large"));
   std::string body(r->content_len, 0);
   for (size_t got = 0; got < body.size();) {
     const int n = httpd_req_recv(r, &body[got], body.size() - got);

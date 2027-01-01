@@ -31,11 +31,12 @@ class Notifier:
 
     async def send(self, t, n, now=None):
         now = time.time() if now is None else now
-        w = [x for x in self.sent.get(t["id"], []) if now - x < self.window_s]
+        k = (t["id"], n["rule"]["severity"] == "critical")       # critical alerts have their own budget: chatter cannot use it up
+        w = [x for x in self.sent.get(k, []) if now - x < self.window_s]
         if len(w) >= self.limit:
-            self.sent[t["id"]] = w; self.supp[t["id"]] = self.supp.get(t["id"], 0) + 1; return False
-        self.sent[t["id"]] = w + [now]
-        sup = self.supp.pop(t["id"], 0)
+            self.sent[k] = w; self.supp[k] = self.supp.get(k, 0) + 1; return False
+        self.sent[k] = w + [now]
+        sup = self.supp.pop(k, 0)
         if sup: n = {**n, "message": f"({sup} suppressed) {n['message']}"}
         url, headers, body = self._request(t, n)
         err = None

@@ -9,7 +9,7 @@ const REASON: Record<string, string> = {
   schedule: 'Following schedule', override: 'Switched manually', default: 'Normal setting', manual_hold: 'Held manually',
   fail_safe: 'Safe position (clock not set)', cutoff_latched: 'Switched off for safety', config_invalid: 'Safe mode (settings problem)',
 }
-export const reasonText = (r: string) => REASON[r] ?? r.replaceAll('_', ' ')
+export const reasonText = (r: string) => REASON[r] ?? (r ?? '').replaceAll('_', ' ')
 
 /** Rule names in plain words. The stored name stays as it is; these match TITLES in hub/app/text.py, which the notifications use. */
 const RULE: Record<string, string> = {

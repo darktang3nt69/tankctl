@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS sessions(sid TEXT PRIMARY KEY, user TEXT, csrf TEXT, 
 CREATE TABLE IF NOT EXISTS api_tokens(name TEXT PRIMARY KEY, sid TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS firmware(version TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, sig TEXT, token TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS pending(id TEXT PRIMARY KEY, address TEXT, token TEXT, mac TEXT, fw TEXT, state TEXT, created REAL, seen REAL);
+CREATE TABLE IF NOT EXISTS tank_proof(tank_id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY AUTOINCREMENT, target_id INTEGER, notice TEXT);
 CREATE TABLE IF NOT EXISTS ota_status(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS tank_care(tank_id TEXT PRIMARY KEY, data TEXT);
@@ -90,7 +91,11 @@ class Store:
 
     # tanks
     def add_tank(self, id, name, address, token): self.q("INSERT INTO tanks VALUES(?,?,?,?,?)", (id, name, address.rstrip("/"), token, time.time()))
+    def proven(self, id): return bool(self.q("SELECT 1 FROM tank_proof WHERE tank_id=?", (id,)))
+    def set_proven(self, id): self.q("INSERT OR IGNORE INTO tank_proof VALUES(?)", (id,))
+    def forget_proof(self, id): self.q("DELETE FROM tank_proof WHERE tank_id=?", (id,))
     def update_tank(self, id, name=None, address=None, token=None):
+        if token is not None: self.forget_proof(id)          # new token or reset board: trust it afresh
         self.q("UPDATE tanks SET name=COALESCE(?,name), address=COALESCE(?,address), token=COALESCE(?,token) WHERE id=?", (name, address and address.rstrip("/"), token, id))
     def del_note(self, id, event_id): self.q("DELETE FROM events WHERE tank_id=? AND id=? AND type='note'", (id, event_id))    # only notes: the log itself is not editable
     def tanks(self): return self.q("SELECT * FROM tanks ORDER BY id")
@@ -126,7 +131,7 @@ class Store:
     def del_tank(self, id, purge=False):
         self.set_photo(id, None)
         self.q("DELETE FROM tank_care WHERE tank_id=?", (id,)); self.q("DELETE FROM ota_status WHERE tank_id=?", (id,))
-        self.q("DELETE FROM tanks WHERE id=?", (id,)); self.q("DELETE FROM alert_state WHERE tank_id=?", (id,))    # a removed tank must not leave alerts nobody can clear
+        self.forget_proof(id); self.q("DELETE FROM tanks WHERE id=?", (id,)); self.q("DELETE FROM alert_state WHERE tank_id=?", (id,))    # a removed tank must not leave alerts nobody can clear
         self.q("DELETE FROM tank_settings WHERE tank_id=?", (id,)); self.q("DELETE FROM alert_rules WHERE tank_id=?", (id,))    # its own settings and rules go with it
         if purge:
             for t in ("config_revs", "tank_intent", "events", "samples"): self.q(f"DELETE FROM {t} WHERE tank_id=?", (id,))
@@ -156,7 +161,7 @@ class Store:
         self.q("INSERT OR IGNORE INTO events(tank_id,boot_id,seq,t,type,data,source) VALUES(?,?,?,?,?,?,?)", (id, boot_id, seq, t, type, json.dumps(data), source))
     def prune_events(self, keep=20000):
         """Newest `keep` per tank; notes are the user's own and stay. A misbehaving board must not fill the volume."""
-        self.q("DELETE FROM events WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY tank_id ORDER BY id DESC) n FROM events WHERE type!='note') WHERE n>?)", (keep,))
+        self.q("DELETE FROM events WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY tank_id ORDER BY id DESC) n FROM events WHERE source!='user') WHERE n>?)", (keep,))
     def last_device_event(self, id):
         r = self.q("SELECT boot_id, seq FROM events WHERE tank_id=? AND source='device' ORDER BY id DESC LIMIT 1", (id,)); return r[0] if r else None
     def events(self, id, limit=100, type=None):
