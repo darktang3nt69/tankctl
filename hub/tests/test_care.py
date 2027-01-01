@@ -61,7 +61,6 @@ class Care(unittest.TestCase):
         self.assertEqual(self.put(d).json()["state"], "applied")
         self.assertEqual(sorted(self.simget("/api/v1/state")["sensors"]), ["tds", "water_temp"])
     def test_a_reading_with_one_sensor_is_stored(self):
-        import asyncio
         self.ready(); c = self.hub.app.state.hub.conns["tank1"]; c.state = {"sensors": {}}
         self.hub.portal.call(c.on_frame, {"type": "sample", "ts": "2030-01-01T00:00:00Z", "data": {"tds": {"v": 200, "valid": True}}})
         self.assertEqual(list(c.state["sensors"]), ["tds"])

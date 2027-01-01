@@ -52,5 +52,5 @@ export function ruleNotice(r: { type: string; name: string; params: Params }, wh
     : what === 'off' ? `no message, and no warning in the app, if ${watches(r.type)}.${r.type === 'cutoff_tripped' ? ' The tank still protects itself.' : ''}`
     : limits
   const title = { on: 'Alert on', off: 'Alert off', limits: 'Limits changed', global: 'Back to the global setting' }[what]
-  return [`${title}: ${ruleName(r.name)}`, `${who}: ${detail}${same ? `${/\.$/.test(detail) ? '' : '.'} Same as the global setting again.` : ''}`, what === 'off' ? 'off' : undefined]
+  return [`${title}: ${ruleName(r.name)}`, `${who}: ${detail}${same ? `${detail.endsWith('.') ? '' : '.'} Same as the global setting again.` : ''}`, what === 'off' ? 'off' : undefined]
 }

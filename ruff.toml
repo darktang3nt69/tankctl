@@ -1,0 +1,3 @@
+# Real mistakes only (pyflakes and syntax errors): the compact style here is deliberate.
+[lint]
+select = ["F", "E9"]

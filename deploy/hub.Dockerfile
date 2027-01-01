@@ -9,7 +9,7 @@ COPY web/ ./
 COPY contract /contract
 RUN npm run build
 
-FROM python:3.13-slim
+FROM python:3.14-slim
 ARG VERSION=dev
 ENV TANKCTL_VERSION=$VERSION PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 TANKCTL_DATA_DIR=/data TANKCTL_STATIC_DIR=/app/web
 WORKDIR /app/hub

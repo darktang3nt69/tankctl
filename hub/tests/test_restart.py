@@ -2,7 +2,6 @@
 import asyncio, pathlib, sys, time, unittest
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent)]
 import test_ota
-from app.conn import Conn
 from app.notify import Notifier
 from app.store import Store
 

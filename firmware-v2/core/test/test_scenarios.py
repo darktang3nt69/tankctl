@@ -1,7 +1,6 @@
 """A day at the tank, on the simulated device (real C++ core, virtual clock). Each test is one thing an owner does or suffers.
 expectedFailure = a behaviour that surprises an owner and is not fixed; remove the marker when it is."""
 import copy, pathlib, sys, unittest
-from datetime import datetime
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import test_sim as S
 from device_sim import tz_offset_s

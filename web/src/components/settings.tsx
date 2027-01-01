@@ -274,7 +274,7 @@ export function DataCard({ s, about }: { s: HubSettings; about?: About }) {
   return (
     <>
       <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">How long to keep readings
-        <select className={cn(SELECT, 'w-56 text-foreground')} value={s.retention_days} onChange={(e) => { const d = Number(e.target.value); d !== 0 && (s.retention_days === 0 || d < s.retention_days) ? setShorter(d) : keep.mutate(d) }}>{RETENTION.map((d) => <option key={d} value={d}>{retentionLabel(d)}</option>)}</select>
+        <select className={cn(SELECT, 'w-56 text-foreground')} value={s.retention_days} onChange={(e) => { const d = Number(e.target.value); if (d !== 0 && (s.retention_days === 0 || d < s.retention_days)) setShorter(d); else keep.mutate(d) }}>{RETENTION.map((d) => <option key={d} value={d}>{retentionLabel(d)}</option>)}</select>
         <span>Older readings are removed once a day.</span>
       </label>
       <div className="flex flex-wrap items-end gap-3">

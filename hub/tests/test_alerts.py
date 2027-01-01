@@ -1,12 +1,12 @@
 """Alert engine (pure, injected time), notifier delivery against a capture server, and hub integration with the sim."""
-import asyncio, hashlib, hmac, json, pathlib, sys, time, unittest
+import asyncio, hashlib, hmac, json, pathlib, sys, unittest
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1])]
 import httpx
 from starlette.applications import Starlette
 from starlette.responses import Response
 from starlette.routing import Route
 from fastapi.testclient import TestClient
-from test_hub import SimServer, free_port, wait, START, doc, create_sim
+from test_hub import SimServer, free_port, wait, START, create_sim
 from app.store import Store
 from app.text import compose
 from app.alerts.engine import Engine

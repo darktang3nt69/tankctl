@@ -1,5 +1,5 @@
 """Human auth (cookie session + CSRF + API tokens + login rate limit) and the browser /ws fan-out."""
-import json, pathlib, sys, time, unittest
+import pathlib, sys, unittest
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1])]
 import httpx
 from fastapi.testclient import TestClient
