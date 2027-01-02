@@ -194,7 +194,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         if not signed_in(): await sock.close(4401); return
         c = hub.bus.add()
         try:
-            await sock.send_json({"v": 1, "type": "hello", "data": {"tanks": [view(x) for x in hub.conns.values()]}})
+            await sock.send_json({"v": 1, "type": "hello", "data": {"tanks": [v for _, v in views()]}})
             recv = asyncio.create_task(sock.receive_json())
             while not c.dead:
                 waiter = asyncio.create_task(c.ev.wait())
@@ -224,7 +224,11 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.exception_handler(KeyError)
     async def _nf(_, e): return err(404, "unknown_tank", f"no tank {e.args[0]}")
 
-    def view(c): return {"id": c.id, "name": c.tank["name"], "address": c.tank["address"], "status": c.status, "last_seen": c.last_seen, "drift": c.drift, "photo": hub.store.photo_ts(c.id), "proven": hub.store.proven(c.id)}
+    def describe(c, photo, proven): return {"id": c.id, "name": c.tank["name"], "address": c.tank["address"], "status": c.status, "last_seen": c.last_seen, "drift": c.drift, "photo": photo, "proven": proven}
+    def view(c): return describe(c, hub.store.photo_ts(c.id), hub.store.proven(c.id))
+    def views():                                                # all of them with two queries, not two each
+        photos, proven = hub.store.photo_times(), hub.store.all_proven()
+        return [(c, describe(c, photos.get(c.id), c.id in proven)) for c in list(hub.conns.values())]
 
     @app.post(B + "/tanks", status_code=201)
     async def add_tank(request: Request):
@@ -236,7 +240,10 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         hub.store.add_tank(b["id"], b.get("name") or b["id"], b["address"], b["token"])
         hub.conns[b["id"]] = c = Conn(hub, hub.store.tank(b["id"])); c.start(); return view(c)
     @app.get(B + "/tanks")
-    def tanks(): return {"tanks": [{**view(c), "state": c.state} for c in hub.conns.values()]}
+    def tanks(request: Request):
+        body = json.dumps({"tanks": [{**v, "state": c.state} for c, v in views()]}).encode()      # made here: FastAPI would copy every value first
+        if "gzip" not in request.headers.get("accept-encoding", ""): return Response(body, media_type="application/json")
+        return Response(gzip.compress(body, 3), media_type="application/json", headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})     # many tanks are alike: about 25 times smaller
     @app.get(B + "/tanks/{id}")
     def tank(id: str): return view(conn_or_404(id))
     @app.delete(B + "/tanks/{id}")

@@ -80,7 +80,7 @@ spec:
             capabilities: { drop: [ALL] }
           resources:
             requests: { cpu: 100m, memory: 128Mi }
-            limits:   { memory: 256Mi }       # no CPU limit: avoids throttling the asyncio loop
+            limits:   { memory: 512Mi }       # no CPU limit: avoids throttling the asyncio loop
           startupProbe:   { httpGet: { path: /healthz, port: http }, failureThreshold: 30, periodSeconds: 2 }   # migrations
           readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
           livenessProbe:  { httpGet: { path: /healthz, port: http }, periodSeconds: 20, failureThreshold: 3 }
@@ -184,7 +184,7 @@ Costs: port 8080 bound on the node, NetworkPolicy ignored, node affinity becomes
 - Node loss with RWO block volume: pod reschedules once the volume detaches (minutes). Local-path volumes pin the pod to that node.
 - `kubectl -n tankctl logs sts/tankctl-hub` for JSON logs; metrics at `/metrics`.
 - Prometheus: `ServiceMonitor` on port `http`, path `/metrics`, bearer from a Secret (or `TANKCTL_METRICS_OPEN=true` + NetworkPolicy to the monitoring namespace).
-- Resource note: memory limit 256 Mi > 150 MB target (06/01 §8); OOM → restart is safe (state rebuilt from DB + device resync).
+- Resource note: memory limit 512 Mi > 150 MB target (06/01 §8); 500 simulated tanks (`hub/dev_load.py`) took 85 MB, under 150 MB at the peak; OOM → restart is safe (state rebuilt from DB + device resync).
 
 ## 5. Backup / restore on k8s
 

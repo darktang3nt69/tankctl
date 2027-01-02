@@ -7,13 +7,13 @@ import { FirstSetup } from '@/components/FirstSetup'
 import { ScheduleEditor } from '@/components/ScheduleEditor'
 import { api, ApiError } from '@/lib/api'
 import { posixTz, tzLabel, type ConfigDoc, type PinTest } from '@/lib/edit'
-import { useTanks } from '@/lib/live-provider'
+import { only, useTanks } from '@/lib/live-provider'
 
 /** The board's own config, as one part of the tank's settings: its times, or its pins. */
 export function Schedule({ part }: { part: 'schedule' | 'pins' | 'care' }) {
   const { id = '' } = useParams()
   const qc = useQueryClient()
-  const tanks = useTanks()
+  const tanks = useTanks(only(id))
   const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
   const care = useQuery({ queryKey: ['care', id], queryFn: () => api.care(id) })
   const save = useMutation({

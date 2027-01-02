@@ -1,18 +1,20 @@
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { Bell, Cpu, Fish, PanelLeftClose, PanelLeftOpen, Send, Settings as Gear, Waves } from 'lucide-react'
 import { ThemeProvider, useTheme } from 'next-themes'
-import { lazy, StrictMode, Suspense, useEffect, useRef, useState, type ReactElement } from 'react'
+import { lazy, StrictMode, Suspense, useDeferredValue, useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { FeedTab } from '@/components/FeedTab'
 import { Motion, Pill } from '@/components/motion'
 import { PageError } from '@/components/PageError'
+import { Near } from '@/components/Near'
 import { PendingTanks } from '@/components/PendingTanks'
+import { TankSearch } from '@/components/TankSearch'
 import * as m from 'motion/react-m'
 import { BackLink, LiveDot, Loading, ThemeToggle } from '@/components/bits'
 import { Toaster } from '@/components/ui/sonner'
 import { ApiError, api } from '@/lib/api'
-import { savedTanks, LiveProvider, useLiveStatus, useTanks } from '@/lib/live-provider'
+import { named, savedTanks, LiveProvider, useLiveStatus, useTanks, type Tanks } from '@/lib/live-provider'
 import { backTarget, pageKey, titleFor } from '@/lib/nav'
 import { ago } from '@/lib/status'
 import { makeQueryClient } from '@/lib/query'
@@ -44,19 +46,25 @@ const FOLDED = 'tankctl-nav-folded'
 const Tip = lazy(() => import('@/components/ui/tip').catch(() => ({ default: ({ children }: { label: string; children: ReactElement }) => children })))
 
 /** How many alerts are firing, on the menu's Alerts entry. */
-const useFiring = () => Object.values(useTanks().data ?? {}).reduce((sum, t) => sum + (t.alerts?.length ?? 0), 0)
+const firingIn = (tanks: Tanks) => Object.values(tanks).reduce((sum, t) => sum + (t.alerts?.length ?? 0), 0)
+const useFiring = () => useTanks(firingIn).data ?? 0
+const heardIn = (tanks: Tanks) => Object.values(tanks).reduce((last, t) => Math.max(last, t.last_seen ?? 0), 0)
+const reachable = (tanks: Tanks) => Object.values(tanks).map(({ id, name, status }) => ({ id, name, status }))
 const Count = ({ n, className }: { n: number; className?: string }) => n > 0 && <span key={n} className={cn('pop grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-xs font-semibold text-background', className)}>{n}<span className="sr-only"> active</span></span>
+
+const wide = matchMedia('(min-width: 1024px)')             // Tailwind's lg
+const useWide = () => useSyncExternalStore((changed) => { wide.addEventListener('change', changed); return () => wide.removeEventListener('change', changed) }, () => wide.matches)
 
 /** Wide screens only; the tab bar covers phones and tablets. Folded, it is icons with names on hover. */
 function Sidebar() {
   const { pathname } = useLocation()
-  const tanks = Object.values(useTanks().data ?? {})
+  const tanks = useDeferredValue(useTanks(named).data, []) ?? []
   const firing = useFiring()
   const [folded, setFolded] = useState(() => localStorage.getItem(FOLDED) === '1')
   const item = 'relative flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-3 text-sm font-medium outline-none press focus-visible:ring-3 focus-visible:ring-ring/60'
-  const named = (label: string, entry: ReactElement) => (folded ? <Suspense key={label} fallback={entry}><Tip label={label}>{entry}</Tip></Suspense> : entry)
+  const tipped = (label: string, entry: ReactElement) => (folded ? <Suspense key={label} fallback={entry}><Tip label={label}>{entry}</Tip></Suspense> : entry)
   const at = (to: string) => pathname === to || (to === '/settings' && pathname.startsWith('/settings/'))
-  const link = (to: string, label: string, Icon: typeof Bell) => named(label, (
+  const link = (to: string, label: string, Icon: typeof Bell) => tipped(label, (
     <Link key={to} to={to} aria-current={at(to) ? 'page' : undefined} className={cn(item, 'isolate', at(to) ? 'text-foreground [&_svg]:text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
       {at(to) && <Pill group="menu" className="bg-primary/12 before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-full before:bg-primary" />}
       <Icon className="size-4 shrink-0" aria-hidden /><span className={cn('truncate', folded && 'sr-only')}>{label}</span>{to === '/alerts' && <Count n={firing} className={folded ? 'absolute top-0 right-0' : 'ml-auto'} />}
@@ -68,10 +76,10 @@ function Sidebar() {
     <m.nav layoutScroll aria-label="Main" className={cn('fixed top-16 bottom-0 left-0 flex flex-col gap-1 overflow-y-auto border-r bg-sidebar px-3 py-4', folded ? 'w-[4.25rem]' : 'w-56')}>
       {NAV.slice(0, -1).map(([to, label, Icon]) => link(to, label, Icon))}
       {tanks.length > 0 && <p className={cn('mt-2 border-t pt-3 pb-1 text-xs font-medium text-muted-foreground', folded ? 'text-center' : 'px-3')}>Tanks</p>}
-      {tanks.map((t) => link(`/tanks/${t.id}`, t.name, Waves))}
+      {tanks.map((t, i) => <Near as="div" key={t.id} height={44} first={i < 12} className="shrink-0" stand={<span className={cn(item, folded && 'sr-only')}>{t.name}</span>}>{() => link(`/tanks/${t.id}`, t.name, Waves)}</Near>)}
       <div className="mt-auto flex flex-col gap-1 border-t pt-3">
         {link(NAV[4][0], NAV[4][1], NAV[4][2])}
-        {named('Widen menu', <button type="button" aria-expanded={!folded} className={cn(item, 'text-muted-foreground hover:bg-muted hover:text-foreground')}
+        {tipped('Widen menu', <button type="button" aria-expanded={!folded} className={cn(item, 'text-muted-foreground hover:bg-muted hover:text-foreground')}
           onClick={() => { localStorage.setItem(FOLDED, folded ? '0' : '1'); setFolded(!folded) }}>
           {folded ? <PanelLeftOpen className="size-4 shrink-0" aria-hidden /> : <PanelLeftClose className="size-4 shrink-0" aria-hidden />}<span className={cn(folded && 'sr-only')}>{folded ? 'Widen menu' : 'Narrow menu'}</span>
         </button>)}
@@ -84,11 +92,10 @@ function Sidebar() {
 /** Where you are, and when a tank was last heard from. */
 function Where() {
   const { pathname } = useLocation()
-  const tanks = Object.values(useTanks().data ?? {})
+  const tanks = useTanks(named).data ?? [], heard = useTanks(heardIn).data ?? 0
   const [now, setNow] = useState(() => Date.now() / 1000)
   useEffect(() => { const i = setInterval(() => setNow(Date.now() / 1000), 15_000); return () => clearInterval(i) }, [])
-  const heard = Math.max(0, ...tanks.map((t) => t.last_seen ?? 0))
-  const tank = tanks.find((t) => pathname.startsWith(`/tanks/${t.id}`))
+  const tank = tanks.find((t) => t.id === pathname.split('/')[2])
   const page = titleFor(pathname).split(' · ')[0]
   return (
     <div className="hidden min-w-0 flex-1 items-baseline gap-3 pl-2 md:flex">
@@ -102,7 +109,7 @@ function Where() {
 function TabBar() {
   const { pathname } = useLocation()
   const firing = useFiring()
-  const tanks = Object.values(useTanks().data ?? {})
+  const tanks = useTanks(reachable).data ?? []
   const on = (to: string) => pathname === to || (to === '/settings' && pathname.startsWith('/settings/'))
   type Tab = [string, string, typeof Bell]
   const alerts: Tab = ['/alerts', 'Alerts', Bell]
@@ -152,13 +159,14 @@ function Shell() {
           </Link>
           <Where />
           <div className="flex items-center gap-2">
+            <TankSearch />
             <LiveDot live={live} />
             <span className="hidden sm:contents"><ThemeToggle /></span>            {/* on phones the theme lives in Settings: the header has no room */}
           </div>
         </div>
       </header>
       <div className="flex">
-      <Sidebar />
+      {useWide() && <Sidebar />}
       <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[100rem] px-4 pt-6 pb-24 outline-none lg:px-6 lg:pb-8">
         <PendingTanks />
         {back && <BackLink to={back.to}>{back.label}</BackLink>}

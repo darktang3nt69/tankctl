@@ -17,6 +17,7 @@ TankCtl is a self-hosted water-tank controller: an ESP32 that runs its own timer
 ```bash
 python hub/dev.py                                   # simulated tanks + hub on :8080 (build the core first)
 cd web && npm run dev                               # web app against that hub
+python hub/dev_load.py sim 500                       # load test: 500 boards, then in a second shell: hub 500
 python -m unittest discover -s hub/tests
 python contract/check.py
 cd web && npm test && npm run build

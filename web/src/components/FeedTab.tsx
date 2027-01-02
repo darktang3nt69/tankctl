@@ -1,11 +1,12 @@
 /** The raised Feed button in the phone's tab bar. It always asks which tank: a stray tap must not drop food. */
 import { Fish } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CareBar } from '@/components/CareBar'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Near } from '@/components/Near'
 import type { TankView } from '@/lib/status'
 
-export function FeedTab({ tanks }: { tanks: TankView[] }) {
+export function FeedTab({ tanks }: { tanks: Pick<TankView, 'id' | 'name' | 'status'>[] }) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -16,12 +17,10 @@ export function FeedTab({ tanks }: { tanks: TankView[] }) {
         <DialogContent>
           <DialogHeader><DialogTitle>Feed now</DialogTitle><DialogDescription>Pick the tank to feed.</DialogDescription></DialogHeader>
           <ul className="flex flex-col gap-4">
-            {tanks.map((t) => (
-              <li key={t.id} aria-label={t.name} className="flex flex-col gap-1.5">
-                <p className="text-base font-semibold">{t.name}</p>
-                <CareBar id={t.id} disabled={t.status !== 'online' && t.status !== 'degraded'} compact />
-              </li>
-            ))}
+            {tanks.map((t, i) => {
+              const name: ReactNode = <p className="text-base font-semibold">{t.name}</p>
+              return <Near key={t.id} label={t.name} height={76} first={i < 6} stand={name} className="flex flex-col gap-1.5">{() => <>{name}<CareBar id={t.id} disabled={t.status !== 'online' && t.status !== 'degraded'} compact /></>}</Near>
+            })}
           </ul>
         </DialogContent>
       </Dialog>

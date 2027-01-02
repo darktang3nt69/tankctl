@@ -93,6 +93,7 @@ class Store:
     # tanks
     def add_tank(self, id, name, address, token): self.q("INSERT INTO tanks VALUES(?,?,?,?,?)", (id, name, address.rstrip("/"), token, time.time()))
     def proven(self, id): return bool(self.q("SELECT 1 FROM tank_proof WHERE tank_id=?", (id,)))
+    def all_proven(self): return {r["tank_id"] for r in self.q("SELECT tank_id FROM tank_proof")}
     def set_proven(self, id): self.q("INSERT OR IGNORE INTO tank_proof VALUES(?)", (id,))
     def forget_proof(self, id): self.q("DELETE FROM tank_proof WHERE tank_id=?", (id,))
     def update_tank(self, id, name=None, address=None, token=None):
@@ -126,6 +127,7 @@ class Store:
         r = self.q("SELECT data FROM photos WHERE tank_id=?", (id,)); return r[0]["data"] if r else None
     def photo_ts(self, id):
         r = self.q("SELECT ts FROM photos WHERE tank_id=?", (id,)); return r[0]["ts"] if r else None
+    def photo_times(self): return {r["tank_id"]: r["ts"] for r in self.q("SELECT tank_id, ts FROM photos")}
     def set_photo(self, id, data):
         if data is None: self.q("DELETE FROM photos WHERE tank_id=?", (id,))
         else: self.q("INSERT OR REPLACE INTO photos VALUES(?,?,?)", (id, data, time.time()))
@@ -229,8 +231,8 @@ class Store:
     def ack_alert(self, rule_id, tank_id, subject):
         with self.lock:
             n = self.db.execute("UPDATE alert_state SET acked=1 WHERE rule_id=? AND tank_id=? AND subject=? AND state='firing'", (rule_id, tank_id, subject)).rowcount; self.db.commit(); return n > 0
-    def active_alerts(self):
-        return self.q("SELECT s.*, r.name rule, r.type, r.severity FROM alert_state s JOIN alert_rules r ON r.id=s.rule_id WHERE s.state IN ('firing','pending') ORDER BY s.since")
+    def active_alerts(self, tank_id=None):
+        return self.q("SELECT s.*, r.name rule, r.type, r.severity FROM alert_state s JOIN alert_rules r ON r.id=s.rule_id WHERE s.state IN ('firing','pending') AND (?1 IS NULL OR s.tank_id=?1) ORDER BY s.since", (tank_id,))
     def _target(self, t): t["config"] = json.loads(t["config"]); t["enabled"] = bool(t["enabled"]); return t
     def add_target(self, name, kind, config):
         with self.lock:

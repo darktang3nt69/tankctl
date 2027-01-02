@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { AddTank } from '@/components/AddTank'
 import { Loading } from '@/components/bits'
 import { Reveal } from '@/components/motion'
-import { TankTile } from '@/components/TankTile'
+import { TankGrid } from '@/components/TankTile'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
@@ -69,11 +69,7 @@ export function Dashboard() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Overview" actions={(tanks.length > 0 || !showSetup) ? <Button variant="outline" onClick={() => setAdding(true)}><Plus aria-hidden />Add tank</Button> : undefined}>{tanks.length > 0 && summary}</PageHeader>
       {tanks.length > 0 && v && <Verdict v={v} />}
-      {tanks.length > 0 && (
-        <ul aria-label="Your tanks" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">
-          {tanks.map((t) => <li key={t.id}><TankTile t={t} /></li>)}
-        </ul>
-      )}
+      {tanks.length > 0 && <TankGrid tanks={data!} />}
       {tanks.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">A switch holds for 1 hour, then the tank goes back to its usual setting.</p>}
       {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings/data" className="font-medium underline underline-offset-4">Back up</Link></p>}
       <Reveal show={showSetup} gap={24}><Setup steps={steps} onAdd={() => setAdding(true)} onSkip={() => { localStorage.setItem(SKIP, '1'); setSkipped(true) }} /></Reveal>

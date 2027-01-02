@@ -42,6 +42,8 @@ def clean_event(e):
     if e["type"] == "relay_changed" and not (isinstance(d.get("relay"), str) and NAME.fullmatch(d["relay"]) and "on" in d): return None
     return {**e, "data": d}
 
+TLS = httpx.create_ssl_context()      # one list of trusted authorities for all tanks: each client would load its own copy, 0.6 MB a tank
+
 class Fault(Exception): pass          # identity_mismatch / auth_failed: retry with backoff, never push config
 
 def epoch(iso): return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
@@ -49,13 +51,14 @@ def epoch(iso): return datetime.fromisoformat(iso.replace("Z", "+00:00")).timest
 class Conn:
     def __init__(self, hub, tank):
         self.hub, self.id, self.tank = hub, tank["id"], tank
-        self.client = httpx.AsyncClient(base_url=tank["address"] + "/api/v1", timeout=httpx.Timeout(5, connect=3))
+        self.client = httpx.AsyncClient(base_url=tank["address"] + "/api/v1", timeout=httpx.Timeout(5, connect=3), verify=TLS)
         self.lock = asyncio.Lock()                        # serialises config pushes / overrides / reconcile for this tank
         self.state, self.drift, self.fault, self.streaming = None, None, None, False
         self.last_seen, self.lost_at, self.task, self.pub_status = None, time.time(), None, None
         self.pub_drift = None
         self.why_pending = None                            # why the last settings push is still waiting
         self.trusted = False                               # this session: the board has shown it holds the token (or is too old to)
+        self.minute = []                                   # this minute's readings, not stored yet
         self.catch_up = False                              # first sync after a hub start: tell what happened meanwhile
 
     # -- status ---------------------------------------------------------------------------------------------------
@@ -76,6 +79,7 @@ class Conn:
     async def stop(self):
         if self.task: self.task.cancel()
         await asyncio.gather(*[t for t in [self.task] if t], return_exceptions=True)
+        self.store_minute()
         await self.client.aclose()
 
     async def run(self):
@@ -125,7 +129,7 @@ class Conn:
         self.hub.store.add_event(self.id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "device_online", {"boot_id": self.state["boot_id"]}, "hub")
         async with self.lock: await self.sync()
         self.hub.evaluate(self)
-        async with connect(self.tank["address"].replace("http", "ws", 1) + "/ws") as ws:
+        async with connect(self.tank["address"].replace("http", "ws", 1) + "/ws", compression=None) as ws:        # the boards can't compress; offering it reserves memory for every tank
             await ws.send(json.dumps({"op": "auth", "token": self.tank["token"]}))
             self.streaming = True
             while True:                                    # 45 s without any frame = dead (06 §2)
@@ -248,6 +252,17 @@ class Conn:
              "rule": {"id": 0, "name": name, "type": "relay", "severity": "info", "notify_targets": None}}
         task = asyncio.create_task(self.hub.notifier.dispatch(n)); self.hub.tasks.add(task); task.add_done_callback(self.hub.tasks.discard)
 
+    def keep(self, *reading):
+        """Readings come every 10 s; one a minute is stored, the mean of the good ones, like the board's own history."""
+        if self.minute and self.minute[0][0] // 60 != reading[0] // 60: self.store_minute()
+        self.minute.append(reading)
+
+    def store_minute(self):
+        if not self.minute: return
+        ts, temp, tds, flags = zip(*self.minute); self.minute = []
+        mean = lambda vs: round(sum(good) / len(good), 3) if (good := [v for v in vs if v is not None]) else None
+        self.hub.store.add_sample(self.id, ts[0] // 60 * 60, mean(temp), mean(tds), min(flags))
+
     # -- ingest (06 §4) -------------------------------------------------------------------------------------------
     async def on_frame(self, m):
         t, d, st = m["type"], m.get("data", {}), self.hub.store
@@ -278,7 +293,7 @@ class Conn:
             got = {k: d[k] for k in ("water_temp", "tds") if d.get(k)}             # a sensor that is not fitted is simply not there
             if got:
                 s = lambda k: got[k]["v"] if k in got and got[k]["valid"] else None
-                if epoch(m["ts"]) < time.time() + 86400: st.add_sample(self.id, epoch(m["ts"]), s("water_temp"), s("tds"), 0 if got.get("water_temp", {}).get("valid", True) else 3)
+                if epoch(m["ts"]) < time.time() + 86400: self.keep(epoch(m["ts"]), s("water_temp"), s("tds"), 0 if got.get("water_temp", {}).get("valid", True) else 3)
             if self.state:
                 for k, v in got.items(): self.state.setdefault("sensors", {}).setdefault(k, {}).update(value=v["v"], valid=v["valid"])
                 if "rssi" in d: self.state.setdefault("net", {})["rssi"] = d["rssi"]

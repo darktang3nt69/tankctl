@@ -64,6 +64,14 @@ class Care(unittest.TestCase):
         self.ready(); c = self.hub.app.state.hub.conns["tank1"]; c.state = {"sensors": {}}
         self.hub.portal.call(c.on_frame, {"type": "sample", "ts": "2030-01-01T00:00:00Z", "data": {"tds": {"v": 200, "valid": True}}})
         self.assertEqual(list(c.state["sensors"]), ["tds"])
+    def test_one_reading_a_minute_is_stored_the_mean_of_the_good_ones(self):
+        self.ready(); hub = self.hub.app.state.hub; c = hub.conns["tank1"]
+        for at, v, ok in (("00:05", 24.0, True), ("00:15", 26.0, True), ("00:25", 99.0, False), ("01:05", 30.0, True)):
+            self.hub.portal.call(c.on_frame, {"type": "sample", "ts": f"2026-01-01T00:{at}Z", "data": {"water_temp": {"v": v, "valid": ok}}})
+        t0 = int(datetime(2026, 1, 1, tzinfo=timezone.utc).timestamp()); rows = lambda: [(r["ts"] - t0, r["water_temp"], r["flags"]) for r in hub.store.samples("tank1", t0, t0 + 300)]
+        self.assertEqual(rows(), [(0, 25.0, 0)])                     # the running minute waits
+        self.hub.portal.call(c.stop)
+        self.assertEqual(rows(), [(0, 25.0, 0), (60, 30.0, 0)])      # and is not lost when the hub stops
     def test_maintenance_done_is_noted_and_warnings_are_held_meanwhile(self):
         self.ready(); self.assertEqual(self.post("start", kind="maintenance").status_code, 200)
         engine = self.hub.app.state.hub.engine

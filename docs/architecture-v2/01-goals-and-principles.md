@@ -97,8 +97,8 @@ Trust boundaries: (a) browser ↔ hub (authenticated session); (b) hub ↔ devic
 
 | Dimension | Target |
 |-----------|--------|
-| Tanks per hub | 20 (tested 50) |
-| Device telemetry | 1 sample / 10 s live (WS), 1 / min in ring |
+| Tanks per hub | 20 (load-tested with 500 simulated) |
+| Device telemetry | 1 sample / 10 s live (WS), 1 / min in ring and hub DB |
 | Hub WS → browser fan-out | ≤ 20 browsers |
 | End-to-end override latency (browser → relay → UI confirm) | p95 < 500 ms on LAN |
 | Config apply latency | p95 < 300 ms (validate + flash write) |

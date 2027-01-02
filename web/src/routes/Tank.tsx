@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/lib/api'
 import { Activity } from '@/components/Activity'
-import { useTanks } from '@/lib/live-provider'
+import { only, useTanks } from '@/lib/live-provider'
 import { useCommand } from '@/lib/use-command'
 import { trend } from '@/lib/present'
 import { tankNow } from '@/lib/schedule'
@@ -34,7 +34,7 @@ export function Tank() {
   const { id = '' } = useParams()
   const qc = useQueryClient()
   const [prefs] = usePrefs()
-  const tanks = useTanks()
+  const tanks = useTanks(only(id))
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
   const [confirming, setConfirming] = useState(false)
