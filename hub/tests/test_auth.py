@@ -30,6 +30,14 @@ class Auth(unittest.TestCase):
         self.assertEqual(self.c.post(f"{A}/auth/logout", headers={"X-TankCtl-CSRF": csrf}).status_code, 200)
         self.assertEqual(self.c.get(f"{A}/tanks").status_code, 401)
 
+    def test_skipping_setup_is_remembered_for_the_user_in_every_browser(self):
+        h = {"X-TankCtl-CSRF": self.login().json()["csrf"]}
+        self.assertFalse(self.c.get(f"{A}/auth/me").json()["setup_skipped"])
+        self.assertEqual(self.c.post(f"{A}/auth/setup-skipped").status_code, 403)          # CSRF as for any change
+        self.assertEqual(self.c.post(f"{A}/auth/setup-skipped", headers=h).status_code, 200)
+        other = TestClient(self.c.app); other.post(f"{A}/auth/login", json={"name": "admin", "password": "correct horse"})
+        self.assertTrue(other.get(f"{A}/auth/me").json()["setup_skipped"])
+
     def test_login_rate_limit(self):
         codes = [self.login("nope").status_code for _ in range(6)]
         self.assertEqual(codes, [401] * 5 + [429])

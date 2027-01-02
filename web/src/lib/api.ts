@@ -46,11 +46,12 @@ export type About = { version: string; uptime_s: number; db_bytes: number; tanks
 export const api = {
   me: async () => {
     // every way a session ends (expiry, sign out everywhere, new password, restore) ends up here: drop what this browser kept
-    const m = await call<{ user: string | null; csrf: string | null }>('GET', '/auth/me').catch((e) => { if (e.status === 401) forgetSaved(); throw e })
+    const m = await call<{ user: string | null; csrf: string | null; setup_skipped: boolean }>('GET', '/auth/me').catch((e) => { if (e.status === 401) forgetSaved(); throw e })
     csrf = m.csrf ?? ''; return m
   },
   login: async (name: string, password: string) => { const r = await call<{ user: string; csrf: string }>('POST', '/auth/login', { name, password }); csrf = r.csrf; return r },
   logout: () => call('POST', '/auth/logout'),
+  skipSetup: () => call('POST', '/auth/setup-skipped'),
   week: (id: string) => call<Week>('GET', `/tanks/${id}/week`),
   putPhoto: (id: string, picture: Blob) => call('PUT', `/tanks/${id}/photo`, picture),
   delPhoto: (id: string) => call('DELETE', `/tanks/${id}/photo`),

@@ -1,8 +1,9 @@
 import { usePrefs } from '@/lib/prefs'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, Circle, Database, Plus, XOctagon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
 import { AddTank } from '@/components/AddTank'
 import { Loading } from '@/components/bits'
 import { Reveal } from '@/components/motion'
@@ -25,8 +26,6 @@ function Verdict({ v }: { v: NonNullable<ReturnType<typeof verdict>> }) {
   return <div>{v.to ? <Link to={v.to} className={cn(box, 'press outline-none focus-visible:ring-3 focus-visible:ring-ring/60')}>{body}</Link> : <p className={box}>{body}</p>}</div>
 }
 
-const SKIP = 'tankctl-setup-skipped'
-
 /** First-run checklist; disappears once every step is done. */
 function Setup({ steps, onAdd, onSkip }: { steps: ReturnType<typeof setupSteps>; onAdd: () => void; onSkip: () => void }) {
   return (
@@ -48,7 +47,12 @@ function Setup({ steps, onAdd, onSkip }: { steps: ReturnType<typeof setupSteps>;
 export function Dashboard() {
   const { data, isPending, error, refetch } = useTanks()
   const [adding, setAdding] = useState(false)
-  const [skipped, setSkipped] = useState(() => localStorage.getItem(SKIP) === '1')
+  const qc = useQueryClient(), me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false })
+  const skip = useMutation({                                   // kept by the hub, so every browser this user signs in on agrees
+    mutationFn: api.skipSetup,
+    onMutate: () => qc.setQueryData<Awaited<ReturnType<typeof api.me>>>(['me'], (m) => m && { ...m, setup_skipped: true }),
+    onError: (e) => { toast.error(e.message); void qc.invalidateQueries({ queryKey: ['me'] }) },
+  })
   const [prefs] = usePrefs()
   const targets = useQuery({ queryKey: ['targets'], queryFn: api.targets }), about = useQuery({ queryKey: ['about'], queryFn: api.about })
   if (isPending) return <Loading as="overview" />
@@ -58,7 +62,7 @@ export function Dashboard() {
   const tanks = Object.values(data ?? {})
   const v = verdict(tanks, Date.now() / 1000, prefs.unit)
   const steps = setupSteps({ tanks: tanks.length, targets: targets.data?.targets.length ?? 0, downloaded: lastDownload() != null })
-  const showSetup = !skipped && steps.some((s) => !s.done) && !!targets.data
+  const showSetup = me.data?.setup_skipped === false && steps.some((s) => !s.done) && !!targets.data
   const nudge = tanks.length > 0 && !(showSetup && lastDownload() == null) ? backupNudge(about.data, lastDownload(), Date.now() / 1000) : null     // the checklist already asks for a first download
   const online = tanks.filter((t) => t.status === 'online' || t.status === 'degraded').length
   const firing = tanks.reduce((n, t) => n + (t.alerts?.length ?? 0), 0)
@@ -72,7 +76,7 @@ export function Dashboard() {
       {tanks.length > 0 && <TankGrid tanks={data!} />}
       {tanks.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">A switch holds for 1 hour, then the tank goes back to its usual setting.</p>}
       {nudge && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warning/10 p-3 text-sm"><Database className="size-4 shrink-0 text-warning" aria-hidden /><span className="flex-1">{nudge}</span><Link to="/settings/data" className="font-medium underline underline-offset-4">Back up</Link></p>}
-      <Reveal show={showSetup} gap={24}><Setup steps={steps} onAdd={() => setAdding(true)} onSkip={() => { localStorage.setItem(SKIP, '1'); setSkipped(true) }} /></Reveal>
+      <Reveal show={showSetup} gap={24}><Setup steps={steps} onAdd={() => setAdding(true)} onSkip={() => skip.mutate()} /></Reveal>
       <AddTank open={adding} onClose={() => setAdding(false)} />
     </div>
   )

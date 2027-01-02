@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS api_tokens(name TEXT PRIMARY KEY, sid TEXT, created R
 CREATE TABLE IF NOT EXISTS firmware(version TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, sig TEXT, token TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS pending(id TEXT PRIMARY KEY, address TEXT, token TEXT, mac TEXT, fw TEXT, state TEXT, created REAL, seen REAL);
 CREATE TABLE IF NOT EXISTS tank_proof(tank_id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS setup_skipped(user TEXT PRIMARY KEY);   -- who dismissed the first-run checklist, whichever browser they use
 CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY AUTOINCREMENT, target_id INTEGER, notice TEXT);
 CREATE TABLE IF NOT EXISTS ota_status(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS tank_care(tank_id TEXT PRIMARY KEY, data TEXT);
@@ -254,6 +255,8 @@ class Store:
     def has_users(self): return bool(self.q("SELECT 1 FROM users LIMIT 1"))
     def set_user(self, name, pw_hash): self.q("INSERT OR REPLACE INTO users VALUES(?,?)", (name, pw_hash))
     def user_pw(self, name): r = self.q("SELECT pw FROM users WHERE name=?", (name,)); return r[0]["pw"] if r else None
+    def setup_skipped(self, user): return bool(self.q("SELECT 1 FROM setup_skipped WHERE user=?", (user,)))
+    def skip_setup(self, user): self.q("INSERT OR IGNORE INTO setup_skipped VALUES(?)", (user,))
     def add_session(self, sid, user, csrf, expires): self.q("INSERT INTO sessions VALUES(?,?,?,?)", (sid, user, csrf, expires))
     def session(self, sid):
         r = self.q("SELECT * FROM sessions WHERE sid=? AND expires>?", (sid, time.time())); return r[0] if r else None

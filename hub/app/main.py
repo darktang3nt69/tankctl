@@ -158,7 +158,12 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         if request.state.sid: hub.store.del_session(request.state.sid)
         r = JSONResponse({"ok": True}); r.delete_cookie("tc_session"); return r
     @app.get(B + "/auth/me")
-    def me(request: Request): return {"user": request.state.user, "csrf": request.state.csrf} if auth_on else {"user": None, "csrf": None}
+    def me(request: Request):
+        user, csrf = (request.state.user, request.state.csrf) if auth_on else (None, None)
+        return {"user": user, "csrf": csrf, "setup_skipped": hub.store.setup_skipped(user or "")}
+    @app.post(B + "/auth/setup-skipped")
+    def skip_setup(request: Request):
+        hub.store.skip_setup((request.state.user if auth_on else None) or ""); return {"ok": True}
     @app.post(B + "/auth/password")
     async def password(request: Request):
         b, u, now = await request.json(), request.state.user, time.time()

@@ -414,7 +414,7 @@ Base `/api/v1`, JSON, cookie session auth (`Set-Cookie: tc_session; HttpOnly; Sa
 
 | Area | Method + path | Notes |
 |------|---------------|-------|
-| Auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/password` | argon2id; login rate limit 5/min/IP |
+| Auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/password`, `POST /auth/setup-skipped` (hides the first-run checklist for the user in every browser; `/auth/me` reports it) | argon2id; login rate limit 5/min/IP |
 | Tanks | `GET /tanks`, `POST /tanks` (creates pending tank + enrollment code), `GET /tanks/{id}`, `PATCH /tanks/{id}` (name, location, icon, description, address, alert overrides), `DELETE /tanks/{id}` (soft: disables; `?purge=true` deletes history) | |
 | Enrollment | `POST /enroll` (**device-facing**, unauthenticated, code-gated) | see 04 §11 |
 | State | `GET /tanks/{id}/state` | memory-served; includes connectivity status + staleness |
