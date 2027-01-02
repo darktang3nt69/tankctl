@@ -82,7 +82,7 @@ Idempotent; no memory of what was missed is required.
 
 1. `GET /state` → store `last_state`, update `tanks.last_seen`, `fw_version`, `boot_id`.
 2. **Config reconcile** (§8): compare `state.config.{rev,hash}` with `intended`.
-3. **History backfill**: `GET /history?since=<last_sample_ts - 2 min>` (bounded to 24 h); upsert samples at 1-min resolution *only for minutes with no existing sample* (live samples are finer-grained and win).
+3. **History backfill**: `GET /history?since=<last_sample_ts - 2 min>` (bounded to 24 h); upsert samples at 1-min resolution *only for minutes with no existing sample* (live samples win).
 4. **Event catch-up**: `GET /events?boot_id=<known>&since_seq=<known>`; if `reset: true` (device rebooted) ingest whole ring de-duplicated by `(boot_id, seq)`; always emit hub event `device_online`.
 5. Open WS; process `hello`; start ingest of deltas.
 6. Evaluate alert conditions immediately against `last_state` (so a tank that comes back with `time_untrusted` alerts at once).
@@ -99,7 +99,7 @@ WS frame / REST result
         └─ alert_engine.on_state(tank_id, snapshot)
 ```
 
-- DB writes are batched: samples flushed every 1 s or 50 rows; events immediately (small).
+- The live 10 s samples go to browsers as they come; the DB gets one a minute per tank, their mean. Events are written immediately (small).
 - `tank_runtime` (dict) holds last state for fast UI reads (`GET /tanks` is served from memory + DB registry).
 
 ## 5. Storage
@@ -152,7 +152,7 @@ CREATE TABLE tank_intent (                    -- pointer to the current intended
   rev     INTEGER NOT NULL
 );
 
-CREATE TABLE samples (                        -- raw: 10 s live, 60 s backfill
+CREATE TABLE samples (                        -- one a minute: the mean of the live readings, or backfill
   tank_id TEXT NOT NULL REFERENCES tanks(id) ON DELETE CASCADE,
   ts      INTEGER NOT NULL,
   temp_c  REAL, tds_ppm REAL,
@@ -301,7 +301,7 @@ Numbered SQL files in `hub/migrations/`; a ~40-line runner applies unapplied fil
 
 | Table | Resolution | Retention |
 |-------|-----------|-----------|
-| `samples` | 10 s live / 60 s backfilled | 7 days |
+| `samples` | 1 min (mean of the 10 s live readings, or backfilled) | 7 days |
 | `samples_5m` | 5 min | 400 days |
 | `samples_1h` | 1 h | forever |
 | `relay_log` | per change | 400 days |
@@ -378,6 +378,7 @@ When a relay's schedule changes through the hub UI, the hub proposes `ceiling_s 
 - Target config encrypted at rest (secret key env).
 - Per-target rate limit: 30 messages / 10 min with a summarising "N more suppressed" message.
 - Test endpoint `POST /api/v1/notify/targets/{id}/test`.
+- A target of kind `webpush` is a browser's push subscription (`GET /api/v1/push/key` gives the VAPID key). The app's service worker shows the alert with an Acknowledge button; a subscription the push service reports gone is removed.
 
 ## 8. Fleet operations
 
@@ -413,7 +414,7 @@ Base `/api/v1`, JSON, cookie session auth (`Set-Cookie: tc_session; HttpOnly; Sa
 
 | Area | Method + path | Notes |
 |------|---------------|-------|
-| Auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/password` | argon2id; login rate limit 5/min/IP |
+| Auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/password`, `POST /auth/setup-skipped` (hides the first-run checklist for the user in every browser; `/auth/me` reports it) | argon2id; login rate limit 5/min/IP |
 | Tanks | `GET /tanks`, `POST /tanks` (creates pending tank + enrollment code), `GET /tanks/{id}`, `PATCH /tanks/{id}` (name, location, icon, description, address, alert overrides), `DELETE /tanks/{id}` (soft: disables; `?purge=true` deletes history) | |
 | Enrollment | `POST /enroll` (**device-facing**, unauthenticated, code-gated) | see 04 §11 |
 | State | `GET /tanks/{id}/state` | memory-served; includes connectivity status + staleness |

@@ -23,6 +23,11 @@ TimeEvt tt_sntp(TimeTrust& t, int64_t sntp_utc_s, int64_t rtc_utc_s) {
   return d > 600 ? TimeEvt::DriftLarge : d > 5 ? TimeEvt::Corrected : TimeEvt::None;
 }
 
+bool tt_sntp_ok(bool trusted, int64_t sntp, int64_t own, int64_t build_utc_s) {
+  if (sntp < build_utc_s || sntp >= kYear2100) return false;
+  return !trusted || (sntp > own ? sntp - own : own - sntp) <= 600;
+}
+
 TimeEvt tt_manual(TimeTrust& t) {
   const bool was = t.trusted;
   t.trusted = true; t.failing = false;

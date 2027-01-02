@@ -18,10 +18,14 @@ CREATE TABLE IF NOT EXISTS sessions(sid TEXT PRIMARY KEY, user TEXT, csrf TEXT, 
 CREATE TABLE IF NOT EXISTS api_tokens(name TEXT PRIMARY KEY, sid TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS firmware(version TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, sig TEXT, token TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS pending(id TEXT PRIMARY KEY, address TEXT, token TEXT, mac TEXT, fw TEXT, state TEXT, created REAL, seen REAL);
+CREATE TABLE IF NOT EXISTS tank_proof(tank_id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS setup_skipped(user TEXT PRIMARY KEY);   -- who dismissed the first-run checklist, whichever browser they use
+CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY AUTOINCREMENT, target_id INTEGER, notice TEXT);
 CREATE TABLE IF NOT EXISTS ota_status(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS tank_care(tank_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS photos(tank_id TEXT PRIMARY KEY, data BLOB, ts REAL);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS vapid(id INTEGER PRIMARY KEY CHECK(id=1), key TEXT);   -- signs web push; not a setting, so no API shows it
 CREATE TABLE IF NOT EXISTS tank_settings(tank_id TEXT, key TEXT, value TEXT, PRIMARY KEY(tank_id, key));
 CREATE TABLE IF NOT EXISTS samples(tank_id TEXT, ts INTEGER, water_temp REAL, tds REAL, flags INTEGER, PRIMARY KEY(tank_id, ts));
 """
@@ -75,7 +79,7 @@ class Store:
             with self.lock:
                 toks = self.db.execute("SELECT * FROM api_tokens").fetchall()                # access tokens belong to this hub: a restore must not revive revoked ones
                 src.backup(self.db); self.migrate()                           # one transaction in the backup call; SCHEMA adds tables an older backup lacks
-                self.db.execute("DELETE FROM api_tokens"); self.db.executemany("INSERT INTO api_tokens VALUES(?,?,?)", [tuple(t) for t in toks]); self.db.commit()
+                self.db.execute("DELETE FROM sessions"); self.db.execute("DELETE FROM api_tokens"); self.db.executemany("INSERT INTO api_tokens VALUES(?,?,?)", [tuple(t) for t in toks]); self.db.commit()
         finally: src.close()
 
     def backup(self, dir, day, keep=14):
@@ -89,7 +93,12 @@ class Store:
 
     # tanks
     def add_tank(self, id, name, address, token): self.q("INSERT INTO tanks VALUES(?,?,?,?,?)", (id, name, address.rstrip("/"), token, time.time()))
+    def proven(self, id): return bool(self.q("SELECT 1 FROM tank_proof WHERE tank_id=?", (id,)))
+    def all_proven(self): return {r["tank_id"] for r in self.q("SELECT tank_id FROM tank_proof")}
+    def set_proven(self, id): self.q("INSERT OR IGNORE INTO tank_proof VALUES(?)", (id,))
+    def forget_proof(self, id): self.q("DELETE FROM tank_proof WHERE tank_id=?", (id,))
     def update_tank(self, id, name=None, address=None, token=None):
+        if token is not None: self.forget_proof(id)          # new token or reset board: trust it afresh
         self.q("UPDATE tanks SET name=COALESCE(?,name), address=COALESCE(?,address), token=COALESCE(?,token) WHERE id=?", (name, address and address.rstrip("/"), token, id))
     def del_note(self, id, event_id): self.q("DELETE FROM events WHERE tank_id=? AND id=? AND type='note'", (id, event_id))    # only notes: the log itself is not editable
     def tanks(self): return self.q("SELECT * FROM tanks ORDER BY id")
@@ -119,13 +128,14 @@ class Store:
         r = self.q("SELECT data FROM photos WHERE tank_id=?", (id,)); return r[0]["data"] if r else None
     def photo_ts(self, id):
         r = self.q("SELECT ts FROM photos WHERE tank_id=?", (id,)); return r[0]["ts"] if r else None
+    def photo_times(self): return {r["tank_id"]: r["ts"] for r in self.q("SELECT tank_id, ts FROM photos")}
     def set_photo(self, id, data):
         if data is None: self.q("DELETE FROM photos WHERE tank_id=?", (id,))
         else: self.q("INSERT OR REPLACE INTO photos VALUES(?,?,?)", (id, data, time.time()))
     def del_tank(self, id, purge=False):
         self.set_photo(id, None)
         self.q("DELETE FROM tank_care WHERE tank_id=?", (id,)); self.q("DELETE FROM ota_status WHERE tank_id=?", (id,))
-        self.q("DELETE FROM tanks WHERE id=?", (id,)); self.q("DELETE FROM alert_state WHERE tank_id=?", (id,))    # a removed tank must not leave alerts nobody can clear
+        self.forget_proof(id); self.q("DELETE FROM tanks WHERE id=?", (id,)); self.q("DELETE FROM alert_state WHERE tank_id=?", (id,))    # a removed tank must not leave alerts nobody can clear
         self.q("DELETE FROM tank_settings WHERE tank_id=?", (id,)); self.q("DELETE FROM alert_rules WHERE tank_id=?", (id,))    # its own settings and rules go with it
         if purge:
             for t in ("config_revs", "tank_intent", "events", "samples"): self.q(f"DELETE FROM {t} WHERE tank_id=?", (id,))
@@ -153,6 +163,9 @@ class Store:
     def add_event(self, id, boot_id, seq, t, type, data, source):
         if t < "2025": t = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())     # the device had no clock yet: date it on arrival
         self.q("INSERT OR IGNORE INTO events(tank_id,boot_id,seq,t,type,data,source) VALUES(?,?,?,?,?,?,?)", (id, boot_id, seq, t, type, json.dumps(data), source))
+    def prune_events(self, keep=20000):
+        """Newest `keep` per tank; notes are the user's own and stay. A misbehaving board must not fill the volume."""
+        self.q("DELETE FROM events WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY tank_id ORDER BY id DESC) n FROM events WHERE source!='user') WHERE n>?)", (keep,))
     def last_device_event(self, id):
         r = self.q("SELECT boot_id, seq FROM events WHERE tank_id=? AND source='device' ORDER BY id DESC LIMIT 1", (id,)); return r[0] if r else None
     def events(self, id, limit=100, type=None):
@@ -219,12 +232,21 @@ class Store:
     def ack_alert(self, rule_id, tank_id, subject):
         with self.lock:
             n = self.db.execute("UPDATE alert_state SET acked=1 WHERE rule_id=? AND tank_id=? AND subject=? AND state='firing'", (rule_id, tank_id, subject)).rowcount; self.db.commit(); return n > 0
-    def active_alerts(self):
-        return self.q("SELECT s.*, r.name rule, r.type, r.severity FROM alert_state s JOIN alert_rules r ON r.id=s.rule_id WHERE s.state IN ('firing','pending') ORDER BY s.since")
+    def active_alerts(self, tank_id=None):
+        return self.q("SELECT s.*, r.name rule, r.type, r.severity FROM alert_state s JOIN alert_rules r ON r.id=s.rule_id WHERE s.state IN ('firing','pending') AND (?1 IS NULL OR s.tank_id=?1) ORDER BY s.since", (tank_id,))
     def _target(self, t): t["config"] = json.loads(t["config"]); t["enabled"] = bool(t["enabled"]); return t
     def add_target(self, name, kind, config):
         with self.lock:
             cur = self.db.execute("INSERT INTO notify_targets(name,kind,config) VALUES(?,?,?)", (name, kind, json.dumps(config))); self.db.commit(); return cur.lastrowid
+    def vapid_key(self):
+        from .webpush import new_key
+        self.q("INSERT OR IGNORE INTO vapid VALUES(1,?)", (new_key(),))
+        return self.q("SELECT key FROM vapid")[0]["key"]
+    def outbox_add(self, target_id, notice):
+        with self.lock:
+            id = self.db.execute("INSERT INTO outbox(target_id, notice) VALUES(?,?)", (target_id, json.dumps(notice))).lastrowid; self.db.commit(); return id
+    def outbox(self): return [{**r, "notice": json.loads(r["notice"])} for r in self.q("SELECT * FROM outbox ORDER BY id")]
+    def outbox_del(self, id): self.q("DELETE FROM outbox WHERE id=?", (id,))
     def targets(self): return [self._target(t) for t in self.q("SELECT * FROM notify_targets ORDER BY id")]
     def target(self, id): t = self.q("SELECT * FROM notify_targets WHERE id=?", (id,)); return self._target(t[0]) if t else None
     def del_target(self, id): self.q("DELETE FROM notify_targets WHERE id=?", (id,))
@@ -233,6 +255,8 @@ class Store:
     def has_users(self): return bool(self.q("SELECT 1 FROM users LIMIT 1"))
     def set_user(self, name, pw_hash): self.q("INSERT OR REPLACE INTO users VALUES(?,?)", (name, pw_hash))
     def user_pw(self, name): r = self.q("SELECT pw FROM users WHERE name=?", (name,)); return r[0]["pw"] if r else None
+    def setup_skipped(self, user): return bool(self.q("SELECT 1 FROM setup_skipped WHERE user=?", (user,)))
+    def skip_setup(self, user): self.q("INSERT OR IGNORE INTO setup_skipped VALUES(?)", (user,))
     def add_session(self, sid, user, csrf, expires): self.q("INSERT INTO sessions VALUES(?,?,?,?)", (sid, user, csrf, expires))
     def session(self, sid):
         r = self.q("SELECT * FROM sessions WHERE sid=? AND expires>?", (sid, time.time())); return r[0] if r else None

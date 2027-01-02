@@ -18,7 +18,7 @@ export function Login({ expired = false }: { expired?: boolean }) {
   const [shown, setShown] = useState(false)
   const login = useMutation({ mutationFn: () => api.login('admin', password), onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }) })
   return (
-    <Wrap className={expired ? 'fixed inset-0 z-50 grid place-items-center bg-background/80 p-4' : 'grid min-h-dvh'} {...(expired && { role: 'dialog', 'aria-modal': true, 'aria-label': 'Session ended' })}>
+    <Wrap className={expired ? 'fixed inset-0 z-50 grid place-items-center bg-background p-4' : 'grid min-h-dvh'} {...(expired && { role: 'dialog', 'aria-modal': true, 'aria-label': 'Session ended' })}>
       <Backdrop on={!expired}>
       <Card className="enter w-full max-w-sm py-0">
         <CardContent className="flex flex-col gap-6 p-6">

@@ -3,6 +3,7 @@
 #include <WiFi.h>
 #include <esp_http_server.h>
 #include <lwip/sockets.h>
+#include <mbedtls/md.h>
 #include "logic/canon.h"
 #include "logic/util.h"
 
@@ -103,6 +104,25 @@ static bool ws_add(int fd) {
   return ok;
 }
 
+// 5 failed tokens a minute from one address -> 429 for a minute. REST and the WebSocket share the count.
+static struct Fails { uint32_t ip; uint8_t n; uint64_t since; } fails[8];
+static uint32_t peer_of(int fd) {
+  sockaddr_in6 a{};
+  socklen_t len = sizeof a;
+  if (getpeername(fd, (sockaddr*)&a, &len)) return 0;
+  return a.sin6_family == AF_INET ? ((sockaddr_in*)&a)->sin_addr.s_addr : a.sin6_addr.un.u32_addr[3];
+}
+static Fails& fails_of(httpd_req_t* r) {
+  const uint32_t ip = peer_of(httpd_req_to_sockfd(r));
+  const uint64_t now = mono_ms();
+  int at = 0;
+  for (int i = 0; i < 8; i++) { if (fails[i].ip == ip) { at = i; break; } if (fails[i].since < fails[at].since) at = i; }
+  Fails& f = fails[at];
+  if (f.ip != ip || now - f.since > 60000) f = {ip, 0, 0};
+  return f;
+}
+static void failed(Fails& f) { if (!f.n++) f.since = mono_ms(); }
+
 static esp_err_t ws_handler(httpd_req_t* r) {
   const int fd = httpd_req_to_sockfd(r);
   if (r->method == HTTP_GET) return ws_add(fd) ? ESP_OK : ESP_FAIL;   // older IDF calls us after the handshake
@@ -117,7 +137,8 @@ static esp_err_t ws_handler(httpd_req_t* r) {
   for (WsClient& c : clients) if (c.fd == fd && !c.authed) {
     JsonDocument d;
     deserializeJson(d, (const char*)buf);
-    if (strcmp(d["op"] | "", "auth") || !token_ok(d["token"] | "")) { c.since = 0; return ESP_OK; }   // ws_task closes it with 4401
+    Fails& f = fails_of(r);
+    if (f.n >= 5 || strcmp(d["op"] | "", "auth") || !token_ok(d["token"] | "")) { failed(f); c.since = 0; return ESP_OK; }   // ws_task closes it with 4401
     c.authed = true;
     g_authed_seen = true;
     send_hello(fd);
@@ -153,26 +174,19 @@ static esp_err_t error(httpd_req_t* r, int code, const char* id, const char* mes
   return reply(r, code, d);
 }
 
-// 5 failed tokens a minute from one address -> 429 for a minute.
-static struct { uint32_t ip; uint8_t n; uint64_t since; } fails[8];
-static uint32_t peer(httpd_req_t* r) {
-  sockaddr_in6 a{};
-  socklen_t len = sizeof a;
-  if (getpeername(httpd_req_to_sockfd(r), (sockaddr*)&a, &len)) return 0;
-  return a.sin6_family == AF_INET ? ((sockaddr_in*)&a)->sin_addr.s_addr : a.sin6_addr.un.u32_addr[3];
-}
 static int authorise(httpd_req_t* r) {             // 0 = ok, else HTTP status
-  const uint32_t ip = peer(r);
-  const uint64_t now = mono_ms();
-  int at = 0;
-  for (int i = 0; i < 8; i++) { if (fails[i].ip == ip) { at = i; break; } if (fails[i].since < fails[at].since) at = i; }
-  auto& f = fails[at];
-  if (f.ip != ip || now - f.since > 60000) f = {ip, 0, 0};
+  Fails& f = fails_of(r);
   if (f.n >= 5) return 429;
   char h[80] = "";
   if (httpd_req_get_hdr_value_str(r, "Authorization", h, sizeof h) == ESP_OK && !strncmp(h, "Bearer ", 7) && token_ok(h + 7)) return 0;
-  if (!f.n++) f.since = now;
+  failed(f);
   return 401;
+}
+
+// An answer to a request whose body was not read: close, or the server task drains it at the sender's pace.
+static esp_err_t refuse(httpd_req_t* r, int code, const char* id, const char* message) {
+  const esp_err_t e = error(r, code, id, message);
+  return r->content_len ? ESP_FAIL : e;
 }
 
 static uint32_t query(httpd_req_t* r, const char* key, uint32_t fallback) {
@@ -259,14 +273,25 @@ static esp_err_t api(httpd_req_t* r) {
     if (++n > 10) return error(r, 429, "too_many_requests", "slow down");
     JsonDocument d;
     { Lock l; info_json(d.to<JsonObject>()); }
-    return reply(r, 200, d);
+    // The hub sends its token only after this: proof that whoever answers here holds the same one.
+    char q[96], nonce[65];
+    if (httpd_req_get_url_query_str(r, q, sizeof q) == ESP_OK && httpd_query_key_value(q, "nonce", nonce, sizeof nonce) == ESP_OK && strlen(nonce) >= 16) {
+      const std::string msg = std::string("tankctl-proof:") + nonce;
+      uint8_t mac[32];
+      char hex[65];
+      mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), (const uint8_t*)token.c_str(), token.length(), (const uint8_t*)msg.data(), msg.size(), mac);
+      for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", mac[i]);
+      d["proof"] = (const char*)hex;
+    }
+    const esp_err_t e = reply(r, 200, d);
+    return r->content_len ? ESP_FAIL : e;                   // an unread body: close, do not drain
   }
   if (const int denied = authorise(r))
-    return error(r, denied, denied == 429 ? "too_many_requests" : "unauthorized", "bad or missing token");
+    return refuse(r, denied, denied == 429 ? "too_many_requests" : "unauthorized", "bad or missing token");
   g_authed_seen = true;
 
   const size_t limit = path == "config" ? 6144 : 1024;       // ota carries a URL and a signature, so 1 KB, not 512
-  if (r->content_len > limit) return error(r, 413, "payload_too_large", "body too large");
+  if (r->content_len > limit) return refuse(r, 413, "payload_too_large", "body too large");
   std::string body(r->content_len, 0);
   for (size_t got = 0; got < body.size();) {
     const int n = httpd_req_recv(r, &body[got], body.size() - got);
@@ -373,6 +398,17 @@ static esp_err_t api(httpd_req_t* r) {
 
 static void on_close(httpd_handle_t, int fd) { ws_drop(fd); close(fd); }
 
+// One address may hold 4 of the 7 sockets, so idle connections cannot push the hub's WebSocket off. Not in setup: phones open many.
+static esp_err_t on_open(httpd_handle_t h, int fd) {
+  int fds[7];
+  size_t n = 7;
+  if (g_portal || httpd_get_client_list(h, &n, fds) != ESP_OK) return ESP_OK;
+  const uint32_t ip = peer_of(fd);
+  int same = 0;
+  for (size_t i = 0; i < n; i++) same += fds[i] != fd && peer_of(fds[i]) == ip;
+  return same < 4 ? ESP_OK : ESP_FAIL;
+}
+
 void api_start() {
   token = store_token();
   ws_q = xQueueCreate(48, sizeof(Msg));             // one config apply with 8 relays publishes about 20 at once
@@ -385,6 +421,7 @@ void api_start() {
   c.max_uri_handlers = 12;
   c.send_wait_timeout = 3;
   c.close_fn = on_close;
+  c.open_fn = on_open;
   c.uri_match_fn = httpd_uri_match_wildcard;
   ESP_ERROR_CHECK(httpd_start(&server, &c));
   httpd_uri_t ws{};

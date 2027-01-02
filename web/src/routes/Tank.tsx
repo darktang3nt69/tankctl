@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { fitted, Loading, readings, Trend } from '@/components/bits'
 import { CareBar } from '@/components/CareBar'
+import { BoardLine } from '@/components/BoardLine'
 import { FeedWeek } from '@/components/FeedWeek'
 import { TempCard } from '@/components/TempCard'
 import { tempLimits } from '@/lib/band'
@@ -20,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/lib/api'
 import { Activity } from '@/components/Activity'
-import { useTanks } from '@/lib/live-provider'
+import { only, useTanks } from '@/lib/live-provider'
 import { useCommand } from '@/lib/use-command'
 import { trend } from '@/lib/present'
 import { tankNow } from '@/lib/schedule'
@@ -33,7 +34,7 @@ export function Tank() {
   const { id = '' } = useParams()
   const qc = useQueryClient()
   const [prefs] = usePrefs()
-  const tanks = useTanks()
+  const tanks = useTanks(only(id))
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
   const [confirming, setConfirming] = useState(false)
@@ -130,6 +131,7 @@ export function Tank() {
         <StatTiles rssi={t.state?.net?.rssi} uptime={uptimeNow(t.state, Date.now() / 1000)}
           lastFed={fed ? `${dayLabel(fed.t, Date.now())} ${new Date(fed.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : null} />
       )}
+        <BoardLine t={t} />
         <WeekSummary id={id} />
         <Activity id={id} />
       </div>

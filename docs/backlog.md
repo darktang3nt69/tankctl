@@ -6,7 +6,7 @@ Written 2026-12-15. Items are things we chose to leave for later, with why.
 - **Row-level `transition-all` in shadcn primitives** (`button.tsx`, `badge.tsx`). Cosmetic; list the properties if animation ever looks heavy.
 
 ## Ops
-- **Hub NetworkPolicy: live since 2026-12-15 (networkpolicy.yaml + ciliumpolicy.yaml).** Kubelet probes reach the pod as Cilium identity "world" (not host), so `ciliumpolicy.yaml` opens 8080 to host/remote-node/world; pod IPs are not routable from outside the cluster. Tighter option: find why the probe is labelled world and allow only the host entity. Egress is locked to DNS, devices (192.168.2.0/24:80) and internet :443 (not private ranges): update it if devices move subnet or a self-hosted ntfy on the LAN is added.
+- **Hub NetworkPolicy** (networkpolicy.yaml). Egress is locked to DNS, devices (192.168.2.0/24:80) and internet :443 (not private ranges): update it if devices move subnet or a self-hosted ntfy on the LAN is added.
 
 ## Firmware
 
@@ -23,3 +23,11 @@ Source: https://snyk.io/articles/top-claude-skills-ui-ux-engineers/
 | AccessLint | Later, maybe. Strong WCAG audit but runs `npx -y @accesslint/mcp@latest` (unpinned remote code) and needs a browser MCP. Pin a version before trying. |
 | Bencium UX Designer | Skip. 72 stars, no licence. |
 | Vercel React Native | Not applicable. |
+
+## Left from the security review (2027-01-01)
+
+- The token proof (`/info?nonce=`) does not bind the board's address: a host that can relay the nonce to the real board still passes.
+- A forged SNTP reply can still move a trusted clock by up to 10 minutes per sync.
+- `hub/requirements.txt` pins versions but not hashes.
+- A device that signed out still receives web push alerts until it is removed on the Notifications page.
+- Whoever holds a tank's token can declare a heater's pin as another kind, or re-arm a tripped relay, and so pass its time limit. Stopping that needs a step at the board itself.

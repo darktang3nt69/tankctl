@@ -3,10 +3,11 @@ import NumberFlow from '@number-flow/react'
 import { AlertTriangle, CalendarClock } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence } from 'motion/react'
-import { useEffect, useId, useState } from 'react'
+import { memo, useDeferredValue, useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fitted, readings } from '@/components/bits'
 import { Equipment } from '@/components/Equipment'
+import { Near } from '@/components/Near'
 import { StaleNote, StatusBadge } from '@/components/StatusBadge'
 import { Folding } from '@/components/motion'
 import { CareBar } from '@/components/CareBar'
@@ -21,6 +22,7 @@ import { hhmm, usePrefs, type Prefs } from '@/lib/prefs'
 import { nextChangeText } from '@/lib/present'
 import { useSavedQuery } from '@/lib/saved-query'
 import { tankNow, type Window } from '@/lib/schedule'
+import type { Tanks } from '@/lib/live'
 import { ago, connectivity, type TankView } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
@@ -43,7 +45,8 @@ function DayBar({ windows, sod, dow, clock }: { windows: Window[]; sod: number; 
   )
 }
 
-export function TankTile({ t }: { t: TankView }) {
+/** still: the numbers change without rolling. */
+export function TankTile({ t, still }: { t: TankView; still?: boolean }) {
   const [prefs] = usePrefs()
   const [now, setNow] = useState(() => Date.now() / 1000)
   useEffect(() => { const i = setInterval(() => setNow(Date.now() / 1000), 15_000); return () => clearInterval(i) }, [])
@@ -65,7 +68,7 @@ export function TankTile({ t }: { t: TankView }) {
       <div className="flex flex-1 flex-col gap-3 p-4">
         {probe && <TempCard value={temp?.valid ? temp.value : null} limits={tempLimits(rules.data?.rules ?? [], t.id)} unit={prefs.unit} samples={day.data?.samples ?? (day.isError ? [] : undefined)} stale={c.stale} />}
         {readings(t.state?.sensors, prefs.unit).filter((r) => r.key !== 'temp').map((r) => (
-          <p key={r.key} className="flex items-baseline gap-1.5 text-sm text-muted-foreground"><r.Icon className="size-4 self-center" aria-hidden />{r.short}<span className="ml-auto font-mono text-lg font-semibold text-foreground">{r.value === '—' ? r.value : <NumberFlow value={Number(r.value)} format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }} />}</span>{r.unit}</p>
+          <p key={r.key} className="flex items-baseline gap-1.5 text-sm text-muted-foreground"><r.Icon className="size-4 self-center" aria-hidden />{r.short}<span className="ml-auto font-mono text-lg font-semibold text-foreground">{r.value === '—' ? r.value : <NumberFlow animated={!still} value={Number(r.value)} format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }} />}</span>{r.unit}</p>
         ))}
         <AnimatePresence initial={false}>{t.alerts?.map((a) => <Folding key={`${a.rule.id}/${a.subject}`} gap={8}><p className="flex gap-2 rounded-lg bg-destructive/10 p-2 text-sm text-destructive"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{a.message}</p></Folding>)}</AnimatePresence>
         <StaleNote conn={c} lastSeen={t.last_seen} />
@@ -82,5 +85,22 @@ export function TankTile({ t }: { t: TankView }) {
         </div>
       </div>
     </article>
+  )
+}
+
+/** One place in the grid, redrawn only when its own tank changes. */
+const Place = memo(({ t, first, still }: { t: TankView; first: boolean; still: boolean }) => (
+  <Near height={560} first={first} stand={<div className="h-full rounded-2xl bg-card p-4 shadow-surface"><p className="text-lg font-semibold">{t.name}</p><p className="text-sm text-muted-foreground">{connectivity(t, Date.now() / 1000).label}</p></div>}>{() => <TankTile t={t} still={still} />}</Near>
+))
+
+const ROLLING = 12                                    // with more tanks than this a number is always rolling somewhere, and the page never rests
+
+/** Every tank. The first few are drawn at once and the others a moment later, without holding up the page. */
+export function TankGrid({ tanks }: { tanks: Tanks }) {
+  const all = useDeferredValue(tanks, null), list = Object.values(all ?? tanks)
+  return (
+    <ul aria-label="Your tanks" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">
+      {(all ? list : list.slice(0, 6)).map((t, i) => <Place key={t.id} t={t} first={i < 3} still={list.length > ROLLING} />)}
+    </ul>
   )
 }

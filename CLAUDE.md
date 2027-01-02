@@ -17,6 +17,7 @@ TankCtl is a self-hosted water-tank controller: an ESP32 that runs its own timer
 ```bash
 python hub/dev.py                                   # simulated tanks + hub on :8080 (build the core first)
 cd web && npm run dev                               # web app against that hub
+python hub/dev_load.py sim 500                       # load test: 500 boards, then in a second shell: hub 500
 python -m unittest discover -s hub/tests
 python contract/check.py
 cd web && npm test && npm run build
@@ -25,7 +26,13 @@ pwsh firmware-v2/tankctl/run_tests.ps1
 pwsh firmware-v2/tankctl/build.ps1 -Version X.Y.Z   # -Port COMx also flashes
 ```
 
-There is no lint config and no CI workflow. Don't invent one.
+Linters: `python -m ruff check hub contract firmware-v2 deploy` (`ruff.toml`, needs `pip install ruff`) and `cd web && npm run lint`. The C++ has none.
+There is no CI workflow. Don't invent one.
+
+## Hooks
+
+- git pre-commit (`tools/precommit.py`): blocks hardcoded secrets, lints changed files, runs the contract check when `contract/` changes. Install per clone: `printf '#!/bin/sh\nexec python tools/precommit.py\n' > .git/hooks/pre-commit`
+- Claude PreToolUse (`.claude/hooks/ask_deploy.py`): asks before flashing, `kubectl` changes and image pushes.
 
 ## Rules
 
@@ -37,4 +44,3 @@ There is no lint config and no CI workflow. Don't invent one.
 
 - **ponytail** — default coding style here: smallest working diff, stdlib/native/existing-dependency first, no speculative abstractions. Applies to all code changes unless you ask for the full version of something.
 - **superpowers** — brainstorming before new features, systematic-debugging before bug fixes, TDD for implementation work; invoked automatically when the task matches.
-- **claude-mem** — persistent memory across sessions for this repo; past decisions/plans/errors are searchable rather than re-derived each time.

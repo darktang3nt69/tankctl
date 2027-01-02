@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { EVERY, ruleNotice, say } from '@/components/notice'
 import { Loading } from '@/components/bits'
 import { Folding } from '@/components/motion'
+import { Near } from '@/components/Near'
 import { LIST, RuleRow } from '@/components/Row'
 import type { Params } from '@/components/alerts'
 import { Button } from '@/components/ui/button'
@@ -48,15 +49,17 @@ export function Alerts() {
       <section aria-labelledby="now">
         <h2 id="now" className="mb-3 flex items-center gap-2 text-lg font-semibold"><BellRing className="size-5 text-muted-foreground" aria-hidden />Right now</h2>
         {firing.length === 0 ? <p className="flex items-center gap-2 rounded-2xl border border-dashed p-4 text-sm text-muted-foreground"><CheckCircle2 className="size-4 text-success" aria-hidden />Nothing needs your attention.</p> : (
-          <ul className="flex flex-col gap-2" aria-live="polite">
-            <AnimatePresence initial={false}>{firing.map((a) => (
-              <Folding as="li" gap={8} key={`${a.rule_id}/${a.tank_id}/${a.subject}`}><div className="flex flex-wrap items-center gap-3 rounded-lg bg-destructive/10 p-3 text-sm">
+          <div className="max-h-[65dvh] overflow-y-auto rounded-lg">{/* scrolls by itself: a long list must not push the rest of the page away */}
+          <ul className="flex flex-col gap-2" aria-live={firing.length > 20 ? 'off' : 'polite'}>
+            <AnimatePresence initial={false}>{firing.map((a, i) => (
+              <Folding as="li" gap={8} key={`${a.rule_id}/${a.tank_id}/${a.subject}`}><Near as="div" keep first={i < 20} height={64} className="flex flex-wrap items-center gap-3 rounded-lg bg-destructive/10 p-3 text-sm" stand={`${tanks.data?.[a.tank_id]?.name ?? a.tank_id}: ${ruleName(a.rule)}`}>{() => <>
                 <AlertTriangle className="size-4 shrink-0 text-destructive" aria-hidden />
                 <Link to={`/tanks/${a.tank_id}`} className="min-w-0 flex-1 text-destructive"><strong>{tanks.data?.[a.tank_id]?.name ?? a.tank_id}: {ruleName(a.rule)}</strong>, {a.detail}</Link>
                 {a.acked ? <span className="text-muted-foreground">Acknowledged</span> : <Button variant="outline" disabled={ack.isPending} onClick={() => ack.mutate(a)}>Acknowledge</Button>}
-              </div></Folding>
+              </>}</Near></Folding>
             ))}</AnimatePresence>
           </ul>
+          </div>
         )}
       </section>
 

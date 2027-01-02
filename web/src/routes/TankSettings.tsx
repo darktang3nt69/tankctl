@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { api, type Rule, type TankSettingsView } from '@/lib/api'
-import { useTanks } from '@/lib/live-provider'
+import { only, useTanks } from '@/lib/live-provider'
 import { usefulRules } from '@/lib/present'
 import { usePrefs } from '@/lib/prefs'
 import { connectivity } from '@/lib/status'
@@ -38,7 +38,7 @@ const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1)
 /** The tank's page of settings: its own alert and notification overrides, and the board's schedule and pins. */
 export function TankSettings() {
   const { id = '', section } = useParams()
-  const tanks = useTanks()
+  const tanks = useTanks(only(id))
   const view = useQuery({ queryKey: ['tank-settings', id], queryFn: () => api.tankSettings(id) })
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const config = useQuery({ queryKey: ['config', id], queryFn: () => api.config(id) })
@@ -83,7 +83,7 @@ function Overrides({ id }: { id: string }) {
   const view = useQuery({ queryKey: ['tank-settings', id], queryFn: () => api.tankSettings(id) })
   const rules = useQuery({ queryKey: ['rules'], queryFn: api.rules })
   const targets = useQuery({ queryKey: ['targets'], queryFn: api.targets })
-  const tanks = useTanks(), who = tanks.data?.[id]?.name ?? 'This tank'
+  const tanks = useTanks(only(id)), who = tanks.data?.[id]?.name ?? 'This tank'
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['tank-settings', id] }); void qc.invalidateQueries({ queryKey: ['rules'] }) }
   const fail = (e: Error) => toast.error(e.message)
   // a value that equals the global one is not kept as the tank's own: it would stop following the global setting for no reason

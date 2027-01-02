@@ -9,6 +9,7 @@
 
 static DNSServer dns;
 static String scan_options;
+static String form_key;                                 // in the form and back again: another web page cannot post it
 
 void portal_start() {
   const NetCfg net = store_net();
@@ -20,6 +21,7 @@ void portal_start() {
   const String pin = store_ap_pin();
   WiFi.softAP(name, pin.c_str());
   dns.start(53, "*", WiFi.softAPIP());
+  form_key = String(esp_random(), HEX) + String(esp_random(), HEX);
   WiFi.scanNetworks(true);
   Serial.printf("Setup: join WiFi '%s' (password %s), then open http://192.168.4.1/\n", name, pin.c_str());
 }
@@ -47,8 +49,19 @@ static bool from_ap(httpd_req_t* r) {                  // the LAN must never be 
   socklen_t len = sizeof a;
   if (getsockname(httpd_req_to_sockfd(r), (sockaddr*)&a, &len)) return false;
   const uint32_t ip = a.sin6_family == AF_INET ? ((sockaddr_in*)&a)->sin_addr.s_addr : a.sin6_addr.un.u32_addr[3];
-  return ip == (uint32_t)WiFi.softAPIP();
+  if (ip != (uint32_t)WiFi.softAPIP()) return false;
+  len = sizeof a;                                      // and the caller must be on the hotspot, not routed in from the LAN
+  if (getpeername(httpd_req_to_sockfd(r), (sockaddr*)&a, &len)) return false;
+  const uint32_t from = a.sin6_family == AF_INET ? ((sockaddr_in*)&a)->sin_addr.s_addr : a.sin6_addr.un.u32_addr[3];
+  return (from & 0x00FFFFFF) == (ip & 0x00FFFFFF);     // same /24 (network byte order)
 }
+
+// Captive DNS answers for every name: only our own address counts, or a web page could read the form key under its own name.
+static bool own_host(httpd_req_t* r) {
+  char h[24];
+  return httpd_req_get_hdr_value_str(r, "Host", h, sizeof h) == ESP_OK && !strcmp(h, "192.168.4.1");
+}
+static esp_err_t closing(httpd_req_t* r, esp_err_t e) { return r->content_len ? ESP_FAIL : e; }   // an unread body is not drained
 
 static esp_err_t page(httpd_req_t* r, const char* message) {
   const NetCfg net = store_net();
@@ -58,6 +71,7 @@ static esp_err_t page(httpd_req_t* r, const char* message) {
       "<style>body{font:16px system-ui;max-width:28em;margin:2em auto;padding:0 1em}label{display:block;margin-top:1em}"
       "input,textarea,button{width:100%;box-sizing:border-box;font:inherit;padding:.5em}button{margin-top:1.5em}</style><h1>TankCtl setup</h1>";
   h += std::string("<p><strong>") + message + "</strong></p><form method=post action=/save>";
+  h += std::string("<input type=hidden name=key value=") + form_key.c_str() + ">";
   h += "<label>WiFi name<input name=ssid list=nets maxlength=32 required value=\"" + esc(net.ssid) + "\"></label><datalist id=nets>" + scan_options.c_str() + "</datalist>";
   h += "<label>WiFi password<input name=pass type=password maxlength=63></label>";
   h += "<label>Hub address<input name=hub type=url pattern='https://.+' maxlength=128 required placeholder=https://hub.example.com value=\"" + esc(net.hub) + "\"></label>";
@@ -71,19 +85,19 @@ static esp_err_t page(httpd_req_t* r, const char* message) {
 }
 
 static esp_err_t get_page(httpd_req_t* r) {
-  if (!from_ap(r)) return httpd_resp_send_404(r);
-  if (strcmp(r->uri, "/")) {                           // captive-portal probes: send the phone to the form
+  if (!from_ap(r)) return closing(r, httpd_resp_send_404(r));
+  if (strcmp(r->uri, "/") || !own_host(r)) {                           // captive-portal probes: send the phone to the form
     httpd_resp_set_status(r, "302 Found");
     httpd_resp_set_hdr(r, "Location", "http://192.168.4.1/");
-    return httpd_resp_send(r, nullptr, 0);
+    return closing(r, httpd_resp_send(r, nullptr, 0));
   }
   WiFi.scanNetworks(true);
-  return page(r, "Choose your WiFi and enter the hub address.");
+  return closing(r, page(r, "Choose your WiFi and enter the hub address."));
 }
 
 static esp_err_t save(httpd_req_t* r) {
-  if (!from_ap(r)) return httpd_resp_send_404(r);
-  if (r->content_len > 8192) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "too large");
+  if (!from_ap(r) || !own_host(r)) return closing(r, httpd_resp_send_404(r));
+  if (r->content_len > 8192) return closing(r, httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "too large"));
   std::string body(r->content_len, 0);
   for (size_t got = 0; got < body.size();) {
     const int n = httpd_req_recv(r, &body[got], body.size() - got);
@@ -92,6 +106,7 @@ static esp_err_t save(httpd_req_t* r) {
   }
   const NetCfg old = store_net();
   auto v = [&](const char* k) { return String(tc::form_value(body, k).c_str()); };
+  if (v("key") != form_key) return page(r, "This page is out of date. Check the details and save again.");
   NetCfg n{v("ssid"), v("pass"), v("hub"), v("ca"), v("id")};
   n.hub.trim();
   while (n.hub.endsWith("/")) n.hub.remove(n.hub.length() - 1);

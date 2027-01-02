@@ -147,6 +147,16 @@ def register(app, hub, B, conn_or_404, err):
         a = load(t["id"])["active"]
         if failed: missed(t, "the tank did not answer" if failed.status_code == 503 else "the tank refused", at)
         elif not a or a.get("fed") is not True: missed(t, "the feeder did not respond", at)
+        d = load(t["id"]); d.pop("feeding", None); st.set_care(t["id"], d)          # not reached if a restart cuts this off: boot() reports it
+
+    def boot():
+        for t in st.tanks():
+            d = load(t["id"])
+            if at := d.pop("feeding", None):
+                st.set_care(t["id"], d)
+                tell(t, "feed_missed", "Feeding not confirmed", f"The hub restarted during the {at} feeding, so it may not have happened. Check the tank before feeding by hand.",
+                     {"reason": "the hub restarted during the feeding"})
+    hub.care_boot = boot
 
     def feed_times(t, d, now):
         a = d["active"]; marks = d.get("fed_slots", {})
@@ -164,6 +174,7 @@ def register(app, hub, B, conn_or_404, err):
             if late: missed(t, "the tank or the hub was not reachable in time", hhmm_local)
             elif running == "maintenance": missed(t, "maintenance was running", hhmm_local)
             else:
+                d["feeding"] = hhmm_local; st.set_care(t["id"], d)
                 task = asyncio.create_task(auto_feed(c, t, hhmm_local)); hub.tasks.add(task); task.add_done_callback(hub.tasks.discard)
 
     @app.post(B + "/tanks/{id}/care/stop")

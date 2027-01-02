@@ -15,8 +15,8 @@ class Engine:
         rules = [r for r in mine if r["enabled"]]
         out = []
         live = {r["id"] for r in rules if not (r["tank_id"] is None and r["type"] in own)}
-        for a in self.st.active_alerts():                                     # a rule that was disabled, re-scoped, deleted or overridden can no longer clear its own alert
-            if a["tank_id"] == tank and a["rule_id"] not in live: self.st.del_alert(a["rule_id"], tank, a["subject"])
+        for a in self.st.active_alerts(tank):                                   # a rule that was disabled, re-scoped, deleted or overridden can no longer clear its own alert
+            if a["rule_id"] not in live: self.st.del_alert(a["rule_id"], tank, a["subject"])
         for r in rules:
             if r["tank_id"] is None and r["type"] in own: continue            # per-tank rule overrides the global one of the same type
             p = {"resolve_s": 30, **DEFAULT_PARAMS[r["type"]], **r["params"]}

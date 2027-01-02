@@ -51,6 +51,8 @@ Authorization: Bearer <device token>
 
 ## 3. `GET /api/v1/info` (unauthenticated)
 
+With `?nonce=` (16-64 characters) the reply also carries `proof` = hex HMAC-SHA256(device token, `"tankctl-proof:" + nonce`). The hub checks it before sending the token; once a board has proved itself, a reply without it is refused.
+
 ```json
 {
   "id": "tank1",

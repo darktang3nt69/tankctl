@@ -4,6 +4,7 @@ import { ChevronRight, Send, Smartphone, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { AddDiscord, AddPhone } from '@/components/alerts'
+import { ThisDevice } from '@/components/ThisDevice'
 import { Loading } from '@/components/bits'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -33,13 +34,14 @@ export function Notifications() {
               <ul className="flex flex-col divide-y">
                 {targets.data!.targets.map((t) => (
                   <li key={t.id} className="flex items-center gap-2 py-2">
-                    <div className="min-w-0 flex-1"><p className="text-sm font-medium">{t.name}</p><p className="truncate font-mono text-xs text-muted-foreground">{t.kind === 'discord' ? 'Discord channel' : (t.config.topic ?? 'Webhook')}</p></div>
+                    <div className="min-w-0 flex-1"><p className="text-sm font-medium">{t.name}</p><p className="truncate font-mono text-xs text-muted-foreground">{t.kind === 'discord' ? 'Discord channel' : t.kind === 'webpush' ? 'This app’s own notifications' : (t.config.topic ?? 'Webhook')}</p></div>
                     <Button variant="outline" disabled={test.isPending} onClick={() => test.mutate(t.id)}><Send aria-hidden />Test</Button>
                     <Button variant="destructive" size="icon" aria-label={`Remove ${t.name}`} onClick={() => setRemoving(t)}><Trash2 className="size-5" aria-hidden /></Button>
                   </li>
                 ))}
               </ul>
             )}
+            <ThisDevice onAdded={refresh} />
             {([['Add a phone (ntfy)', <AddPhone key="p" busy={add.isPending} onAdd={(t) => add.mutate(t)} />], ['Add Discord', <AddDiscord key="d" busy={add.isPending} onAdd={(t) => add.mutate(t)} />]] as const).map(([label, form], i) => (
               <details key={label} className="group" open={targets.data!.targets.length === 0 && i === 0}>
                 <summary className="press flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60"><ChevronRight className="size-4 text-muted-foreground transition-[rotate] duration-200 ease-out group-open:rotate-90" aria-hidden />{label}</summary>{form}

@@ -27,6 +27,7 @@ def _range(name, lo, hi, unit, s):
 
 def active(rtype, p, snap):
     st, s = snap["status"], snap["state"] or {}
+    if st == "connecting": return None        # not heard from yet (every tank, right after a hub restart): keep firing alerts and their ack
     if rtype == "device_offline": return [("", "The tank is not answering")] if st == "offline" else []
     if rtype == "connection_fault": return [(st, {"auth_failed": "The tank refused the hub's access token", "identity_mismatch": "A different device answers at the tank's address"}[st])] if st in ("identity_mismatch", "auth_failed") else []
     if st not in LIVE: return None

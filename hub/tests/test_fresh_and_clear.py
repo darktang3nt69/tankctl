@@ -1,5 +1,5 @@
 """What the screen shows must be what the tank is doing, a refused save must not be forgotten, and messages must explain themselves."""
-import copy, pathlib, sys, time, unittest
+import pathlib, sys, unittest
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent)]
 import httpx
 import test_hub as T

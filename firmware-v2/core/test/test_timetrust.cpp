@@ -56,5 +56,9 @@ int main() {
   CHECK(tt_sntp(d, NOW + 600, NOW) == TimeEvt::Corrected);
   CHECK(tt_sntp(d, NOW + 601, NOW) == TimeEvt::DriftLarge);
   CHECK(d.trusted);
+
+  // T3: a forged SNTP reply must not move a trusted clock; an unset clock takes any sane time
+  CHECK(tt_sntp_ok(true, NOW + 600, NOW, BUILD) && !tt_sntp_ok(true, NOW + 601, NOW, BUILD) && !tt_sntp_ok(true, NOW - 601, NOW, BUILD));
+  CHECK(tt_sntp_ok(false, NOW, 0, BUILD) && !tt_sntp_ok(false, BUILD - 1, 0, BUILD) && !tt_sntp_ok(false, 4102444800LL, 0, BUILD));
   return DONE();
 }

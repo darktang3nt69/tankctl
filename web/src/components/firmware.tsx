@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { FileInput } from '@/components/FileInput'
 import { Input } from '@/components/ui/input'
 import { api, type Firmware } from '@/lib/api'
+import { Near } from '@/components/Near'
 import { useTanks } from '@/lib/live-provider'
 import type { TankView } from '@/lib/status'
 
@@ -40,7 +41,7 @@ function TankUpdate({ tank, images }: { tank: TankView; images: Firmware[] }) {
   const verb = back ? 'Roll back' : 'Update'
   const reachable = tank.status === 'online' || tank.status === 'degraded'
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <>
       <div><p className="text-sm font-medium">{tank.name}</p><p className="text-sm text-muted-foreground">{current ? `Running ${current}` : 'Version unknown'}</p>{state && <p role="status" className={failed ? 'text-sm text-destructive' : 'text-sm'}>{state}</p>}</div>
       <div className="flex gap-2">
         <select aria-label={`Version for ${tank.name}`} value={version} onChange={(e) => setPicked(e.target.value)} className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm dark:bg-input/12">
@@ -49,7 +50,7 @@ function TankUpdate({ tank, images }: { tank: TankView; images: Firmware[] }) {
         <Button size="lg" disabled={!reachable || !version || version === current || busy || start.isPending} onClick={() => setConfirm(true)}>{verb}</Button>
       </div>
       <Confirm open={confirm} title={`${verb} ${tank.name} to ${version}?`} description={`${back ? `This replaces ${current} with an older version. ` : ''}The tank restarts when the download finishes. Its relays go to their safe settings for a few seconds.`} confirm={verb} busy={start.isPending} onClose={() => setConfirm(false)} onConfirm={() => start.mutate()} />
-    </li>
+    </>
   )
 }
 
@@ -70,7 +71,7 @@ export function FirmwareCard() {
   const submit = (e: FormEvent) => { e.preventDefault(); if (file && version && sig && !upload.isPending) upload.mutate() }
   return (
     <div className="flex flex-col gap-4">
-      {list.length > 0 && tanks.length > 0 && <ul className="divide-y rounded-2xl bg-card shadow-surface">{tanks.map((t) => <TankUpdate key={t.id} tank={t} images={list} />)}</ul>}
+      {list.length > 0 && tanks.length > 0 && <ul className="divide-y rounded-2xl bg-card shadow-surface">{tanks.map((t, i) => <Near key={t.id} keep height={68} first={i < 12} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" stand={<p className="text-sm font-medium">{t.name}</p>}>{() => <TankUpdate tank={t} images={list} />}</Near>)}</ul>}
       {list.length > 0 ? (
         <ul className="divide-y rounded-2xl bg-card shadow-surface">
           {list.map((f) => (

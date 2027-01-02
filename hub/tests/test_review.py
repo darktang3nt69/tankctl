@@ -1,10 +1,9 @@
 """Gaps found in a hub review: restore safety, bad rule params, alerts for rules that stop applying, quiet-hours resolves, login limits."""
-import pathlib, sqlite3, sys, tempfile, unittest
+import pathlib, sqlite3, sys, unittest
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1])]
 from fastapi.testclient import TestClient
-from test_restore import make_hub, RestoreApi
+from test_restore import RestoreApi
 from test_alerts import Engine_, snap
-from app.main import create_app
 
 B = 1_700_000_000
 

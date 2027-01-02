@@ -142,7 +142,8 @@ export function ScheduleEditor({ doc, part, blocked, saving, onSave, relays, onT
   // ponytail: the browser Back button is not caught; that needs react-router's data router and useBlocker
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="@container">
+      <div className="grid items-start gap-4 @2xl:grid-cols-2">
         {shown.relays.map((r, i) => (
           <RelayEditor key={r.name} relay={r} part={part} problems={problems[i]}
             test={relays?.[r.name] && onTest ? { to: relays[r.name].on ? 'off' : 'on', off: !!blocked || !!relays[r.name].override || r.gpio !== doc.relays[i]?.gpio, busy: testing === r.name, run: () => onTest(r.name, relays[r.name].on ? 'off' : 'on') } : undefined} onChange={(next) => setDraft({ base: draft?.base ?? current, doc: { ...shown, relays: shown.relays.map((x, j) => (j === i ? next : x)) } })} />
@@ -155,7 +156,7 @@ export function ScheduleEditor({ doc, part, blocked, saving, onSave, relays, onT
           </CardContent>
         </Card>
       )}
-      {wiring && <Card className={cn('py-0 lg:col-span-2', feederBad.length > 0 && 'ring-destructive')}>
+      {wiring && <Card className={cn('py-0 @2xl:col-span-2', feederBad.length > 0 && 'ring-destructive')}>
         <CardContent className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-x-4">
           <h2 className="text-lg font-semibold">Feeder</h2>
@@ -167,6 +168,7 @@ export function ScheduleEditor({ doc, part, blocked, saving, onSave, relays, onT
           {feeder && <p className="text-sm text-muted-foreground">The Feed button on the tank page also runs the feeder. Test servo uses the values shown, saved or not.</p>}
         </CardContent>
       </Card>}
+      </div>
       </div>
       <Confirm open={!!leaving} title="Leave without saving?" description="Your changes to this tank’s settings are not saved yet. Leave now and they are lost." confirm="Leave without saving" cancel="Keep editing" danger
         onClose={() => setLeaving(null)} onConfirm={() => { const a = leaving!; setLeaving(null); pass.current = true; a.click(); pass.current = false }} />

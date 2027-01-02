@@ -15,6 +15,7 @@ import { FileInput } from '@/components/FileInput'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, type About, type HubSettings } from '@/lib/api'
+import { Near } from '@/components/Near'
 import { SAVED, useTanks } from '@/lib/live-provider'
 import { hhmm, usePrefs } from '@/lib/prefs'
 import { Pill } from '@/components/motion'
@@ -186,11 +187,10 @@ export function TanksCard() {
     <>
       {list.length === 0 && <p className="text-sm text-muted-foreground">No tanks yet.</p>}
       <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {list.map((t) => {
-          const c = connectivity(t, now)
-          return (
-            <li key={t.id} className="flex flex-col gap-3 rounded-lg p-3 ring-1 ring-foreground/10">
-              <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{t.name}</span><StatusBadge conn={c} /></div>
+        {list.map((t, i) => (
+          <Near key={t.id} height={270} first={i < 9} className="flex flex-col gap-3 rounded-lg p-3 ring-1 ring-foreground/10" stand={<span className="font-medium">{t.name}</span>}>{() => (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{t.name}</span><StatusBadge conn={connectivity(t, now)} /></div>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                 <dt className="text-muted-foreground">Device id</dt><dd className="min-w-0 break-all font-mono">{t.id}</dd>
                 <dt className="text-muted-foreground">Address</dt><dd className="break-all font-mono">{t.address ?? '—'}</dd>
@@ -204,9 +204,9 @@ export function TanksCard() {
                 <Button variant="outline" size="lg" onClick={() => setEdit(t.id)}><Pencil aria-hidden />Edit</Button>
                 <Button variant="destructive" size="lg" onClick={() => setRemove(t.id)}><Trash2 aria-hidden />Remove</Button>
               </div>
-            </li>
-          )
-        })}
+            </>
+          )}</Near>
+        ))}
       </ul>
       <Button size="lg" className="w-fit" onClick={() => setAdding(true)}><Plus aria-hidden />Add a tank</Button>
       <AddTank open={adding} onClose={() => setAdding(false)} />
@@ -274,7 +274,7 @@ export function DataCard({ s, about }: { s: HubSettings; about?: About }) {
   return (
     <>
       <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">How long to keep readings
-        <select className={cn(SELECT, 'w-56 text-foreground')} value={s.retention_days} onChange={(e) => { const d = Number(e.target.value); d !== 0 && (s.retention_days === 0 || d < s.retention_days) ? setShorter(d) : keep.mutate(d) }}>{RETENTION.map((d) => <option key={d} value={d}>{retentionLabel(d)}</option>)}</select>
+        <select className={cn(SELECT, 'w-56 text-foreground')} value={s.retention_days} onChange={(e) => { const d = Number(e.target.value); if (d !== 0 && (s.retention_days === 0 || d < s.retention_days)) setShorter(d); else keep.mutate(d) }}>{RETENTION.map((d) => <option key={d} value={d}>{retentionLabel(d)}</option>)}</select>
         <span>Older readings are removed once a day.</span>
       </label>
       <div className="flex flex-wrap items-end gap-3">

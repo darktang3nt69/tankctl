@@ -2,8 +2,8 @@
   create_app(token, device_id, start_utc, autorun=False, speed=1.0) -> Starlette/FastAPI app
   Sim-only control: POST /sim/advance {seconds}, /sim/rtc {lost_power}, /sim/sensor {water_temp, tds, valid}
 Simplifications (ponytail): TZ parsed as fixed offset (no DST rules); no ceiling_remaining_s / next_edge; no rate limits; no ping frames."""
-import asyncio, hashlib, json, pathlib, queue, re, threading, time, zlib
-from datetime import datetime, timedelta, timezone
+import asyncio, hashlib, hmac, json, pathlib, queue, re, threading, time, zlib
+from datetime import datetime, timezone
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from jsonschema import Draft202012Validator
@@ -204,7 +204,10 @@ def create_app(token="tok", device_id="tank1", start_utc=None, autorun=False, sp
 
     B = "/api/v1"
     @app.get(f"{B}/info")
-    def info(): return dev.info()
+    def info(nonce: str = ""):
+        i = dev.info()
+        if 16 <= len(nonce) <= 64: i["proof"] = hmac.new(token.encode(), f"tankctl-proof:{nonce}".encode(), hashlib.sha256).hexdigest()
+        return i
     @app.get(f"{B}/state")
     def state():
         with dev.lock: return dev.state()

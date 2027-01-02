@@ -1,4 +1,4 @@
-import asyncio, contextlib, functools, gzip, hmac, ipaddress, logging, mimetypes, os, pathlib, re, shutil, sqlite3, tempfile, time
+import asyncio, contextlib, functools, gzip, hmac, ipaddress, json, logging, mimetypes, os, pathlib, re, shutil, sqlite3, tempfile, time
 from urllib.parse import urlparse
 from collections import deque
 from fastapi import WebSocket, WebSocketDisconnect
@@ -6,10 +6,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.background import BackgroundTask
 from .store import Store
+from . import webpush
 from .conn import Conn
 from .alerts.engine import Engine
 from . import care, hello, ota, extras, tank_settings
-from .alerts.rules import TYPES, DEFAULT_PARAMS
+from .alerts.rules import TYPES
 from .notify import Notifier
 from .bus import Bus
 from .auth import sha, hash_pw, check_pw, new_token
@@ -55,6 +56,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
 
     def daily():                                                 # once a day (and at start): backup, then drop samples older than the retention setting
         daily_backup()
+        hub.store.prune_events()
         days, own, now = hub.store.get_settings()["retention_days"], hub.store.retention_overrides(), time.time()
         if days: hub.store.prune_samples(now - days * 86400, skip=tuple(own))             # tanks with their own retention are done below
         for tank, d in own.items():
@@ -65,7 +67,9 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         for c in list(hub.conns.values()):
             i = hub.store.intent(c.id)
             if c.streaming and not c.fault and i and i["state"] == "pending":
-                async with c.lock: await c.reconcile()
+                try:
+                    async with c.lock: await c.reconcile()
+                except Exception: logging.getLogger("hub").exception("retry failed for %s", c.id)
     hub.retry_saves = retry_saves
 
     async def tick():                                           # time-based transitions (for_s, offline), 06 §7.2
@@ -75,12 +79,16 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             try:
                 if day != (day := time.strftime("%Y%m%d")): daily()
                 hub.care_tick(); hub.ota_tick(); await retry_saves()
-                for c in list(hub.conns.values()): evaluate(c)
-            except Exception: logging.getLogger("hub").exception("tick failed")       # one bad rule or tank must not stop offline detection for all
+            except Exception: logging.getLogger("hub").exception("tick failed")
+            for c in list(hub.conns.values()):
+                try: evaluate(c)
+                except Exception: logging.getLogger("hub").exception("alert check failed for %s", c.id)    # one bad rule or tank must not stop offline detection for all
 
     @contextlib.asynccontextmanager
     async def lifespan(app):
-        for t in hub.store.tanks(): hub.conns[t["id"]] = c = Conn(hub, t); c.start()
+        resend = asyncio.create_task(hub.notifier.resend()); hub.tasks.add(resend); resend.add_done_callback(hub.tasks.discard)
+        for t in hub.store.tanks(): hub.conns[t["id"]] = c = Conn(hub, t); c.catch_up = True; c.start()
+        hub.ota_boot(); hub.care_boot()
         hub.care_tick()                                     # a maintenance window that was open before a restart
         daily()
         ticker = asyncio.create_task(tick())
@@ -116,10 +124,26 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         for k, v in HARDEN.items(): r.headers.setdefault(k, v)
         return r
 
+    async def small_json(request, cap=4096):
+        """The body of a route that needs no login, or None if too big: it is never buffered beyond the cap."""
+        body = b""
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > cap: return None
+        return json.loads(body)
+
+    def still_allowed(request):
+        """Asked again once a slow body has arrived: signing out must also stop a request that was already open."""
+        if not auth_on: return True
+        if request.state.sid: return bool(hub.store.session(request.state.sid))
+        return hub.store.token_ok(sha(request.headers.get("authorization", "")[7:]))
+    gone = lambda: err(401, "unauthorized", "login required")
+
     # -- auth -----------------------------------------------------------------------------------------------------
     @app.post(B + "/auth/login")
     async def login(request: Request):
-        b, ip, now = await request.json(), request.client.host if request.client else "?", time.time()
+        b, ip, now = await small_json(request), request.client.host if request.client else "?", time.time()
+        if b is None: return err(413, "too_large", "that request is too big")
         q = attempts.setdefault(ip, deque())
         while q and now - q[0] > 60: q.popleft()
         if len(q) >= 5: return err(429, "rate_limited", "too many login attempts; wait a minute")
@@ -134,11 +158,19 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         if request.state.sid: hub.store.del_session(request.state.sid)
         r = JSONResponse({"ok": True}); r.delete_cookie("tc_session"); return r
     @app.get(B + "/auth/me")
-    def me(request: Request): return {"user": request.state.user, "csrf": request.state.csrf} if auth_on else {"user": None, "csrf": None}
+    def me(request: Request):
+        user, csrf = (request.state.user, request.state.csrf) if auth_on else (None, None)
+        return {"user": user, "csrf": csrf, "setup_skipped": hub.store.setup_skipped(user or "")}
+    @app.post(B + "/auth/setup-skipped")
+    def skip_setup(request: Request):
+        hub.store.skip_setup((request.state.user if auth_on else None) or ""); return {"ok": True}
     @app.post(B + "/auth/password")
     async def password(request: Request):
-        b, u = await request.json(), request.state.user
-        if not check_pw(b.get("old", ""), hub.store.user_pw(u) or ""): return err(401, "bad_credentials", "wrong current password")
+        b, u, now = await request.json(), request.state.user, time.time()
+        q = attempts.setdefault(("password", u), deque())
+        while q and now - q[0] > 60: q.popleft()
+        if len(q) >= 5: return err(429, "rate_limited", "too many attempts; wait a minute")
+        if not check_pw(b.get("old", ""), hub.store.user_pw(u) or ""): q.append(now); return err(401, "bad_credentials", "wrong current password")
         if len(b.get("new", "")) < 8: return err(422, "validation_failed", "new password must be at least 8 characters")
         hub.store.set_user(u, hash_pw(b["new"])); hub.store.del_user_sessions(u); return {"ok": True}
     @app.post(B + "/auth/logout-all")
@@ -149,6 +181,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     async def make_token(request: Request):
         name = (await request.json()).get("name")
         if not isinstance(name, str) or not re.fullmatch(r"[\w-]{1,40}", name): return err(422, "validation_failed", "name must be 1-40 letters, numbers, dashes or underscores")
+        if not still_allowed(request): return gone()
         if name in hub.store.tokens(): return err(409, "exists", "a token with that name exists already")      # replacing it would silently kill the old one
         tok = new_token("hub_"); hub.store.add_token(name, sha(tok)); return {"name": name, "token": tok}   # shown once
     @app.get(B + "/auth/tokens")
@@ -162,14 +195,16 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         await sock.accept()
         origin = sock.headers.get("origin")
         if origin and urlparse(origin).netloc != sock.headers.get("host"): await sock.close(4403); return
-        if auth_on and not hub.store.session(sha(sock.cookies.get("tc_session", ""))): await sock.close(4401); return
+        signed_in = lambda: not auth_on or hub.store.session(sha(sock.cookies.get("tc_session", "")))
+        if not signed_in(): await sock.close(4401); return
         c = hub.bus.add()
         try:
-            await sock.send_json({"v": 1, "type": "hello", "data": {"tanks": [view(x) for x in hub.conns.values()]}})
+            await sock.send_json({"v": 1, "type": "hello", "data": {"tanks": [v for _, v in views()]}})
             recv = asyncio.create_task(sock.receive_json())
             while not c.dead:
                 waiter = asyncio.create_task(c.ev.wait())
-                done, _ = await asyncio.wait({recv, waiter}, return_when=asyncio.FIRST_COMPLETED)
+                done, _ = await asyncio.wait({recv, waiter}, timeout=30, return_when=asyncio.FIRST_COMPLETED)
+                if not signed_in(): waiter.cancel(); await sock.close(4401); break     # logout, password change or expiry
                 if recv in done:
                     m = recv.result(); recv = asyncio.create_task(sock.receive_json())
                     if m.get("op") == "ping": c.q.append({"v": 1, "type": "pong"}); c.ev.set()
@@ -194,7 +229,11 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.exception_handler(KeyError)
     async def _nf(_, e): return err(404, "unknown_tank", f"no tank {e.args[0]}")
 
-    def view(c): return {"id": c.id, "name": c.tank["name"], "address": c.tank["address"], "status": c.status, "last_seen": c.last_seen, "drift": c.drift, "photo": hub.store.photo_ts(c.id)}
+    def describe(c, photo, proven): return {"id": c.id, "name": c.tank["name"], "address": c.tank["address"], "status": c.status, "last_seen": c.last_seen, "drift": c.drift, "photo": photo, "proven": proven}
+    def view(c): return describe(c, hub.store.photo_ts(c.id), hub.store.proven(c.id))
+    def views():                                                # all of them with two queries, not two each
+        photos, proven = hub.store.photo_times(), hub.store.all_proven()
+        return [(c, describe(c, photos.get(c.id), c.id in proven)) for c in list(hub.conns.values())]
 
     @app.post(B + "/tanks", status_code=201)
     async def add_tank(request: Request):
@@ -206,7 +245,10 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         hub.store.add_tank(b["id"], b.get("name") or b["id"], b["address"], b["token"])
         hub.conns[b["id"]] = c = Conn(hub, hub.store.tank(b["id"])); c.start(); return view(c)
     @app.get(B + "/tanks")
-    def tanks(): return {"tanks": [{**view(c), "state": c.state} for c in hub.conns.values()]}
+    def tanks(request: Request):
+        body = json.dumps({"tanks": [{**v, "state": c.state} for c, v in views()]}).encode()      # made here: FastAPI would copy every value first
+        if "gzip" not in request.headers.get("accept-encoding", ""): return Response(body, media_type="application/json")
+        return Response(gzip.compress(body, 3), media_type="application/json", headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})     # many tanks are alike: about 25 times smaller
     @app.get(B + "/tanks/{id}")
     def tank(id: str): return view(conn_or_404(id))
     @app.delete(B + "/tanks/{id}")
@@ -308,12 +350,13 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         if hub.store.tank(id): hub.store.update_tank(id, name=name, address=address, token=token)
         else: hub.store.add_tank(id, name, address, token)
         hub.conns[id] = c = Conn(hub, hub.store.tank(id)); c.start()
-    hello.register(app, hub, B, restoring, attempts, lan_address, connect, err)
+    hello.register(app, hub, B, restoring, attempts, lan_address, connect, err, small_json)
 
     @app.post(B + "/announce")
     async def announce(request: Request):
         """A device reporting its current address, proved with its own token (04 §1). The hub follows it."""
-        b, src, now = await request.json(), request.client.host if request.client else "?", time.time()
+        b, src, now = await small_json(request), request.client.host if request.client else "?", time.time()
+        if b is None: return err(413, "too_large", "that request is too big")
         q = attempts.setdefault(("announce", src), deque())
         while q and now - q[0] > 60: q.popleft()
         if len(q) >= 20: return err(429, "rate_limited", "too many failed reports; wait a minute")
@@ -333,13 +376,18 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
         hub.bus.publish(t["id"], "tank_address", {"address": address})
         return {"address": address, "changed": True}
 
-    NOTE_KINDS = ("water_change", "feeding", "filter_clean", "dosing", "maintenance", "other")
+    NOTE_KINDS = ("water_test", "water_change", "feeding", "filter_clean", "dosing", "maintenance", "other")
+    WATER = {"ph": 14, "ammonia": 100, "nitrite": 100, "nitrate": 1000}       # the largest value that makes sense
     @app.post(B + "/tanks/{id}/notes", status_code=201)
     async def add_note(id: str, request: Request):
         b = await request.json(); conn_or_404(id); text = b.get("text", "")
         if b.get("kind") not in NOTE_KINDS: return err(422, "validation_failed", f"kind must be one of {list(NOTE_KINDS)}")
         if not isinstance(text, str) or len(text) > 200: return err(422, "validation_failed", "text must be at most 200 characters")
-        hub.store.add_event(id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note", {"kind": b["kind"], "text": text.strip()}, "user")
+        values = b.get("values", {})
+        if not isinstance(values, dict) or not all(k in WATER and type(v) in (int, float) and 0 <= v <= WATER[k] for k, v in values.items()):
+            return err(422, "validation_failed", f"values must be numbers for {list(WATER)}")
+        if (b["kind"] == "water_test") != bool(values): return err(422, "validation_failed", "a water test needs at least one value, and only a water test has them")
+        hub.store.add_event(id, 0, None, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note", {"kind": b["kind"], "text": text.strip(), **values}, "user")
         return {"added": True}
     @app.delete(B + "/tanks/{id}/notes/{event_id}")
     def del_note(id: str, event_id: int): conn_or_404(id); hub.store.del_note(id, event_id); return {"deleted": event_id}
@@ -390,12 +438,17 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
     @app.post(B + "/alerts/{rid}/{tank}/ack")
     def ack(rid: int, tank: str, subject: str = ""):
         return {"acked": True} if hub.engine.ack(rid, tank, subject) else err(409, "not_firing", "no firing alert to ack")
+    @app.get(B + "/push/key")
+    def push_key(): return {"key": webpush.b64(webpush.point(webpush.load(hub.store.vapid_key())))}
     @app.get(B + "/notify/targets")
     def targets(): return {"targets": hub.store.targets()}
     @app.post(B + "/notify/targets", status_code=201)
     async def add_target(request: Request):
         b = await request.json()
-        if b.get("kind") not in ("ntfy", "webhook", "discord"): return err(422, "validation_failed", "kind must be ntfy, discord or webhook")
+        if b.get("kind") not in ("ntfy", "webhook", "discord", "webpush"): return err(422, "validation_failed", "kind must be ntfy, discord, webhook or webpush")
+        if b["kind"] == "webpush":
+            if not webpush.valid(b.get("config")): return err(422, "validation_failed", "config must be a browser's push subscription")
+            b["config"] = {"endpoint": b["config"]["endpoint"], "keys": {k: b["config"]["keys"][k] for k in ("p256dh", "auth")}}
         if b["kind"] == "discord" and not DISCORD_URL.match(str((b.get("config") or {}).get("url", ""))): return err(422, "validation_failed", "config.url must be a Discord webhook address")
         if any(t["kind"] == b["kind"] and t["config"] == b["config"] for t in hub.store.targets()): return err(409, "exists", "that destination is already added")
         return {"id": hub.store.add_target(b.get("name", b["kind"]), b["kind"], b["config"])}
@@ -442,7 +495,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
             old = list(hub.conns.values()); hub.conns.clear()
             for c in old: await c.stop()
             try: hub.store.restore(src)
-            except sqlite3.Error as e: return err(422, "invalid_backup", "This backup could not be restored; nothing was changed.")
+            except sqlite3.Error: return err(422, "invalid_backup", "This backup could not be restored; nothing was changed.")
             finally:
                 for t in hub.store.tanks(): hub.conns[t["id"]] = c = Conn(hub, t); c.start()
             if backup_dir:                                          # prune only after success, and never the file just used
@@ -460,6 +513,7 @@ def create_app(db_path="tankctl-hub.db", backoff=(1, 2, 4, 8, 15, 30), offline_a
                     n += len(chunk)
                     if n > cap: return err(413, "too_large", "That file is too big to be a TankCtl backup.")
                     out.write(chunk)
+            if not still_allowed(request): return gone()
             return await do_restore(f)
     @app.post(B + "/backups/{name}/restore")
     async def restore_named(name: str):

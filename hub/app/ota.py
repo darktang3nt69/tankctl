@@ -84,6 +84,14 @@ def register(app, hub, B, folder, public_url, conn_or_404, proxy, err):
              "rule": {"id": 0, "name": "Firmware update", "type": "ota", "severity": "info" if ok else "warning", "notify_targets": None}}
         task = asyncio.create_task(hub.notifier.dispatch(n)); hub.tasks.add(task); task.add_done_callback(hub.tasks.discard)
 
+    booted = time.time()
+    def boot():
+        """A restart cut an update off while it was being sent: we cannot know if it arrived, so do not leave it "sending"."""
+        for t in st.tanks():
+            d = st.ota_status(t["id"])
+            if d and d["state"] == "sending": st.set_ota_status(t["id"], {**d, "state": "no_answer", "detail": "the hub restarted while sending it", "done": time.time()})
+    hub.ota_boot = boot
+
     def settle(id):
         """Where this tank's last update stands now. The version the tank reports is the proof it was installed."""
         d = st.ota_status(id)
@@ -92,7 +100,7 @@ def register(app, hub, B, folder, public_url, conn_or_404, proxy, err):
         if c and (c.state or {}).get("fw") == d["version"]: finish(id, d, "installed")
         elif d["state"] == "acknowledged":
             if st.last_event_id(id, "ota_rolled_back") > d["after"]: finish(id, d, "rolled_back")
-            elif time.time() - d["sent"] > GIVE_UP_S: finish(id, d, "timed_out")
+            elif time.time() - d["sent"] > GIVE_UP_S and ((c and c.state) or time.time() - booted > 120): finish(id, d, "timed_out")     # just restarted: hear the tank first
         return d
 
     def tick():
@@ -111,6 +119,7 @@ def register(app, hub, B, folder, public_url, conn_or_404, proxy, err):
         back = older(version, (c.state or {}).get("fw"))
         d = {"version": version, "state": "sending", "detail": "", "sent": time.time(), "done": None, "after": st.last_event_id(id, "ota_rolled_back")}
         st.set_ota_status(id, d); log(id, "ota_started", {"version": version, "rollback": back})
+        if back: st.forget_proof(id)          # the older firmware may not know how to prove itself
         res = await proxy(c, "POST", "/ota", headers={"X-Force": "1"} if back else None, json={"version": version, "url": f"{base}/fw/{version}/{f['token']}/tankctl-esp32.bin", "size": f["size"], "sha256": f["sha256"], "sig": f["sig"]})
         if res.status_code < 300:
             d["state"] = "acknowledged"; st.set_ota_status(id, d); log(id, "ota_ack", {"version": version})

@@ -93,8 +93,8 @@ class Engine_(unittest.TestCase):
         self.assertEqual(self.kinds("t1", 0), []); self.assertEqual(self.kinds("t2", 0), ["firing"])
 
     def test_disabling_the_tank_rule_clears_an_alert_that_was_firing(self):
-        g = self.rule(); self.assertEqual(self.kinds("t1", 0), ["firing"])
-        own = self.rule(tank="t1", enabled=False)
+        self.rule(); self.assertEqual(self.kinds("t1", 0), ["firing"])
+        self.rule(tank="t1", enabled=False)
         self.kinds("t1", 10); self.assertEqual(self.st.active_alerts(), [])
 
     def test_snooze_holds_critical_too_but_the_alert_stays_visible(self):

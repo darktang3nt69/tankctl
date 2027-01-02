@@ -1,3 +1,4 @@
+import { MEASURES, reading } from './water'
 /** Words and groupings for the screens: machine values in, sentences out. */
 import { hhmm, toUnit, unitLabel, type Prefs } from './prefs'
 import { nextEdge, type Window } from './schedule'
@@ -9,7 +10,7 @@ const REASON: Record<string, string> = {
   schedule: 'Following schedule', override: 'Switched manually', default: 'Normal setting', manual_hold: 'Held manually',
   fail_safe: 'Safe position (clock not set)', cutoff_latched: 'Switched off for safety', config_invalid: 'Safe mode (settings problem)',
 }
-export const reasonText = (r: string) => REASON[r] ?? r.replaceAll('_', ' ')
+export const reasonText = (r: string) => REASON[r] ?? (r ?? '').replaceAll('_', ' ')
 
 /** Rule names in plain words. The stored name stays as it is; these match TITLES in hub/app/text.py, which the notifications use. */
 const RULE: Record<string, string> = {
@@ -32,7 +33,7 @@ export function nextChangeText(ws: Window[] | null, sod: number, dow: number, cl
 }
 
 export type EventTone = 'normal' | 'warning' | 'critical'
-export const NOTE_KINDS: Record<string, string> = { water_change: 'Water change', feeding: 'Feeding', filter_clean: 'Filter cleaned', dosing: 'Dosing', maintenance: 'Maintenance done', other: 'Note' }
+export const NOTE_KINDS: Record<string, string> = { water_test: 'Water test', water_change: 'Water change', feeding: 'Feeding', filter_clean: 'Filter cleaned', dosing: 'Dosing', maintenance: 'Maintenance done', other: 'Note' }
 export function describeEvent({ type, data }: { type: string; data: Record<string, any> }): { title: string; detail: string; tone: EventTone } {
   const relay = data.relay ? cap(String(data.relay)) : 'Relay'
   const out = (title: string, detail = '', tone: EventTone = 'normal') => ({ title, detail, tone })
@@ -63,7 +64,7 @@ export function describeEvent({ type, data }: { type: string; data: Record<strin
     case 'ota_rolled_back': return out('Firmware rolled back by itself', 'The new version failed its self-check', 'critical')
     case 'feed_missed': return out('Feeding missed', String(data.reason ?? ''), 'warning')
     case 'maintenance_due': return out('Maintenance is due', '', 'warning')
-    case 'note': return out(NOTE_KINDS[String(data.kind)] ?? 'Note', String(data.text ?? ''))
+    case 'note': return out(NOTE_KINDS[String(data.kind)] ?? 'Note', [...MEASURES.filter((m) => typeof data[m] === 'number').map((m) => reading(m, data[m])), String(data.text ?? '')].filter(Boolean).join(', '))
     default: return out(cap(type))
   }
 }

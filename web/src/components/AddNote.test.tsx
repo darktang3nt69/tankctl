@@ -15,3 +15,12 @@ it('saves the kind and details, then closes', async () => {
   await waitFor(() => expect(api.addNote).toHaveBeenCalledWith('t1', { kind: 'feeding', text: 'flakes' }))
   await waitFor(() => expect(close).toHaveBeenCalled())
 })
+
+it('a water test needs a number and sends what was typed', async () => {
+  render(<QueryClientProvider client={new QueryClient()}><AddNote tankId="t1" open onClose={() => {}} /></QueryClientProvider>)
+  fireEvent.change(screen.getByLabelText('What happened'), { target: { value: 'water_test' } })
+  expect(screen.getByRole('button', { name: 'Save note' })).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('pH'), { target: { value: '7.2' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
+  await waitFor(() => expect(api.addNote).toHaveBeenCalledWith('t1', { kind: 'water_test', text: '', values: { ph: 7.2 } }))
+})

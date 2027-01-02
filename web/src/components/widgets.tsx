@@ -22,7 +22,7 @@ export function DayDial({ windows, always, dow, sod }: { windows: Window[] | nul
       </g>
       <circle cx={50 + R * Math.sin(a)} cy={50 - R * Math.cos(a)} r="4.5" className="fill-foreground stroke-card" strokeWidth="2" />
       {[['0', 50, 19], ['6', 81, 50], ['12', 50, 81], ['18', 19, 50]].map(([hour, x, y]) => <text key={hour} x={x} y={y} textAnchor="middle" dominantBaseline="central" className="fill-muted-foreground font-mono text-[11px]">{hour}</text>)}
-      <text x="50" y="50" textAnchor="middle" dominantBaseline="central" className="fill-foreground font-mono text-[14px] font-semibold">{hm(Math.floor(sod / 60))}</text>
+      <text x="50" y="50" textAnchor="middle" dominantBaseline="central" className="fill-foreground font-mono text-[12px] font-semibold">{hm(Math.floor(sod / 60))}</text>
     </svg>
   )
 }
